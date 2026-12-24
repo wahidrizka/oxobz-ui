@@ -138,6 +138,7 @@ export default defineConfig({
                 // date maths with Luxon, like the Geist bundle.
                 'chrono-node',
                 'luxon',
+                'match-sorter',
             ],
             output: {
                 preserveModules: true,
