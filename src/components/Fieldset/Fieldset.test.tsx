@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { createRef } from 'react';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
@@ -108,13 +109,15 @@ describe('Fieldset', () => {
         expect(screen.getByText('Subtitle only, no title.')).toBeInTheDocument();
     });
 
-    // ── FieldsetFooterActions auto-wrapping ──
+    // ── FieldsetFooterActions and FieldsetFooterAction ──
 
-    it('wraps each FieldsetFooterActions child in its own FieldsetFooterAction', () => {
+    it('gives each action an element of its own, and none to an action that is left out', () => {
         const { container } = render(
             <FieldsetFooterActions>
-                <button type="button">Cancel</button>
-                <button type="button">Apply Changes</button>
+                <FieldsetFooterAction>Cancel</FieldsetFooterAction>
+                {null}
+                {false}
+                <FieldsetFooterAction>Apply Changes</FieldsetFooterAction>
             </FieldsetFooterActions>,
         );
         const wrappers = container.querySelectorAll('[data-oxobz-fieldset-footer-action]');
@@ -123,11 +126,29 @@ describe('Fieldset', () => {
         expect(wrappers[1].querySelector('button')?.textContent).toBe('Apply Changes');
     });
 
-    it('FieldsetFooterAction renders a plain wrapper div', () => {
-        const { container } = render(<FieldsetFooterAction>content</FieldsetFooterAction>);
-        const el = container.querySelector('[data-oxobz-fieldset-footer-action]');
-        expect(el?.tagName).toBe('DIV');
-        expect(el?.textContent).toBe('content');
+    it('FieldsetFooterAction is a small button that does not send a form by itself', () => {
+        const onClick = vi.fn();
+        render(<FieldsetFooterAction onClick={onClick} variant="secondary">Save</FieldsetFooterAction>);
+        const button = screen.getByRole('button', { name: 'Save' });
+        expect(button).toHaveAttribute('type', 'button');
+        expect(button).toHaveAttribute('data-oxobz-fieldset-footer-action-button');
+        expect(button.className).toBe('button small secondary');
+        fireEvent.click(button);
+        expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('FieldsetFooterAction can send a form, and be loading', () => {
+        const { rerender } = render(<FieldsetFooterAction typeName="submit">Save</FieldsetFooterAction>);
+        expect(screen.getByRole('button')).toHaveAttribute('type', 'submit');
+        rerender(<FieldsetFooterAction loading>Save</FieldsetFooterAction>);
+        expect(screen.getByRole('button')).toBeDisabled();
+    });
+
+    it('FieldsetFooterStatus ignores clicks when disabled', () => {
+        const { container, rerender } = render(<FieldsetFooterStatus>Status</FieldsetFooterStatus>);
+        expect((container.firstElementChild as HTMLElement).className).toBe('footerStatus');
+        rerender(<FieldsetFooterStatus disabled>Status</FieldsetFooterStatus>);
+        expect((container.firstElementChild as HTMLElement).className).toBe('footerStatus inert');
     });
 
     // ── type="error" | "warning" ──
@@ -158,6 +179,20 @@ describe('Fieldset', () => {
         expect(root?.className).toContain('typeWarning');
     });
 
+    it.each([
+        ['hasShadow', 'hasShadow'],
+        ['borderlessTabs', 'borderlessTabs'],
+        ['highlight', 'highlight'],
+    ])('%s changes the frame and stays out of the DOM', (prop, className) => {
+        const { container } = render(<Fieldset {...{ [prop]: true }} />);
+        expect(getRoot(container)?.className).toBe(`fieldset ${className}`);
+        expect(getRoot(container)?.getAttributeNames().sort()).toEqual([
+            'class',
+            'data-oxobz-fieldset',
+            'data-version',
+        ]);
+    });
+
     it('omits data-fieldset-type by default', () => {
         const { container } = render(
             <Fieldset>
@@ -179,7 +214,12 @@ describe('Fieldset', () => {
         );
         const content = container.querySelector('[data-oxobz-fieldset-content]');
         expect(content?.className).toContain('disabled');
-        expect(content?.firstElementChild).toHaveAttribute('data-oxobz-fieldset-disabled-wall');
+        expect(content?.firstElementChild).toHaveAttribute('data-testid', 'fieldset/disabled');
+    });
+
+    it('leaves the wall out with disabledWall={false}', () => {
+        render(<FieldsetContent disabled disabledWall={false}>Content</FieldsetContent>);
+        expect(screen.queryByTestId('fieldset/disabled')).toBeNull();
     });
 
     it('does not render a DisabledWall when FieldsetContent is not disabled', () => {
@@ -188,9 +228,7 @@ describe('Fieldset', () => {
                 <FieldsetTitle>Account Settings</FieldsetTitle>
             </FieldsetContent>,
         );
-        expect(
-            container.querySelector('[data-oxobz-fieldset-disabled-wall]'),
-        ).not.toBeInTheDocument();
+        expect(screen.queryByTestId('fieldset/disabled')).toBeNull();
         expect(container.querySelector('[data-oxobz-fieldset-content]')?.className).not.toContain(
             'disabled',
         );
@@ -198,18 +236,79 @@ describe('Fieldset', () => {
 
     // ── FieldsetFooter highlight ──
 
-    it('applies the highlight class to FieldsetFooter', () => {
-        const { container } = render(<FieldsetFooter highlight>message</FieldsetFooter>);
-        expect(container.querySelector('[data-oxobz-fieldset-footer]')?.className).toContain(
-            'highlight',
-        );
+    it('looks the same with `highlight`, which stays out of the DOM', () => {
+        const { container, rerender } = render(<FieldsetFooter>message</FieldsetFooter>);
+        const plain = container.innerHTML;
+        rerender(<FieldsetFooter highlight>message</FieldsetFooter>);
+        expect(container.innerHTML).toBe(plain);
     });
 
-    it('omits the highlight class by default', () => {
-        const { container } = render(<FieldsetFooter>message</FieldsetFooter>);
-        expect(container.querySelector('[data-oxobz-fieldset-footer]')?.className).not.toContain(
-            'highlight',
+    // ── FieldsetTitle ──
+
+    it('keeps the id it is given, so that a label can point to it', () => {
+        render(<FieldsetTitle id=":r1:">Title</FieldsetTitle>);
+        expect(screen.getByRole('heading', { level: 4 })).toHaveAttribute('id', ':r1:');
+    });
+
+    it('does not name the content after it, since a plain <div> takes no name', () => {
+        const { container } = render(
+            <FieldsetContent>
+                <FieldsetTitle>Title</FieldsetTitle>
+            </FieldsetContent>,
         );
+        expect(container.firstElementChild).not.toHaveAttribute('aria-labelledby');
+        expect(screen.getByText('Title')).not.toHaveAttribute('id');
+    });
+
+    // ── Styles ──
+
+    describe('with its stylesheet', () => {
+        const sheet = document.createElement('style');
+        const style = (element: Element | null) => {
+            sheet.textContent = readFileSync('src/components/Fieldset/Fieldset.module.css', 'utf8');
+            document.head.append(sheet);
+            return getComputedStyle(element as Element);
+        };
+        afterEach(() => sheet.remove());
+
+        it('colors the footer after the type, also when a form lies in between', () => {
+            const { container } = render(
+                <Fieldset type="error">
+                    <form>
+                        <FieldsetFooter>message</FieldsetFooter>
+                    </form>
+                </Fieldset>,
+            );
+            expect(style(container.querySelector('footer')).color).toBe('var(--ds-red-900)');
+        });
+
+        it('lets a disabled content gray out everything but its title', () => {
+            const { container } = render(
+                <Fieldset>
+                    <FieldsetContent disabled>
+                        <FieldsetTitle>Title</FieldsetTitle>
+                    </FieldsetContent>
+                </Fieldset>,
+            );
+            expect(style(container.querySelector('.content')).color).toBe('var(--ds-gray-700)');
+            const title = style(screen.getByText('Title'));
+            expect(title.color).toBe('var(--oxobz-fieldset-title-color, var(--ds-gray-1000))');
+            expect(title.zIndex).toBe('2');
+        });
+
+        it('has no padding below the content with `noBottomPadding` or when a subtitle ends it', () => {
+            const { container } = render(
+                <>
+                    <FieldsetContent>text</FieldsetContent>
+                    <FieldsetContent noBottomPadding>text</FieldsetContent>
+                    <FieldsetContent>
+                        <FieldsetSubtitle>text</FieldsetSubtitle>
+                    </FieldsetContent>
+                </>,
+            );
+            const below = Array.from(container.children, (content) => style(content).paddingBottom);
+            expect(below).toEqual(['20px', '0px', '0px']);
+        });
     });
 
     // ── ErrorText / WarningText ──
@@ -257,12 +356,12 @@ describe('Fieldset', () => {
             <Toggle aria-label="Firewall" checked={false} onChange={() => {}} />
         </>
     );
-    // The read-only input is the Slider's hidden form value, the button without a tab stop is the
-    // one that clears SearchInput: like production's it stays, but does nothing.
+    // The button without a tab stop is the one that clears SearchInput: like production's it
+    // stays, but does nothing.
     const fields = (container: HTMLElement) =>
         Array.from(
             container.querySelectorAll<HTMLInputElement>(
-                'button:not([tabindex="-1"]), input:not([readonly]), select, textarea',
+                'button:not([tabindex="-1"]), input, select, textarea',
             ),
         );
 
@@ -274,7 +373,6 @@ describe('Fieldset', () => {
         const { container } = render(element);
         expect(fields(container).length).toBeGreaterThan(12);
         expect(fields(container).filter((field) => !field.disabled)).toEqual([]);
-        expect(screen.getByRole('slider')).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('leaves the controls alone when nothing is disabled', () => {
@@ -304,7 +402,7 @@ describe('Fieldset', () => {
         );
         expect(screen.getByRole('button')).toBeDisabled();
         expect(screen.getByRole('combobox')).toBeEnabled();
-        expect(screen.getByRole('slider')).not.toHaveAttribute('aria-disabled');
+        expect(screen.getByRole('slider')).toBeEnabled();
     });
 
     it('keeps the copy button of a Snippet usable', () => {
@@ -325,11 +423,22 @@ describe('Fieldset', () => {
                 <DisabledWall />
             </Fieldset>,
         );
-        const el = container.querySelector('[data-oxobz-fieldset-disabled-wall]');
-        expect(el).toBeInTheDocument();
-        expect(el?.tagName).toBe('DIV');
+        const el = screen.getByTestId('fieldset/disabled');
+        expect(container).toContainElement(el);
+        expect(el.tagName).toBe('DIV');
         expect(el).toHaveAttribute('data-version', 'v1');
-        expect(el?.childElementCount).toBe(0);
+        expect(el.childElementCount).toBe(0);
+    });
+
+    it('leaves a data-testid of the page alone', () => {
+        render(
+            <Fieldset disabled>
+                <FieldsetSubtitle data-testid="subtitle" />
+                <DisabledWall data-testid="wall" />
+                <FieldsetFooter data-testid="footer" />
+            </Fieldset>,
+        );
+        for (const id of ['subtitle', 'wall', 'footer']) expect(screen.getByTestId(id)).toBeInTheDocument();
     });
 
     // ── Custom className (merged last) ──
@@ -344,7 +453,7 @@ describe('Fieldset', () => {
         [
             'FieldsetTitle',
             () => render(<FieldsetTitle className="custom">t</FieldsetTitle>),
-            '[data-oxobz-fieldset-title]',
+            'h4',
         ],
         [
             'FieldsetSubtitle',
@@ -369,7 +478,7 @@ describe('Fieldset', () => {
         [
             'FieldsetFooterAction',
             () => render(<FieldsetFooterAction className="custom" />),
-            '[data-oxobz-fieldset-footer-action]',
+            '[data-oxobz-fieldset-footer-action-button]',
         ],
         ['ErrorText', () => render(<ErrorText className="custom">e</ErrorText>), '[data-oxobz-fieldset-error]'],
         [
@@ -380,7 +489,7 @@ describe('Fieldset', () => {
         [
             'DisabledWall',
             () => render(<Fieldset disabled><DisabledWall className="custom" /></Fieldset>),
-            '[data-oxobz-fieldset-disabled-wall]',
+            '[data-testid="fieldset/disabled"]',
         ],
     ] as const)('%s appends a custom className after the module class', (_name, doRender, selector) => {
         const { container } = doRender();
@@ -408,12 +517,16 @@ describe('Fieldset', () => {
         expect(footerRef.current?.tagName).toBe('FOOTER');
     });
 
-    it('forwards refs on ErrorText, WarningText and DisabledWall', () => {
+    it('forwards refs on the small parts', () => {
+        const titleRef = createRef<HTMLHeadingElement>();
+        const actionRef = createRef<HTMLButtonElement>();
         const errorRef = createRef<HTMLSpanElement>();
         const warningRef = createRef<HTMLSpanElement>();
         const wallRef = createRef<HTMLDivElement>();
         render(
             <div>
+                <FieldsetTitle ref={titleRef}>t</FieldsetTitle>
+                <FieldsetFooterAction ref={actionRef}>a</FieldsetFooterAction>
                 <ErrorText ref={errorRef}>e</ErrorText>
                 <WarningText ref={warningRef}>w</WarningText>
                 <Fieldset disabled>
@@ -421,6 +534,8 @@ describe('Fieldset', () => {
                 </Fieldset>
             </div>,
         );
+        expect(titleRef.current).toBeInstanceOf(HTMLHeadingElement);
+        expect(actionRef.current).toBeInstanceOf(HTMLButtonElement);
         expect(errorRef.current).toBeInstanceOf(HTMLSpanElement);
         expect(warningRef.current).toBeInstanceOf(HTMLSpanElement);
         expect(wallRef.current).toBeInstanceOf(HTMLDivElement);

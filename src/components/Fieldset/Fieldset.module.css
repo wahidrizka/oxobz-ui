@@ -1,34 +1,20 @@
 /**
- * Fieldset — CSS Module
+ * Fieldset. Rules read off the functions `dB` to `dN` in module 57215 of Geist's
+ * live bundle (24 Dec 2026), each with the utilities production writes beside
+ * it, and off the `geist-disabled*` rules of its stylesheet.
  *
- * Sources:
- * - `_nextstatic/component-inspect-element/fieldset.html` — Tailwind /
- *   geistcn snapshot, all 11 documented examples (Default, Disabled, With
- *   Long Content, Multiple Fieldsets, Without Footer, Without Title, With
- *   Error Text, With Warning Text, With Disabled Wall, Error Type, Warning
- *   Type). Arbitrary-value Tailwind classes translated to plain CSS below.
- * - `.material-base` preset: chunk 20v_289ahbeyd.css / 2dd69db0a79ce415.css.
- * - `--geist-radius` (6px) / `--geist-gap` (24px, via `--geist-space-gap`):
- *   chunk 1c419a75d7e589ae.css (`:root` tokens).
- * - `.geist-disabled` / `.geist-disabled-wall` remaps: chunk
- *   1c419a75d7e589ae.css / 20v_289ahbeyd.css (NOT the 76a5400c.../8cfa8a6...
- *   duplicates).
- * - `text-sm` / `leading-6` / `rounded-bl` / `rounded-br` / `mx-2` / `px-6` /
- *   `py-3` / `min-h-[57px]` utility values: chunk 20v_289ahbeyd.css.
- *
- * Not implemented (documented, not fabricated):
- * - The footer-actions Tailwind container-query variant (`max-w-3xl:ml-0`)
- *   is a `@container` rule scoped to an ancestor not present in isolation;
- *   only the plain `sm:` (min-width: 401px) breakpoint is replicated.
- * - FieldsetSubtitle's extra bare `.disabled` class in production has no
- *   matching rule in any reference chunk (likely a geistcn-internal CSS
- *   module class outside our snapshot collection) — the dimmed color is
- *   still correct via inheritance from `.content.disabled`.
+ * Production does not merge its classes, so where two of them set the same
+ * property the later rule of its stylesheet wins. The rules below keep that order.
  */
 
-/* ---- Root ---- */
-
+/* ---- Root ----
+   material-base relative overflow-hidden [--geist-fieldset-title-color:var(--ds-gray-1000)] */
 .fieldset {
+    /* What a title keeps in a disabled content: read here, above the grays of .disabled. */
+    --oxobz-fieldset-title-color: var(--ds-gray-1000);
+    --oxobz-fieldset-foreground: var(--oxobz-foreground);
+    --oxobz-fieldset-link-color: var(--oxobz-link-color);
+
     position: relative;
     overflow: hidden;
     border-radius: 6px;
@@ -36,69 +22,142 @@
     box-shadow: var(--ds-shadow-border);
 }
 
-/* `type="error" | "warning"`: border replaces the hairline shadow. */
+/* border border-[var(--ds-red-400)] */
 .typeError {
     border: 1px solid var(--ds-red-400);
-    box-shadow: none;
 }
 
+/* border border-[var(--ds-amber-400)] */
 .typeWarning {
     border: 1px solid var(--ds-amber-400);
+}
+
+/* border-none shadow-[var(--shadow-large)] */
+.hasShadow {
+    border-style: none;
+    box-shadow: var(--shadow-large);
+}
+
+/* border-0 rounded-none */
+.borderlessTabs {
+    border-width: 0;
+    border-radius: 0;
+}
+
+/* shadow-none */
+.borderlessTabs,
+.typeError,
+.typeWarning {
     box-shadow: none;
 }
 
-/* ---- Content ---- */
-
-.content {
-    position: relative;
-    background-color: var(--ds-background-100);
-    /* live: Tailwind p-5 = 1.25rem (was --geist-gap 24px). */
-    padding: 20px;
-    border-top-left-radius: var(--geist-radius, 6px);
-    border-top-right-radius: var(--geist-radius, 6px);
+/* ring-2 ring-blue-500 */
+.highlight {
+    box-shadow: 0 0 0 2px var(--ds-blue-500);
 }
 
-/* No FieldsetFooter sibling → content is also the last child (rounds bottom). */
+.hasShadow.highlight:not(.borderlessTabs, .typeError, .typeWarning) {
+    box-shadow: 0 0 0 2px var(--ds-blue-500), var(--shadow-large);
+}
+
+/* ---- Content ----
+   relative bg-[var(--ds-background-100)] rounded-tl-[var(--geist-radius)]
+   rounded-tr-[var(--geist-radius)] p-5 last:rounded-bl-[6px] last:rounded-br-[6px] */
+.content {
+    position: relative;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    background-color: var(--ds-background-100);
+    padding: 20px;
+}
+
 .content:last-child {
     border-bottom-left-radius: 6px;
     border-bottom-right-radius: 6px;
 }
 
+/* pb-0 [&:has(>[data-geist-fieldset-subtitle]:last-child)]:pb-0 */
+.noBottomPadding,
+.content:has(> [data-oxobz-fieldset-subtitle]:last-child) {
+    padding-bottom: 0;
+}
+
+/* text-[var(--ds-gray-700)] */
 .content.disabled {
     color: var(--ds-gray-700);
 }
 
-.content.disabled,
-.footer.disabled {
-    --geist-foreground: var(--ds-gray-900);
+/* ---- What a disabled content or footer does to the colors inside: geist-disabled ---- */
+.disabled {
+    --oxobz-foreground: var(--ds-gray-900);
     --ds-gray-1000: var(--ds-gray-900);
     --accents-8: var(--accents-5);
     --accents-7: var(--accents-5);
     --accents-6: var(--accents-4);
     --accents-5: var(--accents-4);
     --accents-4: var(--accents-3);
+    --oxobz-link-color: var(--oxobz-foreground);
+    --oxobz-success-lighter: var(--accents-3);
+    --oxobz-success-light: var(--accents-3);
+    --oxobz-success: var(--oxobz-foreground);
+    --oxobz-success-dark: var(--oxobz-foreground);
+    --oxobz-error-lighter: var(--accents-3);
+    --oxobz-error-light: var(--accents-3);
+    --oxobz-error: var(--oxobz-foreground);
+    --oxobz-error-dark: var(--oxobz-foreground);
+    --oxobz-warning-lighter: var(--accents-3);
+    --oxobz-warning-light: var(--accents-3);
+    --oxobz-warning: var(--oxobz-foreground);
+    --oxobz-warning-dark: var(--oxobz-foreground);
+    --oxobz-cyan-lighter: var(--accents-3);
+    --oxobz-cyan-light: var(--accents-3);
+    --oxobz-cyan: var(--oxobz-foreground);
+    --oxobz-cyan-dark: var(--oxobz-foreground);
+    --oxobz-violet-lighter: var(--accents-3);
+    --oxobz-violet-light: var(--accents-3);
+    --oxobz-violet: var(--oxobz-foreground);
+    --oxobz-violet-dark: var(--oxobz-foreground);
+    --oxobz-secondary-light: var(--accents-3);
+    --oxobz-secondary: var(--oxobz-foreground);
+    --oxobz-secondary-dark: var(--oxobz-foreground);
+    --oxobz-code: var(--oxobz-foreground);
 }
 
-.content.disabled svg,
-.content.disabled img,
-.footer.disabled svg,
-.footer.disabled img {
+.disabled [data-oxobz-button] {
+    --themed-border: var(--ds-gray-400) !important;
+    --themed-bg: var(--ds-gray-100) !important;
+    --themed-fg: var(--ds-gray-700) !important;
+}
+
+.disabled svg,
+.disabled img {
     filter: grayscale();
 }
 
-/* ---- Title / Subtitle ---- */
-
+/* ---- Title and subtitle ----
+   inline-flex items-center scroll-mt-6 [word-break:_break-word]
+   text-[var(--geist-fieldset-title-color,var(--ds-gray-1000))] */
 .title {
     display: inline-flex;
     align-items: center;
     scroll-margin-top: 24px;
+    color: var(--oxobz-fieldset-title-color, var(--ds-gray-1000));
     word-break: break-word;
 }
 
+/* geist-disabled-skip: above the wall, and a link in it keeps its color */
+.disabled .title {
+    --oxobz-foreground: var(--oxobz-fieldset-foreground);
+    --oxobz-link-color: var(--oxobz-fieldset-link-color);
+    --oxobz-selection: var(--ds-gray-1000);
+
+    position: relative;
+    z-index: 2;
+}
+
+/* pt-2 first:pt-0 pb-5 text-gray-900 */
 .subtitle {
-    /* live: text-copy-14 line-height 20px (was a 24px override); pt-2 pb-5,
-       first:pt-0. */
-    line-height: 20px;
+    color: var(--ds-gray-900);
     padding-top: 8px;
     padding-bottom: 20px;
 }
@@ -107,87 +166,81 @@
     padding-top: 0;
 }
 
-/* ---- Footer ---- */
-
+/* ---- Footer ----
+   min-h-14 bg-background-200 rounded-b-material border-gray-400 text-gray-900
+   pt-3 pr-3 pb-3 pl-5 relative box-border flex items-center border-t */
 .footer {
     position: relative;
-    /* live: min-h-14 = 3.5rem; pt-3 pr-3 pb-3 pl-5; text-copy-14 line-height 20px. */
-    min-height: 56px;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
-    box-sizing: border-box;
+    min-height: 56px;
     padding: 12px 12px 12px 20px;
-    border-top: 1px solid var(--ds-gray-400);
+    border: 0 solid var(--ds-gray-400);
+    border-top-width: 1px;
+    border-bottom-left-radius: 6px;
+    border-bottom-right-radius: 6px;
     background-color: var(--ds-background-200);
     color: var(--ds-gray-900);
-    font-size: 0.875rem;
-    line-height: 20px;
-    border-bottom-left-radius: 4px;
-    border-bottom-right-radius: 4px;
 }
 
-.footer.highlight {
-    background-color: var(--bg, #f5f5f5);
-}
-
-/* `Fieldset type="error" | "warning"` tints the footer (Tailwind
-   `group-data-[fieldset-type=…]/fieldset:*`). Footer is always FieldsetContent's
-   sibling, hence a direct-child selector off the root. */
-.fieldset[data-fieldset-type='error'] > .footer {
+/* group-data-[fieldset-type=…]/fieldset:* */
+.typeError .footer {
     border-top-color: var(--ds-red-400);
     background-color: var(--ds-red-100);
     color: var(--ds-red-900);
 }
 
-.fieldset[data-fieldset-type='warning'] > .footer {
+.typeWarning .footer {
     border-top-color: var(--ds-amber-400);
     background-color: var(--ds-amber-100);
     color: var(--ds-amber-900);
 }
 
-/* ---- Footer status ---- */
-
+/* flex max-w-full items-center */
 .footerStatus {
     display: flex;
     align-items: center;
     max-width: 100%;
 }
 
-/* ---- Footer actions ---- */
+.inert {
+    pointer-events: none;
+}
 
+/* ml-auto flex items-center justify-end sm:justify-between */
 .footerActions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    margin-left: auto;
+    margin-inline-start: auto;
+}
+
+/* mx-2 first:ml-0 last:mr-0 sm:text-center sm:w-full */
+.footerAction {
+    margin-inline: 8px;
+}
+
+.footerAction:first-child {
+    margin-inline-start: 0;
+}
+
+.footerAction:last-child {
+    margin-inline-end: 0;
 }
 
 @media (min-width: 401px) {
     .footerActions {
         justify-content: space-between;
     }
-}
 
-.footerAction {
-    margin-inline: 8px;
-}
-
-.footerAction:first-child {
-    margin-left: 0;
-}
-
-.footerAction:last-child {
-    margin-right: 0;
-}
-
-@media (min-width: 401px) {
     .footerAction {
-        text-align: center;
         width: 100%;
+        text-align: center;
     }
 }
 
-/* ---- ErrorText / WarningText ---- */
+/* ---- Text ---- */
 
 .errorText {
     color: var(--ds-red-900);
@@ -197,7 +250,7 @@
     color: var(--ds-amber-900);
 }
 
-/* ---- DisabledWall ---- */
+/* ---- geist-disabled-wall ---- */
 
 .disabledWall {
     position: absolute;
@@ -209,7 +262,7 @@
 
 /* The type is told apart by the border pattern, not by its colour. */
 @media (forced-colors: active) {
-    .fieldset:not(.typeError, .typeWarning) {
+    .fieldset:not(.typeError, .typeWarning, .borderlessTabs, .highlight) {
         outline: 1px solid CanvasText;
         outline-offset: 0;
     }
@@ -220,5 +273,10 @@
 
     .typeWarning {
         border-style: dotted;
+    }
+
+    .highlight {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
     }
 }
