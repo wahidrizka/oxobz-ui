@@ -14,7 +14,7 @@ import styles from './Progress.module.css';
 
 /**
  * Themed fill color of the bar. Each value maps to a Geist semantic color
- * token (verified against the `Themed` example in progress.md). Omit for the
+ * token. Omit for the
  * default foreground fill.
  */
 export type ProgressType = 'secondary' | 'success' | 'error' | 'warning';
@@ -22,8 +22,7 @@ export type ProgressType = 'secondary' | 'success' | 'error' | 'warning';
 /**
  * Dynamic threshold colors. Keys are percentage thresholds (0–100), values are
  * any CSS color. The bar takes the color of the highest threshold that is less
- * than or equal to the current percentage (see the `Dynamic colors` example in
- * progress.md). Overrides `type` when both are provided.
+ * than or equal to the current percentage. Overrides `type` when both are provided.
  */
 export type ProgressColors = Record<number, string>;
 
@@ -130,7 +129,7 @@ function resolveDynamicColor(
  * The bar fill is driven by the native `value`/`max` attributes (which also
  * animate the `width` transition from the module CSS); `role` and the
  * `aria-value*` attributes are set explicitly so the reported value can be
- * throttled independently, per the accessibility notes in progress.md.
+ * throttled independently.
  */
 const Progress = forwardRef<HTMLProgressElement, ProgressProps>(
     (

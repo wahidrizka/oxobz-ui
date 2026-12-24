@@ -26,7 +26,9 @@ const SIZES: Record<SpinnerSize, [bars: number, duration: number, height: string
  */
 export const Spinner = forwardRef<HTMLDivElement, SpinnerProps>(
     ({ size = 'md', className, ...props }, ref) => {
-        const [bars, duration, height, width] = SIZES[size];
+        // A number, as 0.7.1 took it, would otherwise stop the whole page.
+        const known = size in SIZES ? size : 'md';
+        const [bars, duration, height, width] = SIZES[known];
 
         // The attributes, test id included, are production's; it carries no component marker.
         return (
@@ -34,7 +36,7 @@ export const Spinner = forwardRef<HTMLDivElement, SpinnerProps>(
                 ref={ref}
                 role="status"
                 aria-label="Loading"
-                className={cn(styles.spinner, styles[`size-${size}`], className)}
+                className={cn(styles.spinner, styles[`size-${known}`], className)}
                 data-glyph="circular"
                 data-testid="geistcn/spinner"
                 {...props}

@@ -65,4 +65,9 @@ describe('Spinner', () => {
         render(<Spinner ref={ref} />);
         expect(ref.current).toBe(root());
     });
+
+    it('takes the default size for one it does not know', () => {
+        const { container } = render(<Spinner {...{ size: 16 as never }} />);
+        expect(container.firstChild).toHaveClass('size-md');
+    });
 });

@@ -11,7 +11,7 @@ import styles from './Entity.module.css';
 /*  Entity                                                             */
 /* ------------------------------------------------------------------ */
 
-/** Root tag rendered by `Entity` — verified Show-code usages only. */
+/** Tag of the row. */
 export type EntityAs = 'li' | 'button';
 
 export interface EntityProps extends HTMLAttributes<HTMLElement> {
