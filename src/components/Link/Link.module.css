@@ -1,0 +1,94 @@
+/**
+ * Link. Rules read off module 58090 of Geist's live bundle (24 Dec 2026), each
+ * with the utilities production writes beside it.
+ */
+
+/* What Tailwind's reset does to an <a>. In a layer, so that any class or link
+   style of the page wins. */
+@layer base.oxobz {
+    .link {
+        color: inherit;
+        text-decoration: inherit;
+    }
+}
+
+/* cursor-pointer outline-[var(--ds-focus-color)] outline-offset-4 focus-visible:outline-2 */
+.link {
+    cursor: pointer;
+    outline-color: var(--ds-focus-color);
+    outline-offset: 4px;
+}
+
+.link:focus-visible {
+    outline-style: solid;
+    outline-width: 2px;
+}
+
+/* inline-flex items-center gap-0.5 */
+.withArrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.underline {
+    text-decoration-line: underline;
+}
+
+/* text-[var(--geist-foreground)] */
+.primary {
+    color: var(--oxobz-foreground);
+}
+
+/* text-[var(--geist-link-color)] */
+.highlight {
+    color: var(--oxobz-link-color);
+}
+
+/* text-gray-900 transition-colors duration-100 */
+.secondary {
+    color: var(--ds-gray-900);
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-duration: 0.1s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* text-inherit transition-opacity duration-100 underline font-medium */
+.blend {
+    color: inherit;
+    font-weight: 500;
+    text-decoration-line: underline;
+    transition: opacity 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* text-gray-1000 decoration-1 underline-offset-4 underline decoration-gray-700 */
+.marketing-inline {
+    color: var(--ds-gray-1000);
+    text-decoration: underline 1px var(--ds-gray-700);
+    text-underline-offset: 4px;
+}
+
+/* aria-disabled:text-gray-700 */
+.marketing-inline[aria-disabled='true'] {
+    color: var(--ds-gray-700);
+}
+
+/* [:not([aria-disabled])]:hover:* */
+@media (hover: hover) {
+    .primary:not([aria-disabled]):hover,
+    .highlight:not([aria-disabled]):hover {
+        text-decoration-line: underline;
+    }
+
+    .secondary:not([aria-disabled]):hover {
+        color: var(--ds-gray-1000);
+    }
+
+    .blend:not([aria-disabled]):hover {
+        opacity: 0.6;
+    }
+
+    .marketing-inline:not([aria-disabled]):hover {
+        text-decoration-color: inherit;
+    }
+}
