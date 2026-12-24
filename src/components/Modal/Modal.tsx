@@ -14,7 +14,9 @@ import {
     type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useObjectRef } from 'react-aria';
 import { cn } from '../../utils/cn';
+import { useHydrating } from '../../utils/use-hydrating';
 import { Button, type ButtonProps, type ButtonVariant } from '../Button';
 import styles from './Modal.module.css';
 
@@ -150,28 +152,18 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
 
         // Presence in the DOM (`shouldRender`) is decoupled from the visual
         // open state (`isVisible`) so the exit animation can play before unmount.
-        const [shouldRender, setShouldRender] = useState(active);
+        // An `active` modal waits until React has taken over a page from the server, which has
+        // no portal.
+        const isHydrating = useHydrating();
+        const [shouldRender, setShouldRender] = useState(active && !isHydrating);
         const [isVisible, setIsVisible] = useState(false);
 
-        const dialogRef = useRef<HTMLDivElement | null>(null);
+        const dialogRef = useObjectRef(ref);
         const wrapperRef = useRef<HTMLDivElement | null>(null);
 
         // Keep the latest close callback without re-running the mount effect.
         const onClickOutsideRef = useRef(onClickOutside);
         onClickOutsideRef.current = onClickOutside;
-
-        // Merge the forwarded ref with the internal dialog ref.
-        const setDialogRef = useCallback(
-            (node: HTMLDivElement | null) => {
-                dialogRef.current = node;
-                if (typeof ref === 'function') {
-                    ref(node);
-                } else if (ref) {
-                    ref.current = node;
-                }
-            },
-            [ref],
-        );
 
         // Mount as soon as we are asked to open.
         useEffect(() => {
@@ -210,6 +202,9 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
 
             const handleKeyDown = (event: KeyboardEvent) => {
                 if (event.key === 'Escape') {
+                    // A menu or a second modal that was opened from here has its own Escape.
+                    const target = event.target as Node;
+                    if (target !== document.body && !dialog?.contains(target)) return;
                     event.stopPropagation();
                     onClickOutsideRef.current?.();
                     return;
@@ -233,11 +228,14 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
             [titleId, sticky, registerTitle],
         );
 
-        if (!shouldRender || typeof document === 'undefined') return null;
+        if (!shouldRender) return null;
 
         const handleOverlayClick = (event: React.MouseEvent<HTMLDivElement>) => {
-            // Dismiss only when the click lands outside the dialog.
-            if (dialogRef.current && !dialogRef.current.contains(event.target as Node)) {
+            // Dismiss only when the click lands on the overlay itself. Clicks in a Menu or a
+            // Calendar of the dialog arrive here too, through React's tree, from another place
+            // in the page.
+            const target = event.target as Node;
+            if (event.currentTarget.contains(target) && !dialogRef.current?.contains(target)) {
                 onClickOutsideRef.current?.();
             }
         };
@@ -256,7 +254,7 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
                     <div className={styles.wrapper} tabIndex={-1} ref={wrapperRef}>
                         <div
                             {...rest}
-                            ref={setDialogRef}
+                            ref={dialogRef}
                             role="dialog"
                             aria-modal="true"
                             aria-labelledby={hasTitle ? titleId : undefined}
@@ -285,7 +283,7 @@ export interface ModalBodyProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * ModalBody — scrollable content region. Structure follows the snapshot:
+ * ModalBody — scrollable content region:
  * `[data-oxobz-modal-body] > div(content) + 2 aria-hidden sentinels`.
  * The sentinels are inert DOM markers kept for parity with Geist's
  * sticky-shadow observer (the observer itself is not implemented).
@@ -389,9 +387,10 @@ export interface ModalInsetProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * ModalInset — full-bleed content band inside the body. Styling from the
- * modal module in chunk 1c419a75d7e589ae.css (`modal-module__inset`); no
- * dedicated snapshot exists for this sub-component.
+ * ModalInset — full-bleed content band inside the body.
+ *
+ * Styling from the modal module in chunk 1c419a75d7e589ae.css
+ * (`modal-module__inset`); no dedicated snapshot exists for this sub-component.
  */
 export const ModalInset = forwardRef<HTMLDivElement, ModalInsetProps>(
     ({ className, children, ...props }, ref) => (
@@ -433,8 +432,8 @@ export interface ModalActionProps extends Omit<ButtonProps, 'typeName'> {
 
 /**
  * ModalAction — footer button built on the shared Button component
- * (`type="button"`, per the snapshot). Cancel uses `variant="secondary"`,
- * the primary action uses the default variant.
+ * (`type="button"`). Cancel uses `variant="secondary"`, the primary action
+ * uses the default variant.
  */
 export const ModalAction = forwardRef<HTMLButtonElement, ModalActionProps>(
     ({ className, variant = 'default', size = 'medium', fullWidth = false, ...props }, ref) => (

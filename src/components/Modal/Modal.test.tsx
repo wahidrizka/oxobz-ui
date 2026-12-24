@@ -11,6 +11,7 @@ import {
     ModalActions,
     ModalAction,
 } from './Modal';
+import { Menu, MenuButton, MenuContainer, MenuItem } from '../Menu';
 
 /** Convenience: a fully-populated modal used across several tests. */
 function renderModal(props: Partial<Parameters<typeof Modal>[0]> = {}) {
@@ -89,6 +90,26 @@ describe('Modal', () => {
         renderModal({ onClickOutside });
         fireEvent.click(screen.getByRole('heading', { name: 'Create Token' }));
         expect(onClickOutside).not.toHaveBeenCalled();
+    });
+
+    it('leaves a click and Escape in a menu that belongs to it to the menu', () => {
+        const onClickOutside = vi.fn();
+        render(
+            <Modal active onClickOutside={onClickOutside}>
+                <MenuContainer>
+                    <MenuButton>Actions</MenuButton>
+                    <Menu>
+                        <MenuItem>One</MenuItem>
+                    </Menu>
+                </MenuContainer>
+            </Modal>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Actions' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'One' }));
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+        expect(onClickOutside).not.toHaveBeenCalled();
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        expect(onClickOutside).toHaveBeenCalledOnce();
     });
 
     it('calls onClickOutside when Escape is pressed', () => {
