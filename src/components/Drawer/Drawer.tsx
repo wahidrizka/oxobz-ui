@@ -12,7 +12,9 @@ import {
 } from 'react';
 import { Drawer as BaseDrawer } from '@base-ui/react';
 import { cn } from '../../utils/cn';
+import { useDialogContainer } from '../../utils/dialog-context';
 import { useScrollLock } from '../../utils/scroll-lock';
+import { InModalContext } from '../Modal/in-modal-context';
 import styles from './Drawer.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -34,9 +36,9 @@ export interface DrawerProps extends Pick<AriaAttributes, 'aria-label' | 'aria-l
     onScroll?: (element: HTMLDivElement) => void;
     /** Scrolls back to the top whenever this value changes. */
     resetScroll?: unknown;
-    /** Stack above a modal. Detected on its own inside another drawer. */
+    /** Stack above a modal. Detected on its own inside a `Modal`, a modal `Sheet` and another drawer. */
     nested?: boolean;
-    /** Where the drawer is mounted. Default `document.body`. */
+    /** Where the drawer is mounted. Default `document.body` or, in a modal `Sheet`, the sheet. */
     container?: HTMLElement | null;
     className?: string;
     children?: ReactNode;
@@ -56,7 +58,8 @@ const InsideDrawer = createContext(false);
  *   inner backdrop nor its scroll lock; the page is locked by `useScrollLock`.
  * - A dismissal that arrives before the opening animation has finished is
  *   ignored, so the tap that opened the drawer cannot close it again.
- * - The on-screen keyboard pushes the drawer up once it covers over 50px.
+ * - What the on-screen keyboard covers, if over 50px, becomes padding of the
+ *   viewport. The panel is fixed to the bottom and stays there all the same.
  */
 function Drawer({
     show = false,
@@ -70,19 +73,33 @@ function Drawer({
     container,
     className,
     children,
-    'aria-label': ariaLabel,
-    'aria-labelledby': ariaLabelledBy,
+    ...name
 }: DrawerProps) {
     const popupRef = useRef<HTMLDivElement>(null);
     const opening = useRef(false);
-    const insideDrawer = useContext(InsideDrawer);
+    const isInDrawer = useContext(InsideDrawer);
+    const isInModal = useContext(InModalContext);
+    // A modal Sheet keeps the focus and the clicks to itself. On Geist that shuts out this drawer as well.
+    const sheet = useDialogContainer(show);
     const [keyboard, setKeyboard] = useState(0);
-    const isNested = nested ?? insideDrawer;
+    const wasPrevented = useRef(false);
+    const isNested = nested ?? (isInDrawer || isInModal || Boolean(sheet));
 
     useScrollLock(show);
 
     useEffect(() => {
         if (show) opening.current = true;
+    }, [show]);
+
+    // On the way down of a key, before anything in the drawer answers it. A Sheet around the drawer has
+    // prevented the Escape key by then, to stay open itself.
+    useEffect(() => {
+        if (!show) return;
+        const note = (event: KeyboardEvent) => {
+            wasPrevented.current = event.defaultPrevented;
+        };
+        document.addEventListener('keydown', note, true);
+        return () => document.removeEventListener('keydown', note, true);
     }, [show]);
 
     useEffect(() => {
@@ -110,23 +127,26 @@ function Drawer({
         <BaseDrawer.Root
             modal="trap-focus"
             open={show}
-            onOpenChange={(open) => {
-                if (!open && !opening.current) onDismiss();
+            onOpenChange={(open, { event, reason }) => {
+                // On Geist the Escape key that closes a Calendar in the drawer closes the drawer as well.
+                const isAnswered = reason === 'escape-key' && event.defaultPrevented && !wasPrevented.current;
+                if (!open && !opening.current && !isAnswered) onDismiss();
             }}
             onOpenChangeComplete={(open) => {
                 if (open) opening.current = false;
                 else onAnimationDone?.();
             }}
         >
-            <BaseDrawer.Portal container={container}>
-                <BaseDrawer.Backdrop className={cn(styles.backdrop, isNested && styles.nested)} />
+            <BaseDrawer.Portal container={container ?? sheet}>
+                {/* Inside another one Base UI leaves it out, and a tap beside this drawer closes both. */}
+                <BaseDrawer.Backdrop className={cn(styles.backdrop, isNested && styles.nested)} forceRender />
                 <BaseDrawer.Viewport
                     className={cn(styles.viewport, isNested && styles.nested)}
                     style={{ paddingBottom: keyboard || undefined }}
                 >
                     <BaseDrawer.Popup
-                        aria-label={ariaLabel}
-                        aria-labelledby={ariaLabelledBy}
+                        /* Only what is given: an `undefined` would take the name away that a Title in it gives. */
+                        {...name}
                         ref={popupRef}
                         className={cn(styles.popup, verticalScroll && styles.scroll, className)}
                         onScroll={() => {

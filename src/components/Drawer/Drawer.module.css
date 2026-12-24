@@ -23,6 +23,11 @@
     opacity: 0;
 }
 
+/* Over another drawer it only catches the taps, and does not darken it. */
+.backdrop:has(+ .viewport > [data-nested]) {
+    background-color: transparent;
+}
+
 .viewport {
     position: fixed;
     inset: 0;
