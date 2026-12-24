@@ -1,8 +1,8 @@
 /*
  * Error — CSS Module
  *
- * Source: the live bundle, module 822759, and for the link in an `error` the
- * page /geist/error (24 Dec 2026). Production uses its Link component there.
+ * Source: the live bundle, module 822759 (24 Dec 2026). The link in an `error`
+ * is our Link, as in production.
  */
 
 /* ---- Root ---- */
@@ -36,9 +36,9 @@
     margin-top: 4px;
 }
 
-/* ---- Text (break-words) ---- */
+/* ---- Text. With production's `break-word` a long e-mail address sticks out of a narrow field. ---- */
 .text {
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
 }
 
 /* ---- Bold label ---- */
@@ -50,29 +50,4 @@
 /* ---- Link ---- */
 .action-link {
     display: inline-block;
-}
-
-.errorLink {
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    color: inherit;
-    text-decoration: underline;
-    font-weight: 500;
-    transition: opacity 0.1s cubic-bezier(0.4, 0, 0.2, 1);
-    outline-color: var(--ds-focus-color);
-    outline-offset: 4px;
-}
-
-.errorLink:focus-visible {
-    outline-style: solid;
-    outline-width: 2px;
-}
-
-/* Not on a touch screen, where the link would stay faded after a tap. */
-@media (hover: hover) {
-    .errorLink:not([aria-disabled]):hover {
-        opacity: 0.6;
-    }
 }

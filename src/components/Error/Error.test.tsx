@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { createRef } from 'react';
@@ -80,14 +79,8 @@ describe('Error', () => {
         expect(link).toHaveAttribute('href', 'https://vercel.com/contact');
         expect(link).toHaveAttribute('target', '_blank');
         expect(link).toHaveAttribute('rel', 'noopener');
-        expect(link.className).toContain('errorLink');
+        expect(link.className).toContain('blend');
         expect(link.querySelector('svg')).toBeInTheDocument();
-    });
-
-    it('fades the link only on devices that can hover', () => {
-        const css = readFileSync('src/components/Error/Error.module.css', 'utf8');
-        expect(css).toMatch(/@media \(hover: hover\) \{\s+\.errorLink[^{]*:hover \{\s+opacity/);
-        expect(css.match(/:hover/g)).toHaveLength(1);
     });
 
     it('renders only the message when error has no action/link', () => {
@@ -110,8 +103,7 @@ describe('Error', () => {
         expect(getRoot(container)).not.toHaveTextContent('Unused.');
     });
 
-    it('survives an error that is null', () => {
-        // @ts-expect-error -- not allowed by the types, but plain JavaScript can
+    it('is empty with an error that is null', () => {
         const { container } = render(<Error error={null} />);
         expect(getRoot(container)?.textContent).toBe('');
     });

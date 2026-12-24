@@ -1,6 +1,7 @@
 import { forwardRef, isValidElement, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
-import { ExternalSmall, Stop } from '@oxobz/icons';
+import { Stop } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { Link } from '../Link';
 import styles from './Error.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -12,13 +13,14 @@ export type ErrorSize = 'small' | 'medium' | 'large';
 
 /**
  * What went wrong: a text, an element, or a `message` with a `link` to an
- * `action` ("Learn More" without one). The `error` prop of Input and Textarea
- * takes the same.
+ * `action` ("Learn More" without one). `null` is no error. The `error` prop of
+ * Input, Select and Textarea takes the same.
  */
 export type ErrorContent =
     | string
     | ReactElement
-    | { message: ReactNode; action?: ReactNode; link?: string };
+    | { message: ReactNode; action?: ReactNode; link?: string }
+    | null;
 
 export interface ErrorProps extends HTMLAttributes<HTMLDivElement> {
     /** Bold text in front of the message; a colon is added (`Email Error:`). */
@@ -83,15 +85,9 @@ const Error = forwardRef<HTMLDivElement, ErrorProps>(
                                     <>
                                         {' '}
                                         <span className={styles['action-link']}>
-                                            <a
-                                                className={styles.errorLink}
-                                                href={error.link}
-                                                rel="noopener"
-                                                target="_blank"
-                                            >
+                                            <Link external href={error.link} type="blend">
                                                 {error.action ?? 'Learn More'}
-                                                <ExternalSmall size={16} />
-                                            </a>
+                                            </Link>
                                         </span>
                                     </>
                                 )}
