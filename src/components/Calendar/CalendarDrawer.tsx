@@ -5,6 +5,7 @@ import { Drawer } from '@base-ui/react';
 import { cn } from '../../utils/cn';
 import { useSight } from '../../utils/phase';
 import { useScrollLock } from '../../utils/scroll-lock';
+import { useLayoutEffect } from '../../utils/use-layout-effect';
 import { Button } from '../Button';
 import styles from './Calendar.module.css';
 
@@ -28,6 +29,12 @@ export interface CalendarDrawerProps {
 export function CalendarDrawer({ open, onClose, title, variant, children }: CalendarDrawerProps) {
     useScrollLock(open);
 
+    // Noted before the grid takes the focus, or closing would hand it back to a day that is gone.
+    const opener = useRef<HTMLElement | null>(null);
+    useLayoutEffect(() => {
+        if (open) opener.current = document.activeElement as HTMLElement | null;
+    }, [open]);
+
     return (
         <Drawer.Root
             modal="trap-focus"
@@ -39,7 +46,12 @@ export function CalendarDrawer({ open, onClose, title, variant, children }: Cale
             <Drawer.Portal>
                 <Drawer.Backdrop className={styles.drawerBackdrop} />
                 <Drawer.Viewport className={styles.drawerViewport}>
-                    <Drawer.Popup className={styles.drawer} data-oxobz-modal="" initialFocus>
+                    <Drawer.Popup
+                        className={styles.drawer}
+                        data-oxobz-modal=""
+                        finalFocus={opener}
+                        initialFocus
+                    >
                         <div style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                             <div className={styles.drawerFade} />
                         </div>

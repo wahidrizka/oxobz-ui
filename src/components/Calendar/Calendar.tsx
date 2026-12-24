@@ -329,7 +329,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
                     } as CSSProperties
                 }
                 suffix={buttonSuffix}
-                title={isMobile ? undefined : label}
+                title={isMobile && !isMinimized ? undefined : label}
                 typeName={buttonTypeName}
                 variant="secondary"
             >
@@ -397,7 +397,11 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
                                 aria-label="Clear input value"
                                 className={styles.clearButton}
                                 data-clear-button="true"
-                                onClick={() => {
+                                onClick={(event) => {
+                                    // This button goes away. An open preset list keeps the focus in its box.
+                                    if (!box.isOpen) {
+                                        (event.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
+                                    }
                                     calendar.setValue(null);
                                     calendar.focusCell(new Date());
                                     box.clear();
@@ -412,6 +416,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
                 <Popover.Portal>
                     <Popover.Content
                         align={popoverAlignment}
+                        aria-label={prompt}
                         className={styles.popover}
                         collisionPadding={16}
                         /* The day that holds the grid's focus takes it by itself. */
@@ -426,7 +431,10 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
                                     : `min(${popoverWidth}px, var(--radix-popover-content-available-width, calc(100vw - 32px)))`,
                         }}
                     >
-                        <Popover.Close className={cn('oxobz-sr-only', styles.close)} />
+                        <Popover.Close
+                            aria-label="Close"
+                            className={cn('oxobz-sr-only', styles.close)}
+                        />
                         <div className={styles.popoverBody}>{panel}</div>
                     </Popover.Content>
                 </Popover.Portal>

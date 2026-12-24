@@ -175,7 +175,10 @@ export function CalendarInputs({
         onChange({ start: start.instant, end: end.instant });
     };
 
+    // Production names the fields after ids that are nowhere in the page. Not copied.
     const field = (side: Side, part: Part, failed: boolean) => ({
+        'aria-describedby': failed ? `${selectId}-${side}` : undefined,
+        'aria-label': `${side === 'start' ? 'Start' : 'End'} ${part.toLowerCase()}`,
         size: 'small' as const,
         value: fields[`${side}${part}`],
         error: failed ? ' ' : undefined,
@@ -186,13 +189,18 @@ export function CalendarInputs({
         },
     });
 
+    const errorId = (side: Side) => `${selectId}-${side}`;
     const header = (side: Side, label: string) => {
         const error =
             errors[`${side}OutOfRange`] ?? errors[`${side}Date`] ?? errors[`${side}Time`];
         return (
             <div className={styles.inputGroupHeader}>
                 <Label value={label} />
-                {error ? <div className={styles.inputError}>{error}</div> : null}
+                {error ? (
+                    <div className={styles.inputError} id={errorId(side)} role="alert">
+                        {error}
+                    </div>
+                ) : null}
             </div>
         );
     };
@@ -201,14 +209,12 @@ export function CalendarInputs({
         <div className={styles.inputRow}>
             <Input
                 {...field(side, 'Date', Boolean(errors[`${side}Date`] ?? errors[`${side}OutOfRange`]))}
-                aria-labelledby={`${side}-date`}
                 innerWrapperClassName={styles.dateField}
                 placeholder="Jan 01, 2025"
             />
             {showTimeInput ? (
                 <Input
                     {...field(side, 'Time', Boolean(errors[`${side}Time`]))}
-                    aria-labelledby="time"
                     innerWrapperClassName={styles.timeField}
                     placeholder={prefersTwelveHourClock() ? '1:00PM' : '13:00'}
                 />

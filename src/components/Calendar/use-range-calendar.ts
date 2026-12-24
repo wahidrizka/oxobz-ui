@@ -36,7 +36,12 @@ export function useRangeCalendar({
     maxLength,
 }: RangeCalendarOptions) {
     const [anchorDate, setAnchorDate] = useState<Date | null>(null);
-    const [currentMonth, setCurrentMonth] = useState(() => value?.start ?? now());
+    // A day that can be picked, or no day of the grid would be in the Tab order.
+    const [currentMonth, setCurrentMonth] = useState(() => {
+        const date = value?.start ?? now();
+        if (minValue && date < minValue) return minValue;
+        return maxValue && date > maxValue ? maxValue : date;
+    });
     const [focusedDate, setFocusedDate] = useState(currentMonth);
     const [isFocused, setFocused] = useState(true);
     const monthFormatter = useDateFormatter({ month: 'long', year: 'numeric' });
@@ -58,11 +63,11 @@ export function useRangeCalendar({
         onChange(next);
     };
 
-    // Production never highlights a range past today, not even one that ends later.
-    const lastDay = isSingle ? Infinity : +now();
+    // Production never highlights a range past today, and turns one that starts later around
+    // (Dec 28 to 31 shows as Dec 24 to 28). Not copied.
     const highlightedRange = anchorDate
         ? makeRange(anchorDate, focusedDate)
-        : value && makeRange(value.start, new Date(Math.min(+value.end, lastDay)));
+        : value && makeRange(value.start, value.end);
 
     let description = '';
     if (highlightedRange && !anchorDate) {

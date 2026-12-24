@@ -66,8 +66,13 @@ const dialog = () => screen.queryByRole('dialog');
 const cell = (day: number) => screen.getByTestId(`calendar/cell/date-${day}`);
 const title = () => find('h2').textContent;
 const options = () => screen.getAllByRole('option').map((option) => option.textContent);
+const FIELDS: Record<string, string[]> = {
+    'start-date': ['Start date'],
+    'end-date': ['End date'],
+    time: ['Start time', 'End time'],
+};
 const field = (label: string, index = 0) =>
-    document.querySelectorAll<HTMLInputElement>(`input[aria-labelledby="${label}"]`)[index];
+    document.querySelectorAll<HTMLInputElement>(`input[aria-label="${FIELDS[label][index]}"]`)[0];
 const type = (input: HTMLInputElement, value: string) =>
     fireEvent.change(input, { target: { value } });
 const enter = (element: Element) => fireEvent.keyDown(element, { key: 'Enter' });
@@ -561,11 +566,11 @@ describe('Calendar grid', () => {
         expect(grid).not.toHaveAttribute('aria-describedby');
 
         rerender(<Calendar value={days(december(20), december(28))} />);
-        const text = 'Selected Range: December 20, 2026 to December 24, 2026';
+        const text = 'Selected Range: December 20, 2026 to December 28, 2026';
         expect(caption).toHaveTextContent(text);
         expect(grid).toHaveAttribute('aria-describedby', caption.id);
         expect(cell(24).parentElement).toHaveAttribute('aria-selected', 'true');
-        expect(cell(25).parentElement).toHaveAttribute('aria-selected', 'false');
+        expect(cell(25).parentElement).toHaveAttribute('aria-selected', 'true');
         await waitFor(() => expect(find('[data-live-announcer]')).toHaveTextContent(text));
 
         rerender(<Calendar value={days(december(18))} />);

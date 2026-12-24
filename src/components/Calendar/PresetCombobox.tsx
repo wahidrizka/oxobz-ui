@@ -187,6 +187,7 @@ export function usePresetBox({
         pick(next: string) {
             setError(false);
             setDirty(false);
+            setTyped('');
             setText(next);
             setOpen(false);
             const preset = listPresets(presets).find((entry) => entry.text === next);
@@ -332,9 +333,11 @@ export function PresetCombobox({
     const inputRef = useRef<HTMLInputElement>(null);
     const isFilled = box.inputValue !== '' && box.inputValue !== PLACEHOLDER;
     const minimizedWidth = small ? 'var(--ds-size-small)' : 'var(--ds-size-medium)';
+    const byKeyboard = useRef(false);
     const pick = (text: string) => {
         box.pick(text);
-        setTimeout(() => inputRef.current?.blur());
+        // Production always lets go of the focus. After Enter that would start Tab over at the top.
+        if (!byKeyboard.current) setTimeout(() => inputRef.current?.blur());
     };
     const list = (
         <PresetList
@@ -418,6 +421,12 @@ export function PresetCombobox({
                     fillsRow && (minimized ? styles.rigid : styles.fill),
                 )}
                 label="Combobox Menu"
+                onKeyDownCapture={() => {
+                    byKeyboard.current = true;
+                }}
+                onPointerDownCapture={() => {
+                    byKeyboard.current = false;
+                }}
                 shouldFilter={false}
             >
                 <Popover.Anchor asChild>
@@ -457,6 +466,7 @@ export function PresetCombobox({
                 <Popover.Portal>
                     <Popover.Content
                         align="start"
+                        aria-label={PLACEHOLDER}
                         asChild
                         onCloseAutoFocus={(event) => event.preventDefault()}
                         onFocusOutside={(event) => {
