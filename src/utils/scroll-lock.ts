@@ -22,6 +22,7 @@ import { useEffect } from 'react';
  *
  * So does every page behind a Modal, as before it shared this count. A Modal does not put the
  * scroll position back either: "Yes, delete" often leads to another page, or to a place further down.
+ * The others do, unless what closed them has just moved the page: "Go to section" in a CommandMenu.
  */
 let scrollLockCount = 0;
 let savedBodyOverflow = '';
@@ -30,6 +31,11 @@ let savedHtmlBorderRight = '';
 let savedHtmlScrollbarWidth = '';
 let savedScroll: { left: number; top: number } | null = null;
 let savedAddress = '';
+let seenScroll = { left: 0, top: 0 };
+
+const noteScroll = () => {
+    seenScroll = { left: window.scrollX, top: window.scrollY };
+};
 
 export function useScrollLock(active: boolean, isModal = false): void {
     useEffect(() => {
@@ -41,11 +47,15 @@ export function useScrollLock(active: boolean, isModal = false): void {
             savedHtmlOverflow = html.style.overflow;
             savedHtmlBorderRight = html.style.borderRight;
             savedHtmlScrollbarWidth = html.style.getPropertyValue('scrollbar-width');
-            savedScroll = isModal ? null : { left: window.scrollX, top: window.scrollY };
+            noteScroll();
+            window.addEventListener('scroll', noteScroll);
+            savedScroll = isModal ? null : seenScroll;
             savedAddress = window.location.href;
             const scrollbarWidth = window.innerWidth - html.clientWidth;
             const isLight = isModal || body.scrollHeight > body.clientHeight + 1;
-            body.style.overflow = isLight ? 'hidden' : 'clip';
+            // `important`, to win over Radix's own lock around the CommandMenu. With its `hidden` on <body>, under
+            // an <html> that clips, a sticky header leaves the screen, as it does on Geist's own site.
+            body.style.setProperty('overflow', isLight ? 'hidden' : 'clip', 'important');
             if (!isLight) {
                 html.style.overflow = 'clip';
                 html.style.borderRight = `${scrollbarWidth}px solid transparent`;
@@ -63,9 +73,12 @@ export function useScrollLock(active: boolean, isModal = false): void {
                 html.style.overflow = savedHtmlOverflow;
                 html.style.borderRight = savedHtmlBorderRight;
                 html.style.setProperty('scrollbar-width', savedHtmlScrollbarWidth);
+                window.removeEventListener('scroll', noteScroll);
                 // Not on a page that the visitor went to in the meantime.
                 if (savedScroll && savedAddress === window.location.href) {
-                    window.scrollTo({ ...savedScroll, behavior: 'instant' });
+                    const isAt = ({ left, top }: typeof seenScroll) => window.scrollX === left && window.scrollY === top;
+                    // A callback that closed the layer and moved the page is ahead of the event for it.
+                    if (isAt(seenScroll) && !isAt(savedScroll)) window.scrollTo({ ...savedScroll, behavior: 'instant' });
                 }
             }
         };

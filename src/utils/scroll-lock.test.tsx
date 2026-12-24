@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useScrollLock } from './scroll-lock';
 
@@ -12,13 +12,36 @@ describe('useScrollLock', () => {
 
     it('puts the scroll position back, but not on another page', () => {
         const scrollTo = vi.spyOn(window, 'scrollTo');
-        render(<Lock />).unmount();
+        const y = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(900);
+        const moveAndClose = (address?: string) => {
+            y.mockReturnValue(900);
+            const { unmount } = render(<Lock />);
+            y.mockReturnValue(1000);
+            fireEvent.scroll(window);
+            if (address) window.history.pushState(null, '', address);
+            unmount();
+        };
+        moveAndClose();
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, top: 900, behavior: 'instant' });
+        moveAndClose('#list');
         expect(scrollTo).toHaveBeenCalledOnce();
+    });
 
+    it('leaves the page where the callback that closes the layer has put it', () => {
+        const scrollTo = vi.spyOn(window, 'scrollTo');
         const { unmount } = render(<Lock />);
-        window.history.pushState(null, '', '#list');
+        // The event for a move comes a frame later.
+        vi.spyOn(window, 'scrollY', 'get').mockReturnValue(2592);
         unmount();
-        expect(scrollTo).toHaveBeenCalledOnce();
+        expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it("wins over the lock of Radix, whose `hidden` on <body> takes a sticky header off the screen", () => {
+        const { unmount } = render(<Lock />);
+        expect(document.body.style.overflow).toBe('clip');
+        expect(document.body.style.getPropertyPriority('overflow')).toBe('important');
+        unmount();
+        expect(document.body.style.overflow).toBe('');
     });
 
     it('does not cut off a <body> that is only as high as the window', () => {

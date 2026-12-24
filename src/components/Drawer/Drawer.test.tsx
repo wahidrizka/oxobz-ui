@@ -84,6 +84,7 @@ describe('Drawer', () => {
         const { rerender } = render(<Drawer onDismiss={() => {}} show />);
         expect(document.documentElement.style.overflow).toBe('clip');
         position.mockReturnValue(480);
+        fireEvent.scroll(window);
         scrollTo.mockClear();
         rerender(<Drawer onDismiss={() => {}} />);
         await waitFor(() => expect(document.documentElement.style.overflow).toBe(''));
