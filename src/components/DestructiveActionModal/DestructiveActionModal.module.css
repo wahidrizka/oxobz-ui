@@ -1,0 +1,9 @@
+/**
+ * DestructiveActionModal. The one rule of its own in module 57215 (dd) of Geist's
+ * live bundle (24 Dec 2026).
+ */
+
+/* space-y-6 */
+.stack > :not(:last-child) {
+    margin-block-end: 24px;
+}
