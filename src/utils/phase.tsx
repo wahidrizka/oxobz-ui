@@ -101,7 +101,7 @@ export function usePhase({
 
     useEffect(() => () => clear(), [clear]);
 
-    const settled = useRef(false);
+    const shown = useRef(show);
     useEffect(() => {
         /*
          * The first run is skipped: the initial phase already reflects `show`,
@@ -110,10 +110,9 @@ export function usePhase({
          * `show` alone so a re-render with the same value does not restart the
          * transition.
          */
-        if (!settled.current) {
-            settled.current = true;
-            return;
-        }
+        // The first run, and the second one of Strict Mode, change nothing.
+        if (shown.current === show) return;
+        shown.current = show;
         clear();
 
         if (show) {

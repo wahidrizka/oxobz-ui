@@ -2,8 +2,8 @@ import { fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useScrollLock } from './scroll-lock';
 
-function Lock() {
-    useScrollLock(true);
+function Lock({ restoresScroll }: { restoresScroll?: boolean }) {
+    useScrollLock(true, restoresScroll);
     return null;
 }
 
@@ -13,9 +13,9 @@ describe('useScrollLock', () => {
     it('puts the scroll position back, but not on another page', () => {
         const scrollTo = vi.spyOn(window, 'scrollTo');
         const y = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(900);
-        const moveAndClose = (address?: string) => {
+        const moveAndClose = (address?: string, restoresScroll?: boolean) => {
             y.mockReturnValue(900);
-            const { unmount } = render(<Lock />);
+            const { unmount } = render(<Lock restoresScroll={restoresScroll} />);
             y.mockReturnValue(1000);
             fireEvent.scroll(window);
             if (address) window.history.pushState(null, '', address);
@@ -24,6 +24,7 @@ describe('useScrollLock', () => {
         moveAndClose();
         expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, top: 900, behavior: 'instant' });
         moveAndClose('#list');
+        moveAndClose(undefined, false);
         expect(scrollTo).toHaveBeenCalledOnce();
     });
 

@@ -29,7 +29,7 @@ const withRef: Record<string, (ref: Ref<never>) => ReactElement> = {
             <MenuButton ref={ref}>Actions</MenuButton>
         </MenuContainer>
     ),
-    MiddleTruncate: (ref) => <MiddleTruncate ref={ref} text="a-long-file-name.tsx" />,
+    MiddleTruncate: (ref) => <MiddleTruncate ref={ref} value="a-long-file-name.tsx" />,
     Modal: (ref) => (
         <Modal active onClickOutside={() => {}} ref={ref}>
             Text

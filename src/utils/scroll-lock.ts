@@ -10,7 +10,7 @@ import { useEffect } from 'react';
  * inline values that were there before are restored on unlock, and so is the
  * scroll position: a field that gets the focus can still move a locked page.
  *
- * Production runs it for the Calendar's mobile drawer and for the command
+ * Production runs it for the Modal, the Calendar's mobile drawer and the command
  * menu. For the command menu this was measured on the live page on
  * 10 Nov 2026: with the search dialog open, <html> carries exactly
  * `overflow: clip; border-right: 0px solid transparent; scrollbar-width: none;`
@@ -19,10 +19,9 @@ import { useEffect } from 'react';
  *
  * Not copied: a <body> that is only as high as the window (`html, body { height: 100% }`) would be
  * cut off there, and the page behind would jump to its top. It gets `overflow: hidden` alone.
- *
- * So does every page behind a Modal, as before it shared this count. A Modal does not put the
- * scroll position back either: "Yes, delete" often leads to another page, or to a place further down.
- * The others do, unless what closed them has just moved the page: "Go to section" in a CommandMenu.
+ * Nor is the scroll position put back on another page, and never by a Modal (`restoresScroll`):
+ * "Yes, delete" often leads to another page, or to a place further down. The others leave it
+ * where what closed them has just moved the page: "Go to section" in a CommandMenu.
  */
 let scrollLockCount = 0;
 let savedBodyOverflow = '';
@@ -37,7 +36,7 @@ const noteScroll = () => {
     seenScroll = { left: window.scrollX, top: window.scrollY };
 };
 
-export function useScrollLock(active: boolean, isModal = false): void {
+export function useScrollLock(active: boolean, restoresScroll = true): void {
     useEffect(() => {
         if (!active) return;
         if (scrollLockCount === 0) {
@@ -49,10 +48,10 @@ export function useScrollLock(active: boolean, isModal = false): void {
             savedHtmlScrollbarWidth = html.style.getPropertyValue('scrollbar-width');
             noteScroll();
             window.addEventListener('scroll', noteScroll);
-            savedScroll = isModal ? null : seenScroll;
+            savedScroll = restoresScroll ? seenScroll : null;
             savedAddress = window.location.href;
             const scrollbarWidth = window.innerWidth - html.clientWidth;
-            const isLight = isModal || body.scrollHeight > body.clientHeight + 1;
+            const isLight = body.scrollHeight > body.clientHeight + 1;
             // `important`, to win over Radix's own lock around the CommandMenu. With its `hidden` on <body>, under
             // an <html> that clips, a sticky header leaves the screen, as it does on Geist's own site.
             body.style.setProperty('overflow', isLight ? 'hidden' : 'clip', 'important');
@@ -82,6 +81,6 @@ export function useScrollLock(active: boolean, isModal = false): void {
                 }
             }
         };
-    }, [active]);
+    }, [active, restoresScroll]);
 }
 
