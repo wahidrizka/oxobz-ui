@@ -38,7 +38,7 @@ Classes on `Text` and `Stack` have no effect otherwise:
 | `CommandMenu` | `groups`, `placeholder`, `emptyMessage` | `CommandMenu.Input`, `.List`, `.Group`, `.Item` and `.Divider` as children |
 | | `onOpenChange`, `title` | `setOpen`, `description` |
 | `CopyButton` | `onCopy(text)` | `onCopySuccess()` and `onCopyError(error)` |
-| `DisabledWall` | always blocks what is in it | only inside something disabled, such as `<Fieldset disabled>` |
+| `DisabledWall` | always blocks the box it is put in | only inside something disabled, such as `<Fieldset disabled>` |
 | `Error` | `<Error.Action>` | `error={{ message, action, link }}` |
 | `ErrorCard` | `message` is there for screen readers | it is nowhere in the page |
 | `Feedback` | `prompt` | `copy` |
@@ -48,7 +48,7 @@ Classes on `Text` and `Stack` have no effect otherwise:
 | | the text as children | `value`. Children are the field |
 | | `id` is its own | `id` is that of the field, like `htmlFor` |
 | `SearchInput` | `cmdk` moves the focus there on ⌘K | it only shows the hint |
-| `Select` | the value of the placeholder is its text | it is empty, so `required` and a state that starts with `''` work |
+| `Select` | the value of the placeholder is its text | it is empty, so `required` and a state that starts with `''` work. Leave `placeholder` out when an option of your own has `value=""` |
 | `Separator` | `decorative` | gone. It is always announced as a separator |
 | `Snippet` | `onCopy(text)` | `onCopy()` |
 | `Spinner` | `color`, a number as `size` | a `color` in CSS, one of the named sizes |
@@ -86,8 +86,8 @@ Classes on `Text` and `Stack` have no effect otherwise:
 - `MenuButton`, `SplitButton` and the buttons of a `Scroller` no longer send the
   form around them.
 - A `Collapse` grows with what is in it.
-- After a form is reset, as React 19 does after every action, `Checkbox`, `Radio`
-  and `Toggle` send what they show.
+- After a form is reset, as React 19 does after every action, `Checkbox`, `Radio`,
+  `Switch` and `Toggle` send what they show.
 - Screen readers hear the error of a `Textarea`, the name of a `Slider` and what is
   wrong in the fields of a `Calendar`.
 - `CodeBlock` runs in an app that puts every npm package into a file of its own.
@@ -106,5 +106,6 @@ Classes on `Text` and `Stack` have no effect otherwise:
 - On phones a `CommandMenu` waits for a tap before it shows the keyboard.
   `<CommandMenu.Input autoFocus />` does not wait. Its items are made anew when the
   search is cleared, so keep their state outside the list.
-- `Badge`, `Spinner` and `LoadingDots` are `<div>`s: not for the inside of a `<p>`.
+- `Badge` and `Spinner` are `<div>`s, and so is the label of `LoadingDots`: not for the
+  inside of a `<p>`.
 - Source maps are no longer part of the package.
