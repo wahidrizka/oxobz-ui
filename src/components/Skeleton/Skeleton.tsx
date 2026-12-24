@@ -69,7 +69,9 @@ export interface SkeletonProps extends HTMLAttributes<HTMLSpanElement> {
 /**
  * Display a placeholder whilst another component is loading.
  *
- * Three rendering modes, as in production (turbopack module 371183):
+ * Source: turbopack module 371183.
+ *
+ * Three rendering modes, as in production:
  * - **plain**: no children, a shimmering block sized by `width`/`height`.
  * - **wrapper**: children and no size, or `autoSize`. Measures the children,
  *   hides them, and shows the shimmer over their footprint (`show` toggles

@@ -6,7 +6,7 @@ import styles from './EmptyState.module.css';
  * EmptyState — centered empty-content placeholder (icon/illustration +
  * title + description + optional action(s)).
  *
- * Public API matches Geist's Show-code (empty-state.md, live 2026-07-21):
+ * The API is the one of Geist:
  * ```tsx
  * <EmptyState
  *   description="A message conveying the state of the product."

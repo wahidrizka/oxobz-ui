@@ -6,10 +6,7 @@ import styles from './LoadingDots.module.css';
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-/**
- * Dot diameter preset (matches the geistcn LoadingDots `size` prop).
- * The docs examples pass `size="sm" | "md" | "lg"` = 2 / 3 / 4px.
- */
+/** Dot diameter: 2, 3 or 4px. */
 export type LoadingDotsSize = 'sm' | 'md' | 'lg';
 
 export interface LoadingDotsProps extends HTMLAttributes<HTMLSpanElement> {

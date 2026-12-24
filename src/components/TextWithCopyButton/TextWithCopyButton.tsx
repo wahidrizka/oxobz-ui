@@ -64,11 +64,11 @@ const EXIT_FALLBACK_MS = 400;
 /* ------------------------------------------------------------------ */
 
 /**
- * Display text alongside a button that copies the text to the clipboard.
+ * Display text alongside a button that copies the text to the clipboard. The
+ * label stays; `successMessage` shows up as a toast.
  *
  * Rebuilt 12 Sep 2026 from the production source (chunk 0jv75r7jllo1w) and
  * the live page, which disagree with the old build on three counts:
- *
  * - `successMessage` is NOT swapped into the label. The label stays put and
  *   the message goes to `toasts.message(...)`; a failed write toasts
  *   "Failed to copy to clipboard".

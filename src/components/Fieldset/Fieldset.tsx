@@ -179,8 +179,10 @@ export interface FieldsetSubtitleProps extends HTMLAttributes<HTMLParagraphEleme
 /**
  * FieldsetSubtitle — `<p>` (text-copy-14). Its dimmed color while the parent
  * FieldsetContent is disabled comes from CSS inheritance (`.content.disabled`
- * sets `color`) — production adds an extra bare `.disabled` class here that
- * has no matching rule in any reference chunk, so it is not fabricated.
+ * sets `color`).
+ *
+ * Production adds an extra bare `.disabled` class here that has no matching
+ * rule in any reference chunk, so it is not fabricated.
  */
 const FieldsetSubtitle = forwardRef<HTMLParagraphElement, FieldsetSubtitleProps>(
     ({ className, children, ...rest }, ref) => (

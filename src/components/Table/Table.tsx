@@ -154,7 +154,9 @@ TableHeader.displayName = 'TableHeader';
 export interface TableRowProps extends HTMLAttributes<HTMLTableRowElement>, Versioned {}
 
 /**
- * TableRow — `<tr>` (table.html, `data-slot="table-row"`: `transition-colors`
+ * TableRow — `<tr>`. Its colors fade when they change.
+ *
+ * (table.html, `data-slot="table-row"`: `transition-colors`
  * — color/background/border transition, 150ms `cubic-bezier(.4,0,.2,1)`,
  * so hover/striped background changes animate instead of snapping).
  */
@@ -180,7 +182,9 @@ TableRow.displayName = 'TableRow';
 export interface TableHeadProps extends ThHTMLAttributes<HTMLTableCellElement>, Versioned {}
 
 /**
- * TableHead — `<th>` (table.html, `data-slot="table-head"`: fixed
+ * TableHead — `<th>`, 40px high. The last one is aligned to the right.
+ *
+ * (table.html, `data-slot="table-head"`: fixed
  * `--ds-size-medium` (40px) row height, `text-gray-900`, left-aligned,
  * last column right-aligned, and padding/translate adjustments when it
  * holds a `role="checkbox"` control).
@@ -224,16 +228,12 @@ export interface TableBodyProps extends HTMLAttributes<HTMLTableSectionElement>,
     interactive?: boolean;
 
     /**
-     * Marks the body as backed by a large/virtualized dataset (table.html
-     * "Virtualized Table": `<TableBody interactive striped virtualize>`,
-     * 5,000 rows revealed progressively via {@link ShowMore}). Geist's own
-     * production render measures a live, scroll-driven window of rows
-     * padded by dynamic-height spacer `<tr>`s — that windowing algorithm is
-     * pure runtime behavior with no corresponding CSS in any reference
-     * chunk, so it cannot be derived from the static snapshot (see the
-     * component's module-level doc comment). This prop is exposed for API
-     * parity and sets `data-virtualized` for consumers who wire up their
-     * own windowing; it does not itself truncate `children`.
+     * Marks the body as backed by a large dataset: sets `data-virtualized`
+     * for whoever wires up their own windowing. It leaves out no rows itself.
+     *
+     * Geist's own render measures a scroll-driven window of rows padded by
+     * spacer `<tr>`s, runtime behavior that no reference chunk shows (see the
+     * component's module-level doc comment).
      */
     virtualize?: boolean;
 }

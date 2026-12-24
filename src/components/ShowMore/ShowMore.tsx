@@ -12,9 +12,9 @@ export interface ShowMoreProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onC
     /**
      * Whether the collapsed content is currently expanded. ShowMore keeps no
      * internal state of its own — flip this prop yourself from `onClick`
-     * (live Show-code: `expanded={expanded}
-     * onClick={() => setExpanded(!expanded)}`). Drives the label
-     * ("Show More" / "Show Less") and the chevron rotation. Default false.
+     * (`expanded={expanded} onClick={() => setExpanded(!expanded)}`). Drives
+     * the label ("Show More" / "Show Less") and the chevron rotation. Default
+     * false.
      *
      * Note: the live geistcn trigger carries NO `aria-expanded` (measured
      * 10 Sep 2026); state is conveyed by the label text + chevron only, so
@@ -23,8 +23,8 @@ export interface ShowMoreProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onC
     expanded?: boolean;
 
     /**
-     * Hide the flanking divider lines while keeping the row's layout
-     * (live Show-code: `<ShowMore noBorder />`). Default false.
+     * Hide the flanking divider lines while keeping the row's layout.
+     * Default false.
      */
     noBorder?: boolean;
 

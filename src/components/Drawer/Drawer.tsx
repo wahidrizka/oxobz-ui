@@ -50,7 +50,7 @@ const InsideDrawer = createContext(false);
 /**
  * Bottom sheet for small viewports, on Base UI's Drawer like production.
  *
- * Behaviour taken from the live bundle:
+ * Behaviour, as in production:
  * - `modal="trap-focus"`: focus is trapped, but Base UI adds neither its own
  *   inner backdrop nor its scroll lock; the page is locked by `useScrollLock`.
  * - A dismissal that arrives before the opening animation has finished is

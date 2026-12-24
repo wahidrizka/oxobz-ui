@@ -10,21 +10,17 @@ import styles from './ErrorCard.module.css';
 
 export interface ErrorCardProps
     extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
-    /**
-     * Title shown next to the icon (Geist `title` prop). Required — the
-     * snapshot's only documented usage always passes it.
-     */
+    /** Title shown next to the icon. */
     title: ReactNode;
 
     /**
-     * Supplementary error detail (Geist `message` prop).
+     * Accepted, as on Geist, but shown nowhere: put what the reader needs into `title`.
      *
      * Production accepts it and renders nothing for it. Re-confirmed against
      * the live page on 11 Sep 2026, which passes `message="Lorem ipsum…"` and
      * renders only the icon and the title: the string appears in the page
      * exactly once, inside the "Show code" block, and never in the card. No
      * text node, no `title` attribute, no `aria-label`/`aria-describedby`.
-     *
      * An earlier build exposed it as visually-hidden text so it would at
      * least reach assistive tech. That added an element production does not
      * have, so it is gone: the prop is kept for API parity and has no DOM

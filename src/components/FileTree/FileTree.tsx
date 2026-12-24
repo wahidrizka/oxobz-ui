@@ -170,8 +170,9 @@ Folder.displayName = 'Folder';
 /* ------------------------------------------------------------------ */
 
 /**
- * Function-runtime badge shown on a deployed file. Verified path-for-path
- * against file-tree-expanded.html — the `app` folder was captured actually
+ * Function runtime that a file deploys as. Each has an icon of its own.
+ *
+ * Verified path-for-path against file-tree-expanded.html — the `app` folder was captured actually
  * open this time — via its Show-code JSX:
  * `<File name="main.tsx" type="edge-function" />`,
  * `<File name="dashboard.tsx" type="lambda" />`,
@@ -191,7 +192,7 @@ export interface FileProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>,
     active?: boolean;
     /** `false` leaves the icon out. Default `true`. */
     showIcon?: boolean;
-    /** Optional link target. When omitted, the row renders as a plain (non-navigating) row, matching `index.js` in the snapshot. */
+    /** Optional link target. When omitted, the row renders as a plain (non-navigating) row. */
     href?: string;
     /** Function runtime this file deploys as, which swaps the row's icon. Default `file`. See FILE_TYPE_ICONS. */
     type?: FileType;

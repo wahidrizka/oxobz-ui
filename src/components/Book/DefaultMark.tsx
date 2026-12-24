@@ -1,5 +1,5 @@
 /**
- * Ilustrasi bawaan varian `simple`.
+ * The picture of a `simple` book that has none of its own.
  *
  * Produksi SELALU merender slot ilustrasi pada varian simple. Kalau prop
  * `illustration` tidak diberikan, slot itu diisi tanda tiga-warna 36x56 ini

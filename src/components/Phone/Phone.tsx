@@ -26,9 +26,10 @@ export interface PhoneProps extends React.HTMLAttributes<HTMLDivElement> {
 /**
  * Phone: a phone-style frame for showcasing screenshots or other content.
  *
- * Rebuilt from the production source (bundle chunk read 10 Nov 2026). The
- * outer element only sets up the container query, so `className` and every
- * other prop land on the frame inside it, as in production. Production puts
+ * The outer element only sets up the container query, so `className` and every
+ * other prop land on the frame inside it, as in production.
+ *
+ * Rebuilt from the production source (bundle chunk read 10 Nov 2026). It puts
  * no marker attribute and no `aria-hidden` anywhere on this component.
  */
 export const Phone = forwardRef<HTMLDivElement, PhoneProps>(
