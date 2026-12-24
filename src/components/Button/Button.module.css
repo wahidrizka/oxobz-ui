@@ -22,6 +22,7 @@
  * State model (matches production exactly):
  * - [data-hover]                → hover styling (React Aria useHover)
  * - [data-focus]                → focus-visible ring (useFocusRing)
+ * - [data-active]               → pressed colors of a CustomButton (usePress)
  * - data-react-aria-pressable   → set by React Aria usePress (no styling)
  * - :disabled / [aria-disabled] → disabled styling (loading uses aria-disabled)
  *
@@ -207,13 +208,6 @@
     background: var(--ds-gray-200);
 }
 
-.secondary[data-focus] {
-    box-shadow:
-        0 0 0 1px var(--themed-border, transparent),
-        0 0 0 2px var(--ds-background-100),
-        0 0 0 4px var(--ds-focus-color);
-}
-
 /* tertiary: transparent, text takes the themed-bg fallback color */
 .tertiary {
     background: transparent;
@@ -377,6 +371,10 @@
     background: var(--ds-gray-200);
 }
 
+.weightNormal {
+    font-weight: 400;
+}
+
 /* ---- Loading (aria-disabled in production; spinner sized by --spinner-size) ---- */
 .loading {
     cursor: not-allowed;
@@ -435,6 +433,25 @@
     height: var(--ds-control-decoration-size);
 }
 
+/* `align`: where the label sits once the button is wider than it */
+.align-start {
+    margin-right: auto;
+}
+
+.align-grow {
+    margin-inline: auto;
+}
+
+.align-flex-grow {
+    flex-grow: 1;
+}
+
+.align-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 /* svgOnly content wrapper keeps icons centered without label truncation */
 .flex {
     display: inline-flex;
@@ -452,21 +469,26 @@
     --themed-border: var(--button-custom-border) !important;
 }
 
+.custom[data-custom-button][data-focus] {
+    box-shadow:
+        0 0 0 1px var(--oxobz-background),
+        0 0 0 3px var(--button-custom-bg-hover, var(--button-custom-bg, var(--oxobz-foreground))) !important;
+    color: var(--button-custom-fg-hover) !important;
+    background: var(--button-custom-bg-hover) !important;
+    --themed-border: var(--button-custom-border-hover) !important;
+}
+
 .custom[data-custom-button][data-hover] {
     color: var(--button-custom-fg-hover) !important;
     background: var(--button-custom-bg-hover) !important;
     --themed-border: var(--button-custom-border-hover) !important;
 }
 
-.custom[data-custom-button][data-focus] {
-    box-shadow:
-        0 0 0 1px var(--geist-background),
-        0 0 0 3px var(--button-custom-bg-hover, var(--button-custom-bg, var(--geist-foreground))) !important;
-    color: var(--button-custom-fg-hover) !important;
-    background: var(--button-custom-bg-hover) !important;
-    --themed-border: var(--button-custom-border-hover) !important;
+.custom[data-custom-button][data-active] {
+    color: var(--button-custom-fg-active, var(--button-custom-fg-hover)) !important;
+    background: var(--button-custom-bg-active, var(--button-custom-bg-hover)) !important;
+    --themed-border: var(--button-custom-border-active, var(--button-custom-border-hover)) !important;
 }
-
 
 /*
  * Varian `unstyled`: tanpa latar, tanpa cincin, tanpa tinggi tetap. Ukurannya
@@ -484,4 +506,21 @@
     position: static;
     justify-content: normal;
     font-weight: 400;
+}
+
+/* Tertiary buttons get the focus ring only, never the resting edge. */
+@media (forced-colors: active) {
+    .button:not(.tertiary) {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .button:not(.tertiary):where(:disabled, [aria-disabled='true'], [data-disabled='']) {
+        outline-color: GrayText;
+    }
+
+    .button[data-focus] {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
 }

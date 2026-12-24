@@ -290,13 +290,6 @@ describe('Button', () => {
         expect(el).toHaveAttribute('data-react-aria-pressable', 'true');
     });
 
-    it('does not emit a data-active attribute on pointerDown', () => {
-        render(<Button>no active</Button>);
-        const el = screen.getByText('no active').closest('[data-oxobz-button]') as HTMLElement;
-        fireEvent.pointerDown(el);
-        expect(el).not.toHaveAttribute('data-active');
-    });
-
     // ---- Custom className ----
 
     it('applies custom className', () => {
@@ -338,7 +331,105 @@ describe('Button', () => {
     });
 });
 
+describe('Button: pressing', () => {
+    it.each(['button', 'submit'] as const)('type=%s: Enter and Space click once, on release', (typeName) => {
+        const onClick = vi.fn();
+        render(<Button onClick={onClick} typeName={typeName}>press</Button>);
+        const el = screen.getByRole('button');
+        for (const key of ['Enter', ' ']) {
+            onClick.mockClear();
+            fireEvent.keyDown(el, { key });
+            expect(onClick).not.toHaveBeenCalled();
+            expect(el).toHaveAttribute('data-active', 'true');
+            fireEvent.keyUp(el, { key });
+            expect(onClick).toHaveBeenCalledTimes(1);
+            expect(el).not.toHaveAttribute('data-active');
+        }
+    });
+
+    it("cancels the browser's own Space click, except on the submit button of a form", () => {
+        render(
+            <>
+                <Button>alone</Button>
+                <form>
+                    <Button>in a form</Button>
+                </form>
+            </>,
+        );
+        const [alone, inForm] = screen.getAllByRole('button');
+        // fireEvent returns false when the default action was prevented
+        expect(fireEvent.keyDown(alone, { key: ' ' })).toBe(false);
+        expect(fireEvent.keyDown(inForm, { key: ' ' })).toBe(true);
+    });
+
+    it('stays silent while disabled or loading', () => {
+        const onClick = vi.fn();
+        render(
+            <>
+                <Button disabled onClick={onClick} typeName="button">off</Button>
+                <Button loading onClick={onClick} typeName="button">busy</Button>
+            </>,
+        );
+        for (const el of screen.getAllByRole('button')) {
+            fireEvent.keyDown(el, { key: 'Enter' });
+            fireEvent.keyUp(el, { key: 'Enter' });
+            fireEvent.click(el);
+            expect(el).not.toHaveAttribute('data-active');
+        }
+        expect(onClick).not.toHaveBeenCalled();
+    });
+});
+
+describe('Button: width, weight, align', () => {
+    it('writes width as min-width and max-width and keeps the inline style of the caller', () => {
+        render(<Button style={{ marginTop: 4 }} width={160}>wide</Button>);
+        const el = screen.getByRole('button');
+        expect(el).toHaveStyle({ minWidth: '160px', maxWidth: '160px', marginTop: '4px' });
+        expect(el.style.width).toBe('');
+        expect(el.style.getPropertyValue('--oxobz-icon-size')).toBe('16px');
+    });
+
+    it('applies weight to the button and align to its content', () => {
+        render(<Button align="start" weight="normal">text</Button>);
+        expect(screen.getByRole('button').className).toContain('weightNormal');
+        expect(screen.getByText('text').className).toContain('align-start');
+    });
+});
+
 describe('ButtonLink', () => {
+    it.each([{ disabled: true }, { loading: true }])('is a disabled <button> with %o', (state) => {
+        const ref = { current: null } as React.RefObject<HTMLElement | null>;
+        render(<ButtonLink href="/there" ref={ref} variant="secondary" {...state}>go</ButtonLink>);
+        const el = screen.getByRole('button');
+        expect(el).toBeDisabled();
+        expect(el).not.toHaveAttribute('href');
+        expect(el.className).toContain('secondary');
+        expect(ref.current).toBe(el);
+    });
+
+    it('opens a new tab with `tab`, unless rel or target say otherwise', () => {
+        const { rerender } = render(<ButtonLink href="/there" tab>go</ButtonLink>);
+        expect(screen.getByRole('link')).toHaveAttribute('target', '_blank');
+        expect(screen.getByRole('link')).toHaveAttribute('rel', 'noopener');
+        rerender(<ButtonLink href="/there" rel="author" tab target="_top">go</ButtonLink>);
+        expect(screen.getByRole('link')).toHaveAttribute('target', '_top');
+        expect(screen.getByRole('link')).toHaveAttribute('rel', 'author');
+    });
+
+    it('draws the `icon` only on a link that leaves the site, opens a tab, or downloads', () => {
+        const icons = (link: React.ReactElement) => {
+            const { container, unmount } = render(link);
+            const count = container.querySelectorAll('svg').length;
+            unmount();
+            return count;
+        };
+        expect(icons(<ButtonLink href="/in" icon>go</ButtonLink>)).toBe(0);
+        expect(icons(<ButtonLink href="https://example.com" icon>go</ButtonLink>)).toBe(1);
+        expect(icons(<ButtonLink href="/in" icon tab>go</ButtonLink>)).toBe(1);
+        expect(icons(<ButtonLink download href="/in" icon>go</ButtonLink>)).toBe(1);
+        expect(icons(<ButtonLink href="https://example.com">go</ButtonLink>)).toBe(0);
+    });
+
     it('renders as <a> element with data-oxobz-button', () => {
         render(<ButtonLink href="#">go</ButtonLink>);
         const el = screen.getByText('go').closest('[data-oxobz-button]');
@@ -362,12 +453,10 @@ describe('ButtonLink', () => {
         expect(el).not.toHaveAttribute('data-hover');
     });
 
-    it('is a React Aria pressable and emits no data-active (geistcn generation)', () => {
+    it('is a React Aria pressable', () => {
         render(<ButtonLink href="#">link active</ButtonLink>);
         const el = screen.getByText('link active').closest('[data-oxobz-button]') as HTMLElement;
         expect(el).toHaveAttribute('data-react-aria-pressable', 'true');
-        fireEvent.pointerDown(el);
-        expect(el).not.toHaveAttribute('data-active');
     });
 
     it('applies secondary class for variant="secondary"', () => {
