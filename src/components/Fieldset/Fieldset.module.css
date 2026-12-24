@@ -66,6 +66,10 @@
 
 .content.disabled {
     color: var(--ds-gray-700);
+}
+
+.content.disabled,
+.footer.disabled {
     --geist-foreground: var(--ds-gray-900);
     --ds-gray-1000: var(--ds-gray-900);
     --accents-8: var(--accents-5);
@@ -76,7 +80,9 @@
 }
 
 .content.disabled svg,
-.content.disabled img {
+.content.disabled img,
+.footer.disabled svg,
+.footer.disabled img {
     filter: grayscale();
 }
 

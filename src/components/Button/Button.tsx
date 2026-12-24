@@ -13,6 +13,7 @@ import {
 import { mergeProps, useFocusRing, useHover, usePress, type PressProps } from 'react-aria';
 import { ExternalSmall } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
 import { Spinner } from '../Spinner';
 import styles from './Button.module.css';
 
@@ -134,8 +135,11 @@ function splitLook<P extends ButtonLook & { className?: string; style?: CSSPrope
  * the browser's own click on a type="button" and it calls `onClick` itself when
  * the key is released. Merged onto the element instead, Enter and Space did nothing.
  */
-function useButtonStates({ disabled, loading, onClick }: Pick<ButtonProps, 'disabled' | 'loading' | 'onClick'>) {
-    const isDisabled = disabled || loading;
+function useButtonStates({
+    disabled,
+    isDisabled,
+    onClick,
+}: Pick<ButtonProps, 'disabled' | 'onClick'> & { isDisabled?: boolean }) {
     const { hoverProps, isHovered } = useHover({ isDisabled });
     const { pressProps, isPressed } = usePress({ isDisabled, onClick: onClick as PressProps['onClick'] });
     const { focusProps, isFocusVisible } = useFocusRing();
@@ -170,17 +174,17 @@ export interface ButtonProps
 /** Button, geistcn generation (rebuilt 19 Jul 2026 from button-jul2026.html). */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ({ typeName = 'submit', disabled, onClick, ...props }, ref) => {
-        const { loading } = props;
         const { look, rest } = splitLook(props);
-        const states = useButtonStates({ disabled, loading, onClick });
+        // Loading also disables, as in production, and so does a disabled Fieldset.
+        const isDisabled = useDisabled() || disabled || props.loading;
+        const states = useButtonStates({ disabled, isDisabled, onClick });
 
         return (
             <button
                 ref={ref}
                 tabIndex={0}
                 {...look}
-                // Loading also disables, as in production.
-                disabled={disabled || loading}
+                disabled={isDisabled}
                 {...mergeProps(states, rest)}
                 /* After the spread on purpose: `typeName` wins over a `type`
                    handed in from outside. A Radix `Trigger asChild` passes

@@ -13,6 +13,7 @@ import {
     type ReactNode,
 } from 'react';
 import { cn } from '../../utils/cn';
+import { DisabledContext, useDisabled } from '../../utils/disabled-context';
 import styles from './Fieldset.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -30,6 +31,8 @@ export interface FieldsetProps extends HTMLAttributes<HTMLDivElement> {
      * Type").
      */
     type?: FieldsetType;
+    /** Disables the content, the footer and every form control inside them. */
+    disabled?: boolean;
     children?: ReactNode;
 }
 
@@ -66,7 +69,7 @@ const FieldsetContentContext = createContext<FieldsetContentContextValue | null>
  *   (Tailwind `group-data-[fieldset-type=…]/fieldset:*` in the snapshot).
  */
 const FieldsetRoot = forwardRef<HTMLDivElement, FieldsetProps>(
-    ({ type, className, children, ...rest }, ref) => (
+    ({ type, disabled = false, className, children, ...rest }, ref) => (
         <div
             {...rest}
             ref={ref}
@@ -80,7 +83,7 @@ const FieldsetRoot = forwardRef<HTMLDivElement, FieldsetProps>(
             data-fieldset-type={type}
             data-version="v1"
         >
-            {children}
+            <DisabledContext.Provider value={disabled}>{children}</DisabledContext.Provider>
         </div>
     ),
 );
@@ -92,9 +95,9 @@ FieldsetRoot.displayName = 'Fieldset';
 
 export interface FieldsetContentProps extends HTMLAttributes<HTMLDivElement> {
     /**
-     * Dims the region (`color: var(--ds-gray-700)`, grayscale icons) and
-     * auto-renders a {@link DisabledWall} as the first child, matching the
-     * "Disabled" / "With Disabled Wall" examples.
+     * Dims the region (`color: var(--ds-gray-700)`, grayscale icons), disables
+     * every form control inside and auto-renders a {@link DisabledWall} as the
+     * first child. Taken from {@link Fieldset} when not given.
      */
     disabled?: boolean;
     children?: ReactNode;
@@ -108,7 +111,8 @@ export interface FieldsetContentProps extends HTMLAttributes<HTMLDivElement> {
  * `:last-child`).
  */
 const FieldsetContent = forwardRef<HTMLDivElement, FieldsetContentProps>(
-    ({ disabled = false, className, children, ...rest }, ref) => {
+    ({ disabled: disabledProp, className, children, ...rest }, ref) => {
+        const disabled = useDisabled(disabledProp);
         const titleId = useId();
         const [hasTitle, setHasTitle] = useState(false);
         const registerTitle = useCallback(() => setHasTitle(true), []);
@@ -122,8 +126,10 @@ const FieldsetContent = forwardRef<HTMLDivElement, FieldsetContentProps>(
                     className={cn(styles.content, disabled && styles.disabled, className)}
                     data-oxobz-fieldset-content=""
                 >
-                    {disabled && <DisabledWall />}
-                    {children}
+                    <DisabledContext.Provider value={disabled}>
+                        <DisabledWall />
+                        {children}
+                    </DisabledContext.Provider>
                 </div>
             </FieldsetContentContext.Provider>
         );
@@ -202,6 +208,8 @@ export interface FieldsetFooterProps extends HTMLAttributes<HTMLElement> {
      * Wall" plain-message footers.
      */
     highlight?: boolean;
+    /** Like {@link FieldsetContentProps.disabled}, for the footer. */
+    disabled?: boolean;
     children?: ReactNode;
 }
 
@@ -212,17 +220,29 @@ export interface FieldsetFooterProps extends HTMLAttributes<HTMLElement> {
  * > footer` selector in the module (see {@link FieldsetRoot}).
  */
 const FieldsetFooter = forwardRef<HTMLElement, FieldsetFooterProps>(
-    ({ highlight = false, className, children, ...rest }, ref) => (
-        <footer
-            {...rest}
-            ref={ref}
-            className={cn(styles.footer, highlight && styles.highlight, className)}
-            data-oxobz-fieldset-footer=""
-            data-version="v1"
-        >
-            {children}
-        </footer>
-    ),
+    ({ highlight = false, disabled: disabledProp, className, children, ...rest }, ref) => {
+        const disabled = useDisabled(disabledProp);
+
+        return (
+            <footer
+                {...rest}
+                ref={ref}
+                className={cn(
+                    styles.footer,
+                    highlight && styles.highlight,
+                    disabled && styles.disabled,
+                    className,
+                )}
+                data-oxobz-fieldset-footer=""
+                data-version="v1"
+            >
+                <DisabledContext.Provider value={disabled}>
+                    <DisabledWall />
+                    {children}
+                </DisabledContext.Provider>
+            </footer>
+        );
+    },
 );
 FieldsetFooter.displayName = 'FieldsetFooter';
 
@@ -369,13 +389,13 @@ export interface DisabledWallProps extends HTMLAttributes<HTMLDivElement> {}
  * DisabledWall — an invisible, absolutely-positioned overlay
  * (`inset: 0; cursor: not-allowed; user-select: none`) that blocks pointer
  * interaction with whatever it shares a `position: relative` ancestor with.
- * Auto-rendered by `<FieldsetContent disabled>` as the first child; can also
- * be placed manually to gate part of the content only (fieldset.html "With
+ * Renders only where something around it is disabled. FieldsetContent and
+ * FieldsetFooter put one in as their first child; it can also be placed manually to gate part of the content only (fieldset.html "With
  * Disabled Wall": a second `<DisabledWall />` inside a nested
  * `<div className="relative …">`).
  */
-const DisabledWall = forwardRef<HTMLDivElement, DisabledWallProps>(
-    ({ className, ...rest }, ref) => (
+const DisabledWall = forwardRef<HTMLDivElement, DisabledWallProps>(({ className, ...rest }, ref) =>
+    useDisabled() ? (
         <div
             {...rest}
             ref={ref}
@@ -383,7 +403,7 @@ const DisabledWall = forwardRef<HTMLDivElement, DisabledWallProps>(
             data-oxobz-fieldset-disabled-wall=""
             data-version="v1"
         />
-    ),
+    ) : null,
 );
 DisabledWall.displayName = 'DisabledWall';
 

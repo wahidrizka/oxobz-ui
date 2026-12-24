@@ -1,6 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { createRef } from 'react';
+import { Button } from '../Button';
+import { Combobox, ComboboxInput } from '../Combobox';
+import { Select } from '../Select';
+import { Slider } from '../Slider';
+import { Snippet } from '../Snippet';
+import { Toggle } from '../Toggle';
 import {
     Fieldset,
     FieldsetContent,
@@ -221,10 +227,82 @@ describe('Fieldset', () => {
         expect(el?.className).toContain('warningText');
     });
 
+    // ── One disabled flag for everything inside ──
+
+    const controls = (
+        <>
+            <Button typeName="button">Save</Button>
+            <Combobox aria-label="Team">
+                <ComboboxInput />
+            </Combobox>
+            <Select aria-label="Region" />
+            <Slider aria-label="Memory" showStartInput />
+            <Toggle aria-label="Firewall" checked={false} onChange={() => {}} />
+        </>
+    );
+    // The read-only input is the Slider's hidden form value.
+    const fields = (container: HTMLElement) =>
+        Array.from(container.querySelectorAll<HTMLInputElement>('button, input:not([readonly]), select'));
+
+    it.each([
+        ['Fieldset', <Fieldset disabled><FieldsetContent>{controls}</FieldsetContent></Fieldset>],
+        ['FieldsetContent', <FieldsetContent disabled>{controls}</FieldsetContent>],
+        ['FieldsetFooter', <FieldsetFooter disabled>{controls}</FieldsetFooter>],
+    ])('%s disabled disables every control inside', (_name, element) => {
+        const { container } = render(element);
+        expect(fields(container).length).toBeGreaterThan(5);
+        expect(fields(container).filter((field) => !field.disabled)).toEqual([]);
+        expect(screen.getByRole('slider')).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('leaves the controls alone when nothing is disabled', () => {
+        const { container } = render(<Fieldset><FieldsetContent>{controls}</FieldsetContent></Fieldset>);
+        expect(fields(container).filter((field) => field.disabled)).toEqual([]);
+    });
+
+    it('keeps the footer usable when only the content is disabled', () => {
+        render(
+            <Fieldset>
+                <FieldsetContent disabled />
+                <FieldsetFooter>
+                    <Button>Upgrade</Button>
+                </FieldsetFooter>
+            </Fieldset>,
+        );
+        expect(screen.getByRole('button', { name: 'Upgrade' })).toBeEnabled();
+    });
+
+    it('lets only Select and Slider opt out with disabled={false}, as production does', () => {
+        render(
+            <FieldsetContent disabled>
+                <Button disabled={false}>Save</Button>
+                <Select aria-label="Region" disabled={false} />
+                <Slider aria-label="Memory" disabled={false} />
+            </FieldsetContent>,
+        );
+        expect(screen.getByRole('button')).toBeDisabled();
+        expect(screen.getByRole('combobox')).toBeEnabled();
+        expect(screen.getByRole('slider')).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('keeps the copy button of a Snippet usable', () => {
+        render(<FieldsetContent disabled><Snippet text="npm i" /></FieldsetContent>);
+        expect(screen.getByRole('button')).toBeEnabled();
+    });
+
     // ── DisabledWall (manual placement) ──
 
-    it('renders a standalone DisabledWall with no children', () => {
+    it('renders nothing for a DisabledWall when nothing is disabled', () => {
         const { container } = render(<DisabledWall />);
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    it('renders a standalone DisabledWall with no children', () => {
+        const { container } = render(
+            <Fieldset disabled>
+                <DisabledWall />
+            </Fieldset>,
+        );
         const el = container.querySelector('[data-oxobz-fieldset-disabled-wall]');
         expect(el).toBeInTheDocument();
         expect(el?.tagName).toBe('DIV');
@@ -279,7 +357,7 @@ describe('Fieldset', () => {
         ],
         [
             'DisabledWall',
-            () => render(<DisabledWall className="custom" />),
+            () => render(<Fieldset disabled><DisabledWall className="custom" /></Fieldset>),
             '[data-oxobz-fieldset-disabled-wall]',
         ],
     ] as const)('%s appends a custom className after the module class', (_name, doRender, selector) => {
@@ -316,7 +394,9 @@ describe('Fieldset', () => {
             <div>
                 <ErrorText ref={errorRef}>e</ErrorText>
                 <WarningText ref={warningRef}>w</WarningText>
-                <DisabledWall ref={wallRef} />
+                <Fieldset disabled>
+                    <DisabledWall ref={wallRef} />
+                </Fieldset>
             </div>,
         );
         expect(errorRef.current).toBeInstanceOf(HTMLSpanElement);

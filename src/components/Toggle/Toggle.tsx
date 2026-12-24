@@ -5,6 +5,7 @@ import {
     type ReactNode,
 } from 'react';
 import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
 import styles from './Toggle.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -125,7 +126,7 @@ const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
     (
         {
             checked,
-            disabled = false,
+            disabled: disabledProp = false,
             size = 'small',
             color,
             icon,
@@ -141,6 +142,8 @@ const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
         },
         ref,
     ) => {
+        const disabled = useDisabled() || disabledProp;
+
         // Color overrides are set inline (as CSS custom properties) exactly
         // like production; the user-provided style wins over them.
         const wrapperStyle: CSSProperties & Record<string, string | number> = {

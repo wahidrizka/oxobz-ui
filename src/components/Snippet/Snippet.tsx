@@ -2,6 +2,7 @@
 
 import { forwardRef, memo, useMemo, type HTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../../utils/cn';
+import { DisabledContext } from '../../utils/disabled-context';
 import { CopyButton } from '../CopyButton';
 import styles from './Snippet.module.css';
 
@@ -15,8 +16,6 @@ import styles from './Snippet.module.css';
  *   - `fill` and `variant`, which only pick other --themed-* presets from
  *     production's shared helper classes.
  *     ponytail: add them when a page needs a filled snippet.
- *   - the `DisabledContext` provider around the copy button. Nothing in this
- *     library provides that context, so there is nothing to shield from.
  */
 
 /* ------------------------------------------------------------------ */
@@ -129,19 +128,22 @@ const Snippet = memo(
                     )}
                     {icon ? (
                         <div className={styles.copy}>
-                            <CopyButton
-                                className={styles.copyButton}
-                                copied={copied}
-                                disabled={notFocusable}
-                                label="Copy to clipboard"
-                                onClick={() => {
-                                    onCopy?.();
-                                }}
-                                shape="square"
-                                size="small"
-                                textToCopy={textToCopy}
-                                variant="secondary"
-                            />
+                            {/* Still copies inside a disabled Fieldset. */}
+                            <DisabledContext.Provider value={false}>
+                                <CopyButton
+                                    className={styles.copyButton}
+                                    copied={copied}
+                                    disabled={notFocusable}
+                                    label="Copy to clipboard"
+                                    onClick={() => {
+                                        onCopy?.();
+                                    }}
+                                    shape="square"
+                                    size="small"
+                                    textToCopy={textToCopy}
+                                    variant="secondary"
+                                />
+                            </DisabledContext.Provider>
                         </div>
                     ) : null}
                 </div>

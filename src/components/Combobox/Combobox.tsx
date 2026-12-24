@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { ChevronDown, Cross, MagnifyingGlass } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
 import styles from './Combobox.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -156,7 +157,7 @@ const Combobox = forwardRef<HTMLDivElement, ComboboxProps>(
             defaultValue = null,
             onChange,
             placeholder,
-            disabled = false,
+            disabled: disabledProp = false,
             errored = false,
             size = 'medium',
             width,
@@ -171,6 +172,7 @@ const Combobox = forwardRef<HTMLDivElement, ComboboxProps>(
         },
         ref,
     ) => {
+        const disabled = useDisabled() || disabledProp;
         const reactId = useId();
         const inputId = idProp ?? `combobox-input-${reactId}`;
         const listId = `combobox-list-${reactId}`;

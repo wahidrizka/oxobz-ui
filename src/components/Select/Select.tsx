@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { ChevronDown, Stop } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
 import styles from './Select.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -69,7 +70,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
             children,
             className,
             defaultValue,
-            disabled,
+            disabled: disabledProp,
             error,
             id: idProp,
             label,
@@ -83,6 +84,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
         },
         ref,
     ) => {
+        const disabled = useDisabled(disabledProp);
         const autoId = useId();
         const selectId = idProp ?? `select-${autoId}`;
         const errorId = `${selectId}-error`;

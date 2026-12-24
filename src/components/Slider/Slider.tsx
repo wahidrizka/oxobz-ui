@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { Input } from '../Input';
 import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
 import styles from './Slider.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -126,7 +127,7 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
             min = 0,
             max = 100,
             step = 1,
-            disabled = false,
+            disabled: disabledProp,
             fullWidth = false,
             showStartInput = false,
             showEndInput = false,
@@ -136,6 +137,7 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
         },
         ref,
     ) => {
+        const disabled = useDisabled(disabledProp);
         const rootRef = useRef<HTMLSpanElement | null>(null);
         const thumbRefs = useRef<(HTMLSpanElement | null)[]>([]);
         const draggingRef = useRef(false);
