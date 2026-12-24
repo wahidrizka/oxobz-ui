@@ -132,14 +132,7 @@ const ThemeSwitcher = forwardRef<HTMLFieldSetElement, ThemeSwitcherProps>(
                                 disabled={disabled}
                                 id={optionId}
                                 name={name}
-                                onChange={() => {
-                                    // Explicit guard (matches RadioGroup/ChoiceboxGroup):
-                                    // don't rely solely on the native `disabled`
-                                    // attribute to suppress the change, since it's
-                                    // the input's own disabled state driving this.
-                                    if (disabled) return;
-                                    setTheme(value);
-                                }}
+                                onChange={() => setTheme(value)}
                                 type="radio"
                                 value={value}
                             />

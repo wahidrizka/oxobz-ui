@@ -67,7 +67,7 @@ const Label = forwardRef<HTMLLabelElement, LabelProps>(
         /*
          * Elemen <label>-nya POLOS; seluruh gayanya ada di <div> di dalamnya.
          *
-         * Terukur di halaman live Label + Calendar + Choicebox: produksi
+         * Terukur di halaman live Label + Calendar: produksi
          * menulis <label data-version="v1" for="..."><div class="block
          * text-[13px] max-w-full text-gray-900 mb-2 cursor-text[ capitalize]">
          * teks</div></label>. Label luarnya tanpa kelas + tanpa id.

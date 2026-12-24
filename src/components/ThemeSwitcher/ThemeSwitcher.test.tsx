@@ -164,13 +164,7 @@ describe('ThemeSwitcher', () => {
 
     it('does not fire a theme change when a disabled option is clicked', () => {
         renderSwitcher({ disabled: true });
-        const darkRadio = screen.getByRole('radio', { name: 'dark' });
-        // React never invokes a disabled input's onChange handler (it guards
-        // dispatch internally), so setTheme must not run — verified via the
-        // persisted side effect rather than jsdom's native checked-state
-        // mutation, which (unlike real browsers) does not itself honor
-        // `disabled` on a bare fireEvent.click.
-        fireEvent.click(darkRadio);
+        fireEvent.click(screen.getByText('dark'));
         expect(localStorage.getItem('oxobz-ui-theme')).toBeNull();
     });
 
