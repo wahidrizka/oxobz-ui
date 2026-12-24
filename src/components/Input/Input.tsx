@@ -200,7 +200,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
                     <input
                         {...rest}
                         aria-describedby={cn(ariaDescribedBy, errorId) || undefined}
-                        aria-invalid={Boolean(error)}
+                        aria-invalid={error ? true : (rest['aria-invalid'] ?? false)}
                         aria-label={ariaLabel || rest.title}
                         autoCapitalize={autoCapitalize}
                         autoComplete={autoComplete}

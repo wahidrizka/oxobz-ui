@@ -40,11 +40,11 @@
 
 .container.rounded {
     margin-top: 12px;
-    border-radius: calc(infinity * 1px);
+    border-radius: 2147483647px;
 }
 
 .container.rounded .input {
-    border-radius: calc(infinity * 1px);
+    border-radius: 2147483647px;
 }
 
 /* ---- Hover (Tailwind v4 gates it on a device that can hover) --------------- */

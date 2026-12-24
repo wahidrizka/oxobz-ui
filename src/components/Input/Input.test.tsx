@@ -194,6 +194,11 @@ describe('Input', () => {
         expect(input).toHaveAttribute('aria-describedby', `hint ${screen.getByRole('alert').id}`);
     });
 
+    it('is invalid when the page says so, which Geist takes back', () => {
+        render(<Input aria-invalid aria-label="Domain" />);
+        expect(screen.getByRole('textbox')).toBeInvalid();
+    });
+
     it('leaves the message out with showErrorMessage={false}, but stays invalid', () => {
         render(<Input aria-labelledby="Demo input" error="Required." showErrorMessage={false} />);
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
