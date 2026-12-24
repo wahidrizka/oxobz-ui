@@ -2,6 +2,7 @@
 
 import {
     forwardRef,
+    useState,
     type AnchorHTMLAttributes,
     type ButtonHTMLAttributes,
     type CSSProperties,
@@ -143,13 +144,18 @@ function useButtonStates({
     const { hoverProps, isHovered } = useHover({ isDisabled });
     const { pressProps, isPressed } = usePress({ isDisabled, onClick: onClick as PressProps['onClick'] });
     const { focusProps, isFocusVisible } = useFocusRing();
+    const [isHeld, setIsHeld] = useState(false);
+    const release = () => setIsHeld(false);
 
     const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
         const element = event.currentTarget;
         if (element instanceof HTMLButtonElement) {
             // Leave a form's own button to the browser, so that Space submits it as well.
             // On Geist it does not (Send in the Feedback card ignores Space); not copied.
-            if (element.form && element.type !== 'button') return;
+            if (element.form && element.type !== 'button') {
+                setIsHeld(event.key === 'Enter' || event.key === ' ');
+                return;
+            }
             // As in production: on a submit button the browser's click would come on top of ours.
             if (event.key === ' ') event.preventDefault();
         }
@@ -158,10 +164,13 @@ function useButtonStates({
 
     const flag = (on: boolean) => (on && !disabled ? 'true' : undefined);
     return {
-        ...mergeProps(hoverProps, { ...pressProps, onKeyDown }, focusProps),
+        ...mergeProps(hoverProps, { ...pressProps, onKeyDown }, focusProps, {
+            onBlur: release,
+            onKeyUp: release,
+        }),
         'data-hover': flag(isHovered),
         'data-focus': flag(isFocusVisible),
-        'data-active': flag(isPressed),
+        'data-active': flag(isPressed || isHeld),
     };
 }
 

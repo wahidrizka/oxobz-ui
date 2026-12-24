@@ -362,6 +362,26 @@ describe('Button: pressing', () => {
         expect(fireEvent.keyDown(inForm, { key: ' ' })).toBe(true);
     });
 
+    it("shows a form's own button as pressed while Enter or Space is held", () => {
+        render(
+            <form>
+                <Button>Send</Button>
+            </form>,
+        );
+        const el = screen.getByRole('button');
+        for (const key of ['Enter', ' ']) {
+            fireEvent.keyDown(el, { key });
+            expect(el).toHaveAttribute('data-active', 'true');
+            fireEvent.keyUp(el, { key });
+            expect(el).not.toHaveAttribute('data-active');
+        }
+        fireEvent.keyDown(el, { key: 'Enter' });
+        fireEvent.blur(el);
+        expect(el).not.toHaveAttribute('data-active');
+        fireEvent.keyDown(el, { key: 'a' });
+        expect(el).not.toHaveAttribute('data-active');
+    });
+
     it('stays silent while disabled or loading', () => {
         const onClick = vi.fn();
         render(
