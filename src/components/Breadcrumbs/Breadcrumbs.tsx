@@ -116,6 +116,7 @@ const BreadcrumbItem = forwardRef<HTMLElement, BreadcrumbItemProps>(
                 {/* Keeps the pill inline: as a flex child it would lose the line box around it. */}
                 <div>
                     <Pill
+                        type={Pill === 'button' ? 'button' : undefined}
                         {...rest}
                         ref={element}
                         className={cn(

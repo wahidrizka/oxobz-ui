@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRef } from 'react';
+import * as ReactDOM from 'react-dom';
 import {
     Avatar,
     AvatarGroup,
@@ -175,7 +176,8 @@ describe('Avatar', () => {
         expect(image(container).getAttribute('loading')).toBe('lazy');
     });
 
-    it('priority preloads the picture', () => {
+    // React 18 has no preload().
+    it.skipIf(!('preload' in ReactDOM))('priority preloads the picture', () => {
         render(<Avatar src="/first.png" priority />);
         expect(
             document.head.querySelector('link[rel="preload"][as="image"][href="/first.png"]'),

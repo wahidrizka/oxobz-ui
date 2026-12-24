@@ -8,10 +8,9 @@ import {
     useState,
     type CSSProperties,
     type HTMLAttributes,
-    type MutableRefObject,
     type ReactNode,
-    type Ref,
 } from 'react';
+import { useObjectRef } from 'react-aria';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import { Button } from '../Button';
@@ -57,15 +56,6 @@ const EDGE_EPSILON = 1;
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
-
-/** Assigns a value to a forwarded ref of either shape (function or object). */
-function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
-    if (typeof ref === 'function') {
-        ref(value);
-    } else if (ref != null) {
-        (ref as MutableRefObject<T | null>).current = value;
-    }
-}
 
 function toCssSize(value: number | string): string {
     return typeof value === 'number' ? `${value}px` : value;
@@ -139,18 +129,10 @@ export const Scroller = forwardRef<HTMLDivElement, ScrollerProps>(
         },
         forwardedRef,
     ) => {
-        const rootRef = useRef<HTMLDivElement | null>(null);
+        const rootRef = useObjectRef(forwardedRef);
         const containerRef = useRef<HTMLDivElement | null>(null);
         const [edges, setEdges] = useState<EdgeState>(NO_EDGES);
         const [overflowing, setOverflowing] = useState(false);
-
-        const setRootRef = useCallback(
-            (node: HTMLDivElement | null) => {
-                rootRef.current = node;
-                assignRef(forwardedRef, node);
-            },
-            [forwardedRef],
-        );
 
         const remeasure = useCallback(() => {
             const el = containerRef.current;
@@ -214,7 +196,7 @@ export const Scroller = forwardRef<HTMLDivElement, ScrollerProps>(
         const scroller = (
             <div
                 {...props}
-                ref={setRootRef}
+                ref={rootRef}
                 className={cn(styles.overlayContainer, isHorizontalOnly && styles.isHorizontal, className)}
                 data-oxobz-scroller=""
                 data-version="v1"

@@ -4,13 +4,13 @@ import {
     forwardRef,
     useEffect,
     useImperativeHandle,
-    useLayoutEffect,
     useRef,
     useState,
 } from 'react';
 import { flushSync } from 'react-dom';
 import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
+import { useLayoutEffect } from '../../utils/use-layout-effect';
 import { Input, type InputProps } from '../Input';
 import { Kbd } from '../Kbd';
 import styles from './ClearableInput.module.css';
@@ -224,7 +224,8 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
                 }
                 suffixStyling={false}
                 title={title}
-                value={value}
+                // Not `value={undefined}`: with it React 18 ignores a new `defaultValue`.
+                {...(value === undefined ? undefined : { value })}
                 width={width ?? pinned}
             />
         );

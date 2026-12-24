@@ -11,6 +11,7 @@ import {
     type CSSProperties,
     type VideoHTMLAttributes,
 } from 'react';
+import { useObjectRef } from 'react-aria';
 import { Pause, Play } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import { useSight } from '../../utils/phase';
@@ -45,7 +46,7 @@ export interface VideoProps
      * Default: whether the visitor allows motion. Production evaluates this
      * on the client only, so a server render never carries `autoplay` and
      * React keeps that server DOM on hydration: on a server-rendered page the
-     * video starts paused. Measured on the live docs.
+     * video starts paused.
      */
     autoPlay?: boolean;
     preload?: 'none' | 'metadata' | 'auto' | '';
@@ -242,7 +243,7 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
         videoCurrentTime: 0,
         loops: 0,
     });
-    const videoRef = useRef<HTMLVideoElement | null>(null);
+    const videoRef = useObjectRef(ref);
     const boxRef = useRef<HTMLDivElement | null>(null);
     const playPromise = useRef<Promise<void> | null>(null);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -257,15 +258,6 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
             if (hideTimer.current) clearTimeout(hideTimer.current);
         },
         [],
-    );
-
-    const setVideoRef = useCallback(
-        (node: HTMLVideoElement | null) => {
-            videoRef.current = node;
-            if (typeof ref === 'function') ref(node);
-            else if (ref) ref.current = node;
-        },
-        [ref],
     );
 
     const onReady = useCallback(() => {
@@ -392,7 +384,7 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
                                 onTimeUpdate={handleTimeUpdate}
                                 playsInline={playsInline}
                                 preload={preload}
-                                ref={setVideoRef}
+                                ref={videoRef}
                                 src={source}
                                 suppressHydrationWarning
                                 width={width}

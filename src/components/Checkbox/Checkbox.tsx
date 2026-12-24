@@ -4,7 +4,6 @@ import {
     forwardRef,
     useCallback,
     useId,
-    useLayoutEffect,
     useRef,
     type ChangeEvent,
     type InputHTMLAttributes,
@@ -12,6 +11,7 @@ import {
 } from 'react';
 import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
+import { useLayoutEffect } from '../../utils/use-layout-effect';
 import { Label } from '../Label';
 import styles from './Checkbox.module.css';
 

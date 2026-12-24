@@ -10,6 +10,7 @@ import {
     useMemo,
     useRef,
     useState,
+    version,
     type HTMLAttributes,
     type ReactNode,
 } from 'react';
@@ -125,6 +126,11 @@ CollapseGroup.displayName = 'CollapseGroup';
 /* ------------------------------------------------------------------ */
 /*  Collapse                                                           */
 /* ------------------------------------------------------------------ */
+
+/** React 18 does not know `inert`: it drops `true` and only writes text. React 19 wants the boolean. */
+const INERT: Record<string, string | boolean> = {
+    inert: Number.parseInt(version, 10) < 19 ? '' : true,
+};
 
 export interface CollapseProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
     /** Title shown in the trigger button */
@@ -294,7 +300,7 @@ export const Collapse = forwardRef<HTMLDivElement, CollapseProps>(
                     id={sectionId}
                     role="region"
                     style={{ height: isExpanded ? contentHeight : 0 }}
-                    inert={!isExpanded || undefined}
+                    {...(isExpanded ? undefined : INERT)}
                     ref={contentRef}
                 >
                     <div>{children}</div>

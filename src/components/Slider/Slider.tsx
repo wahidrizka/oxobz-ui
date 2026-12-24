@@ -11,6 +11,7 @@ import {
     type KeyboardEvent,
     type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { useObjectRef } from 'react-aria';
 import { Input } from '../Input';
 import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
@@ -138,7 +139,7 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
         ref,
     ) => {
         const disabled = useDisabled(disabledProp);
-        const rootRef = useRef<HTMLSpanElement | null>(null);
+        const rootRef = useObjectRef(ref);
         const thumbRefs = useRef<(HTMLSpanElement | null)[]>([]);
         const draggingRef = useRef(false);
         const activeThumbRef = useRef(0);
@@ -150,16 +151,6 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
 
         const isControlled = value !== undefined;
         const currentValues = value ?? internalValues;
-
-        /* ---- ref merge (keep local ref + forward) ---- */
-        const setRootRef = useCallback(
-            (node: HTMLSpanElement | null) => {
-                rootRef.current = node;
-                if (typeof ref === 'function') ref(node);
-                else if (ref) ref.current = node;
-            },
-            [ref],
-        );
 
         /* ---- value math ---- */
         const getPercent = useCallback(
@@ -333,7 +324,7 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
                         onPointerDown={handlePointerDown}
                         onPointerMove={handlePointerMove}
                         onPointerUp={handlePointerUp}
-                        ref={setRootRef}
+                        ref={rootRef}
                         {...disabledAttr}
                     >
                         <span

@@ -26,6 +26,10 @@ import { LogoGithub } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import styles from './Avatar.module.css';
 
+// React 18 has no preload(). It is taken from a copy, because webpack, and with it Next.js 14,
+// stops at an import of a name that the installed react-dom does not have.
+const { preload }: Partial<typeof ReactDOM> = { ...ReactDOM };
+
 /* ------------------------------------------------------------------ */
 /*  Avatar                                                             */
 /* ------------------------------------------------------------------ */
@@ -168,8 +172,7 @@ export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(
         if (placeholder) label = 'Placeholder Avatar';
         else if (letter) label = `Avatar with initials: ${letter}`;
 
-        // React 18 has no preload().
-        if (priority && image) ReactDOM.preload?.(image, { as: 'image' });
+        if (priority && image) preload?.(image, { as: 'image' });
 
         return (
             <span

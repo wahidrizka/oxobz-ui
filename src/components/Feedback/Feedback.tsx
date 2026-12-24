@@ -295,6 +295,8 @@ function SuccessView({ fixedHeight = false }: SuccessViewProps): ReactNode {
  * Gather text feedback with an associated emotion, either in a popover behind a
  * trigger Button or, with `type="inline"`, in a card that opens in place.
  *
+ * It sends nothing by itself: `onSubmit` gets what was written.
+ *
  * Ported from the production bundle (module 774592, read 24 Dec 2026) and
  * checked against the live inline card step by step. Two deliberate
  * differences: `onSubmit` stands in for Vercel's own request, and a card that
@@ -345,8 +347,9 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
 
         const setRootRef = useCallback(
             (node: HTMLElement | null) => {
-                if (typeof ref === 'function') ref(node);
-                else if (ref) ref.current = node;
+                // What it returns is a cleanup in React 19, and React wants to see it.
+                if (typeof ref === 'function') return ref(node);
+                if (ref) ref.current = node;
             },
             [ref],
         );
@@ -606,6 +609,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                         ref={setRootRef}
                         size="small"
                         suffix={suffix}
+                        typeName="button"
                         variant={buttonVariant}
                     >
                         {buttonText}

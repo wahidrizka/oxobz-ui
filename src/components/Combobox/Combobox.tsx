@@ -16,8 +16,8 @@ import {
     type LiHTMLAttributes,
     type MutableRefObject,
     type ReactNode,
-    type Ref,
 } from 'react';
+import { mergeRefs } from 'react-aria';
 import { ChevronDown, Cross, MagnifyingGlass } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
@@ -40,17 +40,6 @@ interface OptionMeta {
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
-
-/** Merge several refs into a single ref callback. */
-function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): (node: T | null) => void {
-    return (node: T | null) => {
-        for (const r of refs) {
-            if (!r) continue;
-            if (typeof r === 'function') r(node);
-            else (r as MutableRefObject<T | null>).current = node;
-        }
-    };
-}
 
 /**
  * Whether an option label matches the current query. `null` query means the

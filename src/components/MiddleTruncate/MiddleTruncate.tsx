@@ -3,15 +3,14 @@
 import {
     forwardRef,
     useCallback,
-    useLayoutEffect,
     useRef,
     useState,
     type ClipboardEvent,
     type HTMLAttributes,
-    type MutableRefObject,
-    type Ref,
 } from 'react';
+import { mergeRefs } from 'react-aria';
 import { cn } from '../../utils/cn';
+import { useLayoutEffect } from '../../utils/use-layout-effect';
 import styles from './MiddleTruncate.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -31,17 +30,6 @@ export interface MiddleTruncateProps extends HTMLAttributes<HTMLSpanElement> {
 /* ------------------------------------------------------------------ */
 
 const ELLIPSIS = '…';
-
-/** Merge several refs into a single ref callback (pattern from Combobox.tsx). */
-function mergeRefs<T>(...refs: Array<Ref<T> | undefined>): (node: T | null) => void {
-    return (node: T | null) => {
-        for (const r of refs) {
-            if (!r) continue;
-            if (typeof r === 'function') r(node);
-            else (r as MutableRefObject<T | null>).current = node;
-        }
-    };
-}
 
 /**
  * Binary-searches the widest head+tail split of `value` (joined by a single

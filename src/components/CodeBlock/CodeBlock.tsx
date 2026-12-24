@@ -2,7 +2,6 @@
 
 import {
     forwardRef,
-    useLayoutEffect,
     useRef,
     type CSSProperties,
     type ElementType,
@@ -13,6 +12,7 @@ import {
 import { Highlight, Prism, type PrismTheme } from 'prism-react-renderer';
 import { ChevronDown, LogoV0 } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { useLayoutEffect } from '../../utils/use-layout-effect';
 import { ButtonLink, type ButtonVariant } from '../Button';
 import { CopyButton } from '../CopyButton';
 import { SplitButton, SplitButtonMenuItem } from '../SplitButton';
@@ -281,8 +281,10 @@ function linkToLine(event: MouseEvent<HTMLButtonElement>) {
 
 /**
  * Syntax-highlighted code with a copy button, line numbers that link to their
- * line, and an optional header. Port of production's CodeBlock and the frame
- * around it (turbopack modules 275067 and 434039, read 24 Dec 2026).
+ * line, and an optional header.
+ *
+ * Port of production's CodeBlock and the frame around it (turbopack modules
+ * 275067 and 434039, read 24 Dec 2026).
  *
  * ```html
  * <div class="wrapper" data-oxobz-code-block="">

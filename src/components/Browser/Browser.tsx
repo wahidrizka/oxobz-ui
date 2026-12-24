@@ -51,6 +51,7 @@ function CopyAddressButton({ address }: Pick<BrowserProps, 'address'>) {
             shape="square"
             size="tiny"
             svgOnly
+            typeName="button"
             variant="tertiary"
         >
             <div className={styles.copyIcons}>
@@ -70,9 +71,11 @@ function CopyAddressButton({ address }: Pick<BrowserProps, 'address'>) {
 /**
  * Browser — a realistic browser-style frame for showcasing content.
  *
- * Source: live vercel.com/geist/browser, turbopack module 57215, read 24 Dec
- * 2026. `className`, the ref and every other prop belong to the frame; the div
+ * `className`, the ref and every other prop belong to the frame; the div
  * around it only makes the frame's corners follow its width (1.5cqw).
+ *
+ * Source: live vercel.com/geist/browser, turbopack module 57215, read 24 Dec
+ * 2026.
  */
 export const Browser = forwardRef<HTMLDivElement, BrowserProps>(
     ({ address, children, className, ...props }, ref) => (

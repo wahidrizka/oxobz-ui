@@ -24,4 +24,7 @@ jobs:
             - run: npm ci
             - run: npm test
             - run: npm run build
+            # The package promises React 18 as well.
+            - run: npm install --no-save react@18 react-dom@18
+            - run: npm test
             - run: npm publish --access public
