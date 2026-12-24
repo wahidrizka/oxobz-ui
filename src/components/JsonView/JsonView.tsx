@@ -2,15 +2,17 @@
 
 import {
     forwardRef,
-    useCallback,
+    memo,
     useEffect,
     useRef,
     useState,
+    type FocusEvent,
     type HTMLAttributes,
     type KeyboardEvent,
+    type MouseEvent,
     type ReactNode,
 } from 'react';
-import { ChevronDown, ChevronRight } from '@oxobz/icons';
+import { ChevronDownSmall, ChevronRightSmall } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import styles from './JsonView.module.css';
 
@@ -27,406 +29,367 @@ export type JsonValue =
     | JsonValue[]
     | { [key: string]: JsonValue };
 
+type JsonContainer = Extract<JsonValue, object>;
+
 export interface JsonViewProps extends HTMLAttributes<HTMLSpanElement> {
-    /**
-     * The JSON object or array to render. Pass the parsed value — never
-     * pre-stringify it (json-view.html, "Behavior").
-     */
-    data: JsonValue;
+    /** The parsed object or array to show. Do not stringify it first. */
+    data: JsonValue | object;
 
     /**
-     * Nodes at a depth strictly below this number start expanded; the rest
-     * start collapsed (root is depth 0). Use `1` so top-level fields are
-     * visible by default, or `0` to keep the surface fully collapsed
-     * (json-view.html, "Default" / "Collapsed").
-     *
-     * Every snapshot example passes this prop explicitly, so there is no
-     * production-verified implicit default — `1` is this component's own
-     * fallback, matching the doc's recommended starting point.
+     * How many levels start open: `0` shows a single closed line, `1` the fields
+     * of the object, `2` also what is inside those fields. Counts for objects at
+     * the moment they appear; after that the user opens and closes them.
+     * @default 3
      */
     defaultExpandDepth?: number;
 
     /**
-     * Regex built by {@link makeJsonViewHighlightPattern} used to highlight
-     * matching field names and string values. Leave `null`/`undefined` when
-     * nothing is being searched (json-view.html, "Behavior").
+     * What to mark in field names and values, built with
+     * {@link makeJsonViewHighlightPattern}. `null` while nothing is searched.
      */
     highlightPattern?: RegExp | null;
-
-    /** data-version attribute matching Geist production output. */
-    'data-version'?: string;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Highlight pattern helper                                           */
-/* ------------------------------------------------------------------ */
-
 /**
- * Builds the `highlightPattern` prop from a list of search terms. Matches
- * are case-insensitive substrings (e.g. `"request"` matches inside
- * `"requestId"`).
+ * Builds the `highlightPattern` of a JsonView from search terms. A term may be
+ * part of a word, in upper or lower case; terms of one character are left out.
+ * Returns `null` when no term is left.
  */
-export function makeJsonViewHighlightPattern(terms: string[]): RegExp {
-    const escaped = terms
-        .map((term) => term.trim())
-        .filter((term) => term.length > 0)
-        .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-
-    // No usable terms: a pattern that can never match (negative lookahead
-    // on nothing always fails) instead of an empty group that would match
-    // everywhere.
-    if (escaped.length === 0) {
-        return /(?!)/g;
-    }
-
+export function makeJsonViewHighlightPattern(terms: string[]): RegExp | null {
+    const usable = terms.filter((term) => term.length > 1);
+    if (usable.length === 0) return null;
+    const escaped = usable.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     return new RegExp(`(${escaped.join('|')})`, 'gi');
 }
 
 /* ------------------------------------------------------------------ */
-/*  Internal helpers                                                   */
+/*  Values                                                             */
 /* ------------------------------------------------------------------ */
 
-function isContainer(value: JsonValue): value is JsonValue[] | { [key: string]: JsonValue } {
+function isContainer(value: JsonValue): value is JsonContainer {
     return typeof value === 'object' && value !== null;
 }
 
-/** Ordered `[key, value]` pairs for an object or `[index, value]` for an array. */
-function getEntries(value: JsonValue[] | { [key: string]: JsonValue }): Array<[string, JsonValue]> {
-    if (Array.isArray(value)) {
-        return value.map((item, index) => [String(index), item]);
+/** Stops at the first field: a closed object can be huge. */
+function isEmpty(value: JsonContainer): boolean {
+    if (Array.isArray(value)) return value.length === 0;
+    for (const _field in value) return false;
+    return true;
+}
+
+function getEntries(value: JsonContainer): [string, JsonValue][] {
+    return Array.isArray(value)
+        ? value.map((item, index): [string, JsonValue] => [String(index), item])
+        : Object.entries(value);
+}
+
+function formatValue(value: JsonValue): string {
+    // JSON.stringify throws on a bigint, which takes the whole page down on Geist.
+    return typeof value === 'bigint' ? String(value) : (JSON.stringify(value) ?? String(value));
+}
+
+/** What a screen reader says, and what typing a letter looks for. */
+function getLabel(field: string | undefined, value: JsonValue): string {
+    if (!isContainer(value)) return field ? `${field}: ${String(value)}` : String(value);
+    const kind = Array.isArray(value) ? 'array' : 'object';
+    return field ? `${field}: ${kind}` : `JSON ${kind}`;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Focus and keyboard                                                 */
+/* ------------------------------------------------------------------ */
+
+function getItems(tree: Element | null): HTMLElement[] {
+    return tree ? [...tree.querySelectorAll<HTMLElement>('[role="treeitem"]')] : [];
+}
+
+/** Tab stops at one item of the tree: the last one that had the focus. */
+function setTabStop(item: HTMLElement) {
+    for (const other of getItems(item.closest('[role="tree"]'))) {
+        other.tabIndex = other === item ? 0 : -1;
     }
-    return Object.entries(value);
 }
 
-type ValueKind = 'string' | 'number' | 'boolean' | 'null' | 'undefined';
-
-function getValueKind(value: JsonValue | undefined): ValueKind {
-    if (value === null) return 'null';
-    if (value === undefined) return 'undefined';
-    if (typeof value === 'string') return 'string';
-    if (typeof value === 'number') return 'number';
-    return 'boolean';
+function focusItem(item: HTMLElement | null | undefined) {
+    if (!item) return;
+    setTabStop(item);
+    item.focus();
 }
 
-/** Visual text for a primitive (strings are quoted, matching the snapshot). */
-function formatValueDisplay(value: JsonValue | undefined): string {
-    if (value === undefined) return 'undefined';
-    if (value === null) return 'null';
-    if (typeof value === 'string') return `"${value}"`;
-    return String(value);
+function handleFocus(event: FocusEvent<HTMLElement>) {
+    if (event.target === event.currentTarget) setTabStop(event.currentTarget);
 }
 
-/** Plain text for aria-label / data-json-tree-label (strings unquoted). */
-function formatValuePlain(value: JsonValue | undefined): string {
-    if (value === undefined) return 'undefined';
-    if (value === null) return 'null';
-    return String(value);
+const TREE_KEYS = ['Enter', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
+
+function handleKeyDown(
+    event: KeyboardEvent<HTMLElement>,
+    branch?: { isExpanded: boolean; toggle: () => void },
+) {
+    const { key, currentTarget: item } = event;
+    const isCharacter = key.length === 1 && !event.altKey && !event.ctrlKey && !event.metaKey;
+    // Geist stops every key here, also the Escape that has to close a Drawer around the tree.
+    if (!isCharacter && !TREE_KEYS.includes(key)) return;
+    event.stopPropagation();
+
+    const items = getItems(item.closest('[role="tree"]'));
+    const index = items.indexOf(item);
+
+    switch (key) {
+        case 'Enter':
+        case ' ':
+            if (!branch) return;
+            event.preventDefault();
+            branch.toggle();
+            return;
+        case 'ArrowRight':
+            if (!branch) return;
+            event.preventDefault();
+            if (branch.isExpanded) focusItem(items[index + 1]);
+            else branch.toggle();
+            return;
+        case 'ArrowLeft':
+            event.preventDefault();
+            if (branch?.isExpanded) branch.toggle();
+            else focusItem(item.parentElement?.closest<HTMLElement>('[role="treeitem"]'));
+            return;
+        case 'ArrowDown':
+            event.preventDefault();
+            focusItem(items[index + 1]);
+            return;
+        case 'ArrowUp':
+            event.preventDefault();
+            focusItem(items[index - 1]);
+            return;
+        case 'Home':
+            event.preventDefault();
+            focusItem(items[0]);
+            return;
+        case 'End':
+            event.preventDefault();
+            focusItem(items[items.length - 1]);
+            return;
+        default:
+            focusItem(
+                [...items.slice(index + 1), ...items.slice(0, index)].find((other) =>
+                    (other.dataset.jsonTreeLabel ?? '')
+                        .trim()
+                        .toLocaleLowerCase()
+                        .startsWith(key.toLocaleLowerCase()),
+                ),
+            );
+    }
 }
 
-const valueClassByKind: Record<ValueKind, string> = {
-    string: styles.valueString,
-    number: styles.valueNumber,
-    boolean: styles.valueBoolean,
-    null: styles.valueNull,
-    undefined: styles.valueNull,
-};
+/** Whether the user has just selected text that reaches into `element`. */
+function hasSelectedText(element: Element): boolean {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed) return false;
+    for (let i = 0; i < selection.rangeCount; i += 1) {
+        if (selection.getRangeAt(i).intersectsNode(element)) return true;
+    }
+    return false;
+}
 
-/** Splits `text` on `pattern` matches and wraps hits in a `<mark>`. */
-function renderHighlighted(text: string, pattern: RegExp | null | undefined, keyPrefix: string): ReactNode {
+/* ------------------------------------------------------------------ */
+/*  Nodes                                                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The text with its matches marked. Geist splits the text at the pattern, which
+ * drops the matches of a pattern without a group around it; this one keeps them.
+ */
+function Highlighted({ text, pattern }: { text: string; pattern: RegExp | null }): ReactNode {
     if (!pattern) return text;
 
-    const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`;
-    const re = new RegExp(pattern.source, flags);
+    const everywhere = new RegExp(pattern.source, `${pattern.flags.replace('g', '')}g`);
     const parts: ReactNode[] = [];
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-    let count = 0;
-
-    while ((match = re.exec(text)) !== null) {
-        if (match[0].length === 0) {
-            re.lastIndex += 1;
-            continue;
-        }
-        if (match.index > lastIndex) {
-            parts.push(text.slice(lastIndex, match.index));
-        }
+    let end = 0;
+    for (const match of text.matchAll(everywhere)) {
+        if (!match[0]) continue;
         parts.push(
-            <mark className={styles.mark} key={`${keyPrefix}-${count}`}>
+            text.slice(end, match.index),
+            <mark className={styles.mark} key={match.index}>
                 {match[0]}
             </mark>,
         );
-        count += 1;
-        lastIndex = match.index + match[0].length;
+        end = match.index + match[0].length;
     }
-
-    if (lastIndex < text.length) {
-        parts.push(text.slice(lastIndex));
-    }
-
-    return parts.length > 0 ? parts : text;
+    return [...parts, text.slice(end)];
 }
 
-/** Depth-first list of node paths currently reachable given `expanded`. */
-function collectVisiblePaths(
-    value: JsonValue,
-    path: string,
-    expanded: ReadonlySet<string>,
-    acc: string[],
-): void {
-    acc.push(path);
-    if (!isContainer(value)) return;
-    const entries = getEntries(value);
-    if (entries.length === 0 || !expanded.has(path)) return;
-    entries.forEach(([key, child]) => {
-        collectVisiblePaths(child, `${path}.${key}`, expanded, acc);
-    });
-}
-
-/** Resolves a `.`-joined path (e.g. `root.request.method`) back to its value. */
-function getValueAtPath(data: JsonValue, path: string): JsonValue | undefined {
-    const segments = path.split('.').slice(1); // drop the leading "root"
-    let current: JsonValue = data;
-    for (const segment of segments) {
-        if (!isContainer(current)) return undefined;
-        const entries = getEntries(current);
-        const entry = entries.find(([key]) => key === segment);
-        if (!entry) return undefined;
-        current = entry[1];
-    }
-    return current;
-}
-
-/** Every container path in `data`, paired with the depth it lives at. */
-function collectDefaultExpanded(
-    value: JsonValue,
-    path: string,
-    depth: number,
-    expandDepth: number,
-    acc: Set<string>,
-): void {
-    if (!isContainer(value)) return;
-    const entries = getEntries(value);
-    if (entries.length === 0) return;
-    if (depth < expandDepth) {
-        acc.add(path);
-    }
-    entries.forEach(([key, child]) => {
-        collectDefaultExpanded(child, `${path}.${key}`, depth + 1, expandDepth, acc);
-    });
-}
-
-/* ------------------------------------------------------------------ */
-/*  Node renderer                                                      */
-/* ------------------------------------------------------------------ */
-
-interface JsonNodeProps {
-    value: JsonValue;
-    path: string;
-    keyName: string | undefined;
-    isArrayItem: boolean;
-    depth: number;
-    posinset: number;
-    setsize: number;
-    expanded: ReadonlySet<string>;
-    focusedPath: string;
-    highlightPattern: RegExp | null | undefined;
-    onToggle: (path: string) => void;
-    registerRef: (path: string, el: HTMLSpanElement | null) => void;
-    onFocusPath: (path: string) => void;
-}
-
-function JsonNode({
-    value,
-    path,
-    keyName,
-    isArrayItem,
-    depth,
-    posinset,
-    setsize,
-    expanded,
-    focusedPath,
-    highlightPattern,
-    onToggle,
-    registerRef,
-    onFocusPath,
-}: JsonNodeProps): ReactNode {
-    const trailingComma = posinset < setsize ? ',' : '';
-    const tabIndex = focusedPath === path ? 0 : -1;
-    const keySpan = keyName !== undefined && !isArrayItem ? (
-        <span className={styles.key}>
-            {renderHighlighted(keyName, highlightPattern, `${path}-key`)}
-            {': '}
+function FieldName({ field, pattern }: { field?: string; pattern: RegExp | null }) {
+    if (field === undefined) return null;
+    return (
+        <span className={styles.field}>
+            <Highlighted pattern={pattern} text={field} />:{' '}
         </span>
-    ) : null;
+    );
+}
 
-    if (isContainer(value)) {
-        const entries = getEntries(value);
-        const hasChildren = entries.length > 0;
-        const isArray = Array.isArray(value);
-        const openChar = isArray ? '[' : '{';
-        const closeBracket = isArray ? ']' : '}';
-        const label = keyName !== undefined
-            ? `${keyName}: ${isArray ? 'array' : 'object'}`
-            : `JSON ${isArray ? 'array' : 'object'}`;
+const VALUE_CLASSES: Record<string, string | undefined> = {
+    object: styles.muted, // null
+    number: styles.number,
+    bigint: styles.number,
+    boolean: styles.boolean,
+};
 
-        if (!hasChildren) {
-            // Empty object/array: not expandable, rendered inline like a leaf.
-            // (Not present in the captured snapshot — reasonable inference.)
-            return (
-                <span
-                    aria-label={label}
-                    aria-level={depth + 1}
-                    aria-posinset={posinset}
-                    aria-setsize={setsize}
-                    className={styles.treeItem}
-                    data-json-tree-label={label}
-                    onFocus={(event) => {
-                        if (event.target === event.currentTarget) onFocusPath(path);
-                    }}
-                    ref={(el) => registerRef(path, el)}
-                    role="treeitem"
-                    tabIndex={tabIndex}
-                >
-                    <span className={styles.row}>
-                        {keySpan}
-                        {openChar}
-                        {closeBracket}
-                        {trailingComma}
-                    </span>
-                </span>
-            );
-        }
+interface NodeProps {
+    /** Name of the field, or the position in an array. The root has none. */
+    field?: string;
+    value: JsonValue;
+    level: number;
+    posInSet: number;
+    setSize: number;
+    defaultExpandDepth: number;
+    highlightPattern: RegExp | null;
+}
 
-        const isExpanded = expanded.has(path);
+function JsonNode({ isInline = false, ...props }: NodeProps & { isInline?: boolean }) {
+    const { field, value, level, posInSet, setSize, highlightPattern } = props;
+    if (isContainer(value)) return <JsonBranch {...props} value={value} />;
 
-        if (!isExpanded) {
-            return (
-                <span
-                    aria-expanded={false}
-                    aria-label={label}
-                    aria-level={depth + 1}
-                    aria-posinset={posinset}
-                    aria-setsize={setsize}
-                    className={styles.treeItem}
-                    data-json-tree-label={label}
-                    onFocus={(event) => {
-                        if (event.target === event.currentTarget) onFocusPath(path);
-                    }}
-                    ref={(el) => registerRef(path, el)}
-                    role="treeitem"
-                    tabIndex={tabIndex}
-                >
-                    <span
-                        className={cn(styles.row, styles.rowToggle)}
-                        data-json-node-toggle="true"
-                        onClick={() => {
-                            onToggle(path);
-                            onFocusPath(path);
-                        }}
-                    >
-                        <span aria-hidden="true" className={styles.icon}>
-                            <ChevronRight size={16} />
-                        </span>
-                        {keySpan}
-                        {openChar}
-                        <span className={styles.ellipsis}>{'…'}</span>
-                        {closeBracket}
-                        {trailingComma}
-                    </span>
-                </span>
-            );
-        }
-
-        return (
-            <span
-                aria-expanded
-                aria-label={label}
-                aria-level={depth + 1}
-                aria-posinset={posinset}
-                aria-setsize={setsize}
-                className={styles.treeItem}
-                data-json-tree-label={label}
-                onFocus={(event) => {
-                    if (event.target === event.currentTarget) onFocusPath(path);
-                }}
-                ref={(el) => registerRef(path, el)}
-                role="treeitem"
-                tabIndex={tabIndex}
-            >
-                <span
-                    className={cn(styles.row, styles.rowToggle)}
-                    data-json-node-toggle="true"
-                    onClick={() => {
-                        onToggle(path);
-                        onFocusPath(path);
-                    }}
-                >
-                    <span aria-hidden="true" className={styles.icon}>
-                        <ChevronDown size={16} />
-                    </span>
-                    {keySpan}
-                    {openChar}
-                </span>
-                <span className={styles.group} role="group">
-                    {entries.map(([entryKey, entryValue], index) => (
-                        <JsonNode
-                            depth={depth + 1}
-                            expanded={expanded}
-                            focusedPath={focusedPath}
-                            highlightPattern={highlightPattern}
-                            isArrayItem={isArray}
-                            key={entryKey}
-                            keyName={entryKey}
-                            onFocusPath={onFocusPath}
-                            onToggle={onToggle}
-                            path={`${path}.${entryKey}`}
-                            posinset={index + 1}
-                            registerRef={registerRef}
-                            setsize={entries.length}
-                            value={entryValue}
-                        />
-                    ))}
-                </span>
-                <span className={styles.closingLine}>
-                    {closeBracket}
-                    {trailingComma}
-                </span>
-            </span>
-        );
-    }
-
-    // Primitive leaf.
-    const kind = getValueKind(value);
-    const displayText = formatValueDisplay(value);
-    const plainText = formatValuePlain(value);
-    const label = keyName !== undefined
-        ? `${keyName}: ${plainText}`
-        : `JSON: ${plainText}`;
-
+    const label = getLabel(field, value);
     return (
         <span
             aria-label={label}
-            aria-level={depth + 1}
-            aria-posinset={posinset}
-            aria-setsize={setsize}
-            className={styles.treeItem}
+            aria-level={level + 1}
+            aria-posinset={posInSet}
+            aria-setsize={setSize}
+            className={cn(styles.item, !isInline && styles.nested)}
             data-json-tree-label={label}
-            onFocus={(event) => {
-                if (event.target === event.currentTarget) onFocusPath(path);
-            }}
-            ref={(el) => registerRef(path, el)}
+            onFocus={handleFocus}
+            onKeyDown={handleKeyDown}
             role="treeitem"
-            tabIndex={tabIndex}
+            tabIndex={level === 0 ? 0 : -1}
         >
-            <span className={styles.row}>
-                {keySpan}
-                <span className={valueClassByKind[kind]}>
-                    {kind === 'string'
-                        ? renderHighlighted(displayText, highlightPattern, `${path}-value`)
-                        : displayText}
+            <span className={cn(styles.row, !isInline && styles.line)}>
+                <FieldName field={field} pattern={highlightPattern} />
+                <span className={VALUE_CLASSES[typeof value] ?? styles.string}>
+                    <Highlighted pattern={highlightPattern} text={formatValue(value)} />
                 </span>
-                {trailingComma}
+                {posInSet < setSize ? ',' : null}
             </span>
+        </span>
+    );
+}
+
+function JsonBranch({
+    field,
+    value,
+    level,
+    posInSet,
+    setSize,
+    defaultExpandDepth,
+    highlightPattern,
+}: NodeProps & { value: JsonContainer }) {
+    const [isOpen, setIsOpen] = useState(level < defaultExpandDepth);
+    const isRoot = level === 0;
+    const isExpandable = !isEmpty(value);
+    // On Geist an empty object that starts open shows its closing bracket twice.
+    const isExpanded = isOpen && isExpandable;
+    const entries = isExpanded ? getEntries(value) : [];
+
+    const isArray = Array.isArray(value);
+    const label = getLabel(field, value);
+    const closing = isArray ? ']' : '}';
+    const comma = posInSet < setSize ? ',' : null;
+
+    // An object with one short value stays on its line: { foo: "bar" }
+    const only = !isArray && entries.length === 1 && !isContainer(entries[0][1]) ? entries[0] : undefined;
+    const isOneLine =
+        only !== undefined &&
+        `${field === undefined ? '' : `${field}: `}{ ${only[0]}: ${formatValue(only[1])} }${comma ?? ''}`.length <= 50;
+
+    const toggle = () => setIsOpen((open) => !open);
+
+    const handleClick = (event: MouseEvent<HTMLElement>) => {
+        if (hasSelectedText(event.currentTarget)) return;
+        focusItem(event.currentTarget.closest<HTMLElement>('[role="treeitem"]'));
+        toggle();
+    };
+
+    const children = entries.map(([entryField, entryValue], index) => (
+        <JsonNode
+            defaultExpandDepth={defaultExpandDepth}
+            field={entryField}
+            highlightPattern={highlightPattern}
+            isInline={isOneLine}
+            key={entryField}
+            level={level + 1}
+            posInSet={index + 1}
+            setSize={entries.length}
+            value={entryValue}
+        />
+    ));
+    const end = (
+        <span className={isRoot || isOneLine ? undefined : styles.block}>
+            {closing}
+            {comma}
+        </span>
+    );
+
+    return (
+        <span
+            aria-expanded={isExpandable ? isExpanded : undefined}
+            aria-label={label}
+            aria-level={level + 1}
+            aria-posinset={posInSet}
+            aria-setsize={setSize}
+            className={cn(styles.item, isRoot ? styles.root : styles.nested)}
+            data-json-tree-label={label}
+            onFocus={handleFocus}
+            onKeyDown={(event) => handleKeyDown(event, isExpandable ? { isExpanded, toggle } : undefined)}
+            role="treeitem"
+            tabIndex={isRoot ? 0 : -1}
+        >
+            <span
+                className={only && !isOneLine && !isRoot ? styles.block : undefined}
+                data-json-inline-expanded={isOneLine || undefined}
+            >
+                <span
+                    className={cn(styles.row, styles.line, isExpandable && styles.toggle)}
+                    data-json-node-toggle={isExpandable || undefined}
+                    onClick={isExpandable ? handleClick : undefined}
+                    onMouseDown={
+                        isExpandable
+                            ? (event) => {
+                                  // A double click opens and closes; it does not select the word.
+                                  if (event.detail > 1) event.preventDefault();
+                              }
+                            : undefined
+                    }
+                >
+                    {isExpandable ? (
+                        <span aria-hidden className={styles.icon}>
+                            {isExpanded ? <ChevronDownSmall /> : <ChevronRightSmall />}
+                        </span>
+                    ) : null}
+                    <FieldName field={field} pattern={highlightPattern} />
+                    {isArray ? '[' : '{'}
+                    {isExpandable && !isExpanded ? <span className={styles.muted}>…</span> : null}
+                    {isExpanded ? null : closing}
+                    {isExpanded ? null : comma}
+                </span>
+                {only ? (
+                    <>
+                        {isOneLine ? ' ' : null}
+                        <span className={isOneLine ? styles.inline : styles.block} role="group">
+                            {children}
+                        </span>
+                        {isOneLine ? ' ' : null}
+                        {end}
+                    </>
+                ) : null}
+            </span>
+            {isExpanded && !only ? (
+                <>
+                    <span className={styles.block} role="group">
+                        {children}
+                    </span>
+                    {end}
+                </>
+            ) : null}
         </span>
     );
 }
@@ -435,175 +398,68 @@ function JsonNode({
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-const ROOT_PATH = 'root';
-
 /**
- * Render JSON objects and arrays as a collapsible tree with syntax coloring,
- * keyboard navigation, search highlighting, and selectable text.
+ * Shows JSON as a tree whose objects open and close, with its text selectable.
  *
- * Rendered DOM (Geist production / geistcn structure):
- * ```html
- * <span class="wrapper" data-oxobz-json-view="" data-version="v1">
- *   <span aria-label="JSON" role="tree" class="tree">
- *     <span role="treeitem" aria-expanded aria-level="1" ...>
- *       <span class="row rowToggle" data-json-node-toggle="true">…{</span>
- *       <span role="group" class="group">…children…</span>
- *       <span class="closingLine">}</span>
- *     </span>
- *   </span>
- * </span>
- * ```
- *
- * Keyboard (json-view.html, "Accessibility"): Arrow keys move focus between
- * visible nodes, Enter/Space toggle the focused expandable node, Home/End
- * jump to the first/last visible node (roving tabindex).
+ * The arrow keys, Home and End move through the visible fields and a letter goes
+ * to the next field that starts with it. Enter and Space open and close an
+ * object, the right arrow opens it and the left arrow closes it.
  */
-const JsonView = forwardRef<HTMLSpanElement, JsonViewProps>(
-    (
-        {
-            data,
-            defaultExpandDepth = 1,
-            highlightPattern = null,
-            className,
-            'data-version': dataVersion = 'v1',
-            ...rest
-        },
-        ref,
-    ) => {
-        const [expanded, setExpanded] = useState<Set<string>>(() => {
-            const acc = new Set<string>();
-            collectDefaultExpanded(data, ROOT_PATH, 0, defaultExpandDepth, acc);
-            return acc;
-        });
-        const [focusedPath, setFocusedPath] = useState<string>(ROOT_PATH);
-        const nodeRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
-        const isFirstRender = useRef(true);
-        const hasFocus = useRef(false);
+const JsonView = memo(
+    forwardRef<HTMLSpanElement, JsonViewProps>(
+        (
+            {
+                data,
+                defaultExpandDepth = 3,
+                highlightPattern = null,
+                className,
+                'aria-label': label = 'JSON',
+                'aria-labelledby': labelledBy,
+                ...rest
+            },
+            ref,
+        ) => {
+            const treeRef = useRef<HTMLSpanElement>(null);
+            const hasFocus = useRef(false);
 
-        // Recompute default expand state when the data itself (or the requested
-        // depth) changes — the lazy useState initializer only runs once.
-        useEffect(() => {
-            if (isFirstRender.current) {
-                isFirstRender.current = false;
-                return;
-            }
-            const acc = new Set<string>();
-            collectDefaultExpanded(data, ROOT_PATH, 0, defaultExpandDepth, acc);
-            setExpanded(acc);
-            setFocusedPath(ROOT_PATH);
-            // eslint-disable-next-line react-hooks/exhaustive-deps
-        }, [data, defaultExpandDepth]);
+            // New data can take away the item that Tab stops at, and the focus with it. On
+            // Geist the tree is out of reach for the keyboard from then on.
+            useEffect(() => {
+                const items = getItems(treeRef.current);
+                if (items.some((item) => item.tabIndex === 0)) return;
+                setTabStop(items[0]);
+                // React reports no blur of an element that it removes.
+                if (hasFocus.current && document.activeElement === document.body) items[0].focus();
+            }, [data]);
 
-        // Move real DOM focus to the roving-tabindex target *after* the state
-        // update has committed. Doing this synchronously inside the keydown/
-        // click handler (before React re-renders) fires a nested native
-        // "focus" event mid-render and drops the pending update — deferring
-        // to an effect keyed on `focusedPath` sidesteps that entirely. Only while
-        // the focus is in the tree: mounting and new data change the path as well.
-        useEffect(() => {
-            const node = nodeRefs.current.get(focusedPath);
-            const active = document.activeElement;
-            // The page has it when new data took the focused node away.
-            const wasTakenAway = hasFocus.current && active === document.body;
-            if (wasTakenAway || node?.closest('[role="tree"]')?.contains(active)) node?.focus();
-        }, [focusedPath]);
-
-        const toggleNode = useCallback((path: string) => {
-            setExpanded((prev) => {
-                const next = new Set(prev);
-                if (next.has(path)) {
-                    next.delete(path);
-                } else {
-                    next.add(path);
-                }
-                return next;
-            });
-        }, []);
-
-        const registerRef = useCallback((path: string, el: HTMLSpanElement | null) => {
-            if (el) {
-                nodeRefs.current.set(path, el);
-            } else {
-                nodeRefs.current.delete(path);
-            }
-        }, []);
-
-        const focusPath = useCallback((path: string) => {
-            setFocusedPath(path);
-        }, []);
-
-        const handleTreeKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
-            const { key } = event;
-            const isNavKey = key === 'ArrowUp' || key === 'ArrowDown'
-                || key === 'ArrowLeft' || key === 'ArrowRight'
-                || key === 'Home' || key === 'End';
-            const isToggleKey = key === 'Enter' || key === ' ';
-            if (!isNavKey && !isToggleKey) return;
-
-            if (isToggleKey) {
-                const node = getValueAtPath(data, focusedPath);
-                if (node !== undefined && isContainer(node) && getEntries(node).length > 0) {
-                    event.preventDefault();
-                    toggleNode(focusedPath);
-                }
-                return;
-            }
-
-            const visible: string[] = [];
-            collectVisiblePaths(data, ROOT_PATH, expanded, visible);
-            const currentIndex = visible.indexOf(focusedPath);
-
-            event.preventDefault();
-            if (key === 'ArrowUp' || key === 'ArrowLeft') {
-                focusPath(visible[Math.max(0, currentIndex - 1)] ?? ROOT_PATH);
-            } else if (key === 'ArrowDown' || key === 'ArrowRight') {
-                focusPath(visible[Math.min(visible.length - 1, currentIndex + 1)] ?? ROOT_PATH);
-            } else if (key === 'Home') {
-                focusPath(visible[0] ?? ROOT_PATH);
-            } else if (key === 'End') {
-                focusPath(visible[visible.length - 1] ?? ROOT_PATH);
-            }
-        };
-
-        return (
-            <span
-                {...rest}
-                className={cn(styles.wrapper, className)}
-                data-oxobz-json-view=""
-                data-version={dataVersion}
-                ref={ref}
-            >
-                <span
-                    aria-label="JSON"
-                    className={styles.tree}
-                    onBlur={() => {
-                        hasFocus.current = false;
-                    }}
-                    onFocus={() => {
-                        hasFocus.current = true;
-                    }}
-                    onKeyDown={handleTreeKeyDown}
-                    role="tree"
-                >
-                    <JsonNode
-                        depth={0}
-                        expanded={expanded}
-                        focusedPath={focusedPath}
-                        highlightPattern={highlightPattern}
-                        isArrayItem={false}
-                        keyName={undefined}
-                        onFocusPath={setFocusedPath}
-                        onToggle={toggleNode}
-                        path={ROOT_PATH}
-                        posinset={1}
-                        registerRef={registerRef}
-                        setsize={1}
-                        value={data}
-                    />
+            return (
+                <span {...rest} className={cn(styles.wrapper, className)} ref={ref}>
+                    <span
+                        aria-label={label}
+                        aria-labelledby={labelledBy}
+                        className={styles.tree}
+                        onBlur={() => {
+                            hasFocus.current = false;
+                        }}
+                        onFocus={() => {
+                            hasFocus.current = true;
+                        }}
+                        ref={treeRef}
+                        role="tree"
+                    >
+                        <JsonNode
+                            defaultExpandDepth={defaultExpandDepth}
+                            highlightPattern={highlightPattern}
+                            level={0}
+                            posInSet={1}
+                            setSize={1}
+                            value={data as JsonValue}
+                        />
+                    </span>
                 </span>
-            </span>
-        );
-    },
+            );
+        },
+    ),
 );
 
 JsonView.displayName = 'JsonView';
