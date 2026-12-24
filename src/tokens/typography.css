@@ -283,8 +283,8 @@
  *   .text-label-* > strong  -> 500, gray-1000
  *   .text-copy-*  > strong  -> 550, gray-1000
  *   .text-heading-* > strong -> 500, gray-900 (sudah benar di atas)
- *   <strong> tanpa kelas induk -> 550, gray-1000
- * Sebelumnya copy ikut 500 dan strong polos memakai bawaan peramban (700).
+ * <strong> tanpa kelas induk tidak disentuh, di produksi pun tidak: warnanya
+ * dulu ikut dipaksa gray-1000 dan hilang di atas latar gelap.
  */
 .text-label-20>strong,
 .text-label-18>strong,
@@ -296,7 +296,6 @@
     color: hsl(var(--ds-gray-1000-value));
 }
 
-strong,
 .text-copy-24>strong,
 .text-copy-20>strong,
 .text-copy-18>strong,

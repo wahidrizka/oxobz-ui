@@ -1,0 +1,48 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const sheets = (readdirSync('src', { recursive: true }) as string[])
+    .filter((file) => file.endsWith('.css'))
+    .map((file) => ({ file, css: readFileSync(`src/${file}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '') }));
+
+/** Every rule outside a cascade layer, as its selectors. */
+function selectorsWithoutLayer(css: string): string[] {
+    const found: string[] = [];
+    const open: string[] = [];
+    let text = '';
+    for (const char of css) {
+        if (char === '{') {
+            const prelude = text.trim();
+            if (!prelude.startsWith('@') && !open.some((outer) => /^@(layer|keyframes)/.test(outer))) {
+                found.push(...prelude.split(/,(?![^(]*\))/).map((selector) => selector.trim()));
+            }
+            open.push(prelude);
+        } else if (char === '}') open.pop();
+        text = /[{};]/.test(char) ? '' : text + char;
+    }
+    return found;
+}
+
+describe('the stylesheet, seen from the page that imports it', () => {
+    it('finds the stylesheets', () => {
+        expect(sheets.length).toBeGreaterThan(70);
+        expect(selectorsWithoutLayer('a, .b { c: d } @layer x { i {} } @media y { u { } }')).toEqual(['a', '.b', 'u']);
+    });
+
+    // A plain `strong` rule once made bold text on dark buttons invisible.
+    it('styles plain elements only inside a layer, where any CSS of the page wins', () => {
+        const plain = sheets.flatMap(({ file, css }) =>
+            selectorsWithoutLayer(css)
+                .filter((selector) => !/[.[#]|^:(root|host)/.test(selector))
+                .map((selector) => `${file}: ${selector}`),
+        );
+        expect(plain).toEqual([]);
+    });
+
+    // Tailwind v3 refuses a file with one of them, and in v4 they change the order of its own layers.
+    it("does not use the names of Tailwind's layers on their own", () => {
+        const names = sheets.flatMap(({ css }) => [...css.matchAll(/@layer\s+([^{;]+)/g)].map(([, name]) => name.trim()));
+        expect(names).toContain('base.oxobz');
+        expect(names.filter((name) => /^(theme|base|components|utilities)$/.test(name))).toEqual([]);
+    });
+});

@@ -66,6 +66,7 @@
 /* as="button": interactive row treatment layered on top of .entity. */
 .button {
     background-color: inherit;
+    color: inherit;
     width: 100%;
     text-align: left;
     cursor: pointer;

@@ -114,6 +114,10 @@
     margin-right: 6px;
 }
 
+.tabIcon svg {
+    display: block;
+}
+
 @media (forced-colors: active) {
     .tabs .tab {
         text-underline-offset: 4px;

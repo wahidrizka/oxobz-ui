@@ -37,6 +37,9 @@
 /* ---- Table (table) ---- */
 .table {
     width: 100%;
+    /* Without these a page that has no Tailwind reset draws no lines on the rows. */
+    border-collapse: collapse;
+    text-indent: 0;
     caption-side: bottom;
     /* Tailwind `text-sm`: font-size .875rem; line-height calc(1.25 / .875),
        a unitless ratio (chunk 20v_289ahbeyd.css `--text-sm` / `--text-sm--line-height`). */

@@ -39,6 +39,9 @@
     border-radius: 5px;
     padding: 24px;
     margin: 32px 0;
+    /* The text size around it, as Tailwind's reset gives it on the live page, not the browser's 13px. */
+    font-family: var(--font-mono, var(--font-mono-fallback));
+    font-size: 1em;
     white-space: pre;
     touch-action: pan-y;
     /*

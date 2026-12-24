@@ -13,7 +13,7 @@
  * In a layer, so that a Tailwind text color passed as className wins: utilities
  * come in a later layer. Without Tailwind there is nothing above it.
  */
-@layer components {
+@layer base.oxobz {
     .spinner {
         color: var(--ds-gray-700);
     }

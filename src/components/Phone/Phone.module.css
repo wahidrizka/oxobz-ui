@@ -49,7 +49,7 @@
 
 /* Pictures on the screen shrink with it. On Geist Tailwind's preflight does it.
    In a layer, so that any class of the page wins. */
-@layer base {
+@layer base.oxobz {
     .screenBackdrop :where(img, video) {
         display: block;
         max-width: 100%;

@@ -74,48 +74,53 @@
     --font-mono-fallback: Menlo, Monaco, 'Lucida Console', 'Liberation Mono', 'DejaVu Sans Mono', 'Bitstream Vera Sans Mono', 'Courier New', monospace;
 }
 
-/*
- * Fitur font, diwarisi seluruh halaman.
+/* === Base Reset ===
  *
- * Produksi memasang ini di elemen <html>, dan 1005 dari 1027 elemennya
- * mewarisinya. Tanpa baris ini lebar tulisan meleset tipis di mana-mana:
- * "AI SDK" 14px misalnya terukur 44,03px pada kita dan 46,48px di produksi,
- * padahal huruf, ukuran, dan berkas fontnya sama persis. Yang berbeda hanya
- * setelan ini.
- *
- * Artinya: `calt` (contextual alternates) DIMATIKAN, `rlig` (required
- * ligatures) dan `ss11` (stylistic set 11 milik Geist) dinyalakan.
- */
-html {
-    font-feature-settings: 'calt' 0, 'rlig', 'ss11';
-    /* Pinned by production as well (`:root{…;font-size:16px}`): its components
-       mix px and rem, which drift apart in a browser with larger default text. */
-    font-size: 16px;
-    /* Inherited by every text without a line height of its own. */
-    line-height: 1.5;
-}
+ * All that reaches beyond our own components sits in one cascade layer, so that
+ * the page's own CSS wins without a fight. The name is nested on purpose: as a
+ * part of Tailwind's `base` it stays below the utilities whichever of the two
+ * is imported first, and Tailwind v3, which reserves the plain names `base`,
+ * `components` and `utilities`, lets it pass. */
+@layer base.oxobz {
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
 
-/* === Base Reset === */
-*,
-*::before,
-*::after {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
+    /* Controls speak in the type of the page, not in the browser's 13px Arial. Their color
+       stays: without Tailwind they keep the browser's light background as well. */
+    button,
+    input,
+    select,
+    optgroup,
+    textarea {
+        font: inherit;
+        font-feature-settings: inherit;
+    }
 
-/* A hand over everything that can be pressed, as on Geist. Without any
-   specificity, so that every other rule wins. */
-:where(button:not(:disabled), [role='button']:not(:disabled)) {
-    cursor: pointer;
-}
+    /* A hand over everything that can be pressed, as on Geist. */
+    :where(button:not(:disabled), [role='button']:not(:disabled)) {
+        cursor: pointer;
+    }
 
-body {
-    font-family: var(--font-sans, var(--font-sans-fallback));
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    color: hsl(var(--ds-gray-1000-value));
-    background: hsl(var(--ds-background-100-value));
+    /*
+     * The font features belong to Geist Sans and come from production: without
+     * them the widths of words are slightly off everywhere ("AI SDK" at 14px
+     * measures 44.03px instead of 46.48px). `calt` is off, `rlig` and Geist's
+     * own stylistic set 11 are on.
+     */
+    body {
+        font-family: var(--font-sans, var(--font-sans-fallback));
+        font-feature-settings: 'calt' 0, 'rlig', 'ss11';
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        color: hsl(var(--ds-gray-1000-value));
+        background: hsl(var(--ds-background-100-value));
+    }
 }
 
 /* === Utility: Screen Reader Only === */

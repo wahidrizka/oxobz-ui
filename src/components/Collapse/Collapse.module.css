@@ -39,6 +39,7 @@
 
 .button {
     color: var(--ds-gray-1000);
+    letter-spacing: inherit;
     cursor: pointer;
     outline-color: var(--ds-blue-700);
     width: 100%;
