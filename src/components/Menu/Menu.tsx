@@ -1,8 +1,10 @@
 'use client';
 
 import {
+    Children,
     createContext,
     forwardRef,
+    isValidElement,
     useCallback,
     useContext,
     useEffect,
@@ -11,345 +13,391 @@ import {
     useRef,
     useState,
     type AnchorHTMLAttributes,
+    type CSSProperties,
+    type ElementType,
     type HTMLAttributes,
     type KeyboardEvent as ReactKeyboardEvent,
-    type MouseEventHandler,
-    type MutableRefObject,
     type ReactNode,
+    type Ref,
+    type RefObject,
 } from 'react';
-import { createPortal } from 'react-dom';
-import { mergeRefs } from 'react-aria';
+import { Drawer as BaseDrawer } from '@base-ui/react';
+import { Portal } from '@radix-ui/react-portal';
+import { mergeRefs, useInteractOutside } from 'react-aria';
 import { ChevronDown, LockClosed } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { DialogContext } from '../../utils/dialog-context';
+import { usePhase } from '../../utils/phase';
+import { useIsMobile } from '../../utils/use-is-mobile';
 import { useLayoutEffect } from '../../utils/use-layout-effect';
 import { Button, type ButtonProps } from '../Button';
+import { Drawer } from '../Drawer';
+import { Link } from '../Link';
+import { usePopper, type MenuPosition } from './use-popper';
 import styles from './Menu.module.css';
 
-/* ------------------------------------------------------------------ */
-/*  Motion / layout constants                                          */
-/* ------------------------------------------------------------------ */
-
-/** Gap between the trigger and the popover, in px. */
-const POPOVER_GAP = 8;
-/**
- * How long the popover stays in the page after closing (ms): the fade of
- * `data-state="closed"` (150ms, Menu.module.css) and a frame or two. A timer,
- * because jsdom has no `AnimationEvent` that could end it in the tests.
+/*
+ * Port of production's Menu, read from the live bundle of vercel.com/geist/menu on 24 Dec 2026
+ * (modules 167024, 87825, 75383 and 524321; the small parts are in the page's own chunk).
  */
-const POPOVER_EXIT_FALLBACK_MS = 180;
-
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
-
-/**
- * Popover placement relative to the trigger. Mirrors the Geist `position`
- * prop; the popover auto-flips vertically when it would overflow the viewport.
- * Default = `bottom-start`.
- */
-export type MenuPosition =
-    | 'top'
-    | 'top-start'
-    | 'top-end'
-    | 'bottom'
-    | 'bottom-start'
-    | 'bottom-end'
-    | 'left'
-    | 'left-start'
-    | 'left-end'
-    | 'right'
-    | 'right-start'
-    | 'right-end';
-
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-/**
- * Feature-detected `prefers-reduced-motion` check (jsdom has no
- * `window.matchMedia`, mirroring the `ResizeObserver` guard convention in
- * `SplitButton`). No chunk captures how production's popover behaves under
- * reduced motion, so — per this component's own accessibility policy — the
- * exit fade is skipped outright (immediate unmount) rather than guessed at.
- */
-function prefersReducedMotion(): boolean {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-/** Compute viewport (position: fixed) coordinates for the popover. */
-function computePosition(
-    position: MenuPosition,
-    trigger: DOMRect,
-    menu: DOMRect,
-): { top: number; left: number } {
-    const [side, align = 'center'] = position.split('-') as [string, string?];
-    const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
-    const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
-
-    let top = 0;
-    let left = 0;
-
-    // Primary axis.
-    if (side === 'bottom') top = trigger.bottom + POPOVER_GAP;
-    else if (side === 'top') top = trigger.top - menu.height - POPOVER_GAP;
-    else if (side === 'left') left = trigger.left - menu.width - POPOVER_GAP;
-    else if (side === 'right') left = trigger.right + POPOVER_GAP;
-
-    // Cross axis alignment.
-    if (side === 'bottom' || side === 'top') {
-        if (align === 'start') left = trigger.left;
-        else if (align === 'end') left = trigger.right - menu.width;
-        else left = trigger.left + trigger.width / 2 - menu.width / 2;
-    } else {
-        if (align === 'start') top = trigger.top;
-        else if (align === 'end') top = trigger.bottom - menu.height;
-        else top = trigger.top + trigger.height / 2 - menu.height / 2;
-    }
-
-    // Vertical auto-flip when overflowing the viewport.
-    if (side === 'bottom' && vh > 0 && top + menu.height > vh) {
-        top = trigger.top - menu.height - POPOVER_GAP;
-    } else if (side === 'top' && top < 0) {
-        top = trigger.bottom + POPOVER_GAP;
-    }
-
-    // With no room on either side it covers the trigger rather than leave the window.
-    if (vh > 0) {
-        top = Math.max(POPOVER_GAP, Math.min(top, vh - menu.height - POPOVER_GAP));
-    }
-
-    // Keep the popover within the horizontal viewport bounds.
-    if (vw > 0) {
-        left = Math.max(POPOVER_GAP, Math.min(left, vw - menu.width - POPOVER_GAP));
-    }
-
-    return { top, left };
-}
 
 /* ------------------------------------------------------------------ */
 /*  Context                                                            */
 /* ------------------------------------------------------------------ */
 
+/** What closed the menu: a key, or a mouse, a pen or a finger. */
+export type MenuCloseReason = 'keyboard' | 'pointer';
+
 interface MenuContextValue {
     open: boolean;
-    toggle: () => void;
-    closeMenu: (returnFocus?: boolean) => void;
-    /** id of the trigger — used for `aria-labelledby` on the menu. */
-    buttonId: string;
-    /** id of the menu — used for `aria-controls` on the trigger. */
+    setOpen: (open: boolean) => void;
+    close: (reason: MenuCloseReason) => void;
+    afterSelect: (reason: MenuCloseReason) => void;
+    /** id of the item that the pointer or the arrow keys are on. */
+    selected: string | null;
+    select: (id: string | null) => void;
+    unselect: (id: string) => void;
+    selectFirst: () => void;
+    handleKey: (event: ReactKeyboardEvent<HTMLUListElement>) => void;
+    /** What typing looks for, by the id of the item. */
+    texts: Map<string, string>;
     menuId: string;
+    buttonId: string;
     position: MenuPosition;
-    triggerRef: MutableRefObject<HTMLElement | null>;
-    setTriggerNode: (node: HTMLElement | null) => void;
-    setMenuNode: (node: HTMLElement | null) => void;
+    buttonRef: RefObject<HTMLButtonElement | null>;
+    listRef: RefObject<HTMLUListElement | null>;
 }
 
 const MenuContext = createContext<MenuContextValue | null>(null);
 
 function useMenuContext(component: string): MenuContextValue {
-    const ctx = useContext(MenuContext);
-    if (!ctx) {
-        throw new Error(`${component} must be used within a <MenuContainer>.`);
-    }
-    return ctx;
+    const context = useContext(MenuContext);
+    if (!context) throw new Error(`${component} must be used within a <MenuContainer>.`);
+    return context;
 }
 
 /* ------------------------------------------------------------------ */
-/*  MenuContainer (root)                                               */
+/*  MenuContainer                                                      */
 /* ------------------------------------------------------------------ */
 
-export interface MenuContainerProps extends HTMLAttributes<HTMLDivElement> {
-    /** Popover placement relative to the trigger. Default = `bottom-start`. */
+export interface MenuContainerProps {
+    /** Side of the trigger the menu opens on. Without room there it takes another. @default 'bottom-start' */
     position?: MenuPosition;
+    /** id of the menu. The trigger gets the same with `-button` behind it. */
+    id?: string;
+    /** Opens the menu right away, provided the trigger is on display. */
+    defaultOpen?: boolean;
+    /** `false` keeps the menu open after an item was used. @default true */
+    closeOnSelect?: boolean;
+    /** The arrow keys go on at the other end of the list. */
+    rotate?: boolean;
+    /** Typing goes to the first item that starts with it. @default true */
+    enableTypeahead?: boolean;
+    /** A click beside the menu leaves it open. */
+    disableInteractOutside?: boolean;
+    /** Opens the menu under the mouse as well. */
+    hoverMode?: boolean;
+    /** How long the menu stays once the mouse has left it in `hoverMode`, in ms. @default 150 */
+    hoverCloseDelay?: number;
+    onClose?: (reason: MenuCloseReason) => void;
+    /** Escape was pressed. `event.preventDefault()` keeps the menu open. */
+    onEscapePressed?: (
+        event: ReactKeyboardEvent<HTMLUListElement>,
+        listRef: RefObject<HTMLUListElement | null>,
+    ) => void;
     children?: ReactNode;
 }
 
-/**
- * MenuContainer — owns the open state, ids and dismissal wiring for a Menu.
- * Wraps a `MenuButton` (trigger) and a `Menu` (popover). Closes on Escape and
- * outside-click; returns focus to the trigger on Escape / item activation.
- *
- * DOM + behaviour source: geistcn snapshot
- * `_nextstatic/component-inspect-element/menu.html` and the Geist `menu.md` API.
- */
-const MenuContainer = forwardRef<HTMLDivElement, MenuContainerProps>(
-    ({ position = 'bottom-start', className, children, ...rest }, ref) => {
-        const reactId = useId();
-        const buttonId = `menu-button-${reactId}`;
-        const menuId = `menu-${reactId}`;
+const isField = (target: EventTarget) =>
+    target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
-        const [open, setOpen] = useState(false);
-        const triggerRef = useRef<HTMLElement | null>(null);
-        const menuNodeRef = useRef<HTMLElement | null>(null);
+const isDisplayed = (element: Element | null): boolean =>
+    !element || (getComputedStyle(element).display !== 'none' && isDisplayed(element.parentElement));
 
-        const setTriggerNode = useCallback((node: HTMLElement | null) => {
-            triggerRef.current = node;
-        }, []);
-        const setMenuNode = useCallback((node: HTMLElement | null) => {
-            menuNodeRef.current = node;
-        }, []);
+/** Ties a `MenuButton` to its `Menu`. It has no element of its own. */
+function MenuContainer({
+    children,
+    id,
+    position = 'bottom-start',
+    defaultOpen = false,
+    closeOnSelect = true,
+    rotate = false,
+    enableTypeahead = true,
+    disableInteractOutside = false,
+    hoverMode = false,
+    hoverCloseDelay = 150,
+    onClose,
+    onEscapePressed,
+}: MenuContainerProps) {
+    const reactId = useId();
+    const menuId = id ?? `menu-${reactId}`;
+    const buttonId = id ? `${id}-button` : `menu-button-${reactId}`;
+    const buttonRef = useRef<HTMLButtonElement | null>(null);
+    const listRef = useRef<HTMLUListElement | null>(null);
+    const isMobile = useIsMobile();
+    const [open, setOpen] = useState(false);
+    const [selected, select] = useState<string | null>(null);
+    const [texts] = useState(() => new Map<string, string>());
 
-        const closeMenu = useCallback((returnFocus = false) => {
+    const typed = useRef('');
+    const typedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+    useEffect(() => {
+        if (defaultOpen && buttonRef.current && isDisplayed(buttonRef.current)) setOpen(true);
+        return () => {
+            clearTimeout(typedTimer.current);
+            clearTimeout(hoverTimer.current);
+        };
+        // No dependencies: a default counts once.
+    }, []);
+
+    useEffect(() => {
+        if (!open) select(null);
+    }, [open]);
+
+    const close = useCallback(
+        (reason: MenuCloseReason) => {
             setOpen(false);
-            if (returnFocus) {
-                requestAnimationFrame(() => triggerRef.current?.focus());
+            if (reason === 'keyboard') requestAnimationFrame(() => buttonRef.current?.focus());
+            onClose?.(reason);
+        },
+        [onClose],
+    );
+
+    useInteractOutside({
+        ref: listRef,
+        // The Drawer has an outside of its own.
+        isDisabled: disableInteractOutside || !open || isMobile,
+        onInteractOutside: (event) => {
+            if (!buttonRef.current?.contains(event.target as Node)) close('pointer');
+        },
+    });
+
+    const value = useMemo<MenuContextValue>(() => {
+        const getItems = () =>
+            Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-descendant]') ?? [], (element) => ({
+                element,
+                id: element.id,
+                isDisabled: element.getAttribute('aria-disabled') === 'true',
+            }));
+
+        /* Production scrolls for the arrow keys only and leaves what Home, End or typing find out of sight. */
+        const goTo = (item?: { element: HTMLElement; id: string }) => {
+            if (!item) return;
+            // Not in jsdom, where a page may be tested.
+            item.element.scrollIntoView?.({ block: 'nearest' });
+            select(item.id);
+        };
+
+        const move = (step: number) => {
+            const items = getItems();
+            const from = items.findIndex((item) => item.id === selected);
+            if (from < 0 && step < 0) {
+                goTo(items[rotate ? items.length - 1 : 0]);
+                return;
             }
-        }, []);
-        const toggle = useCallback(() => setOpen((o) => !o), []);
+            const before = items.slice(0, Math.max(from, 0));
+            const after = items.slice(from + 1);
+            const ahead = step > 0 ? after : before.reverse();
+            const behind = step > 0 ? before : after.reverse();
+            goTo((rotate ? [...ahead, ...behind] : ahead).find((item) => !item.isDisabled));
+        };
 
-        // Dismiss on outside-click (no focus return) and Escape (focus return).
-        useEffect(() => {
-            if (!open) return;
-            const onPointerDown = (event: PointerEvent) => {
-                const target = event.target as Node;
-                if (triggerRef.current?.contains(target)) return;
-                if (menuNodeRef.current?.contains(target)) return;
-                closeMenu(false);
-            };
-            const onKeyDown = (event: KeyboardEvent) => {
-                if (event.key === 'Escape') {
-                    event.stopPropagation();
-                    closeMenu(true);
-                }
-            };
-            document.addEventListener('pointerdown', onPointerDown, true);
-            document.addEventListener('keydown', onKeyDown, true);
-            return () => {
-                document.removeEventListener('pointerdown', onPointerDown, true);
-                document.removeEventListener('keydown', onKeyDown, true);
-            };
-        }, [open, closeMenu]);
+        const search = (character: string) => {
+            typed.current += character.toLowerCase();
+            clearTimeout(typedTimer.current);
+            typedTimer.current = setTimeout(() => {
+                typed.current = '';
+            }, 1000);
+            goTo(
+                getItems().find(
+                    (item) => !item.isDisabled && texts.get(item.id)?.toLowerCase().startsWith(typed.current),
+                ),
+            );
+        };
 
-        const contextValue = useMemo<MenuContextValue>(
-            () => ({
-                open,
-                toggle,
-                closeMenu,
-                buttonId,
-                menuId,
-                position,
-                triggerRef,
-                setTriggerNode,
-                setMenuNode,
-            }),
-            [open, toggle, closeMenu, buttonId, menuId, position, setTriggerNode, setMenuNode],
-        );
+        const handleKey = (event: ReactKeyboardEvent<HTMLUListElement>) => {
+            const { key } = event;
+            // Belongs to a word that is being put together in a field, in Japanese for example.
+            if (event.keyCode === 229) return;
+            if (key === 'Escape') {
+                // Only the menu closes, and not the Drawer or the Modal it is in.
+                event.stopPropagation();
+                const wasPrevented = event.defaultPrevented;
+                onEscapePressed?.(event, listRef);
+                if (wasPrevented || !event.defaultPrevented) close('keyboard');
+                return;
+            }
+            /* Production also takes these keys away from a field in the menu, where Space then uses an item. */
+            if (isField(event.target) && !/^(ArrowUp|ArrowDown|Enter|Tab)$/.test(key)) return;
 
-        return (
-            <MenuContext.Provider value={contextValue}>
+            const items = getItems();
+            if (/^(Arrow\w+|Home|End|Tab| )$/.test(key)) event.preventDefault();
+            if (key === 'ArrowDown' || key === 'ArrowRight') move(1);
+            else if (key === 'ArrowUp' || key === 'ArrowLeft') move(-1);
+            else if (key === 'Home') goTo(items[0]);
+            else if (key === 'End') goTo(items[items.length - 1]);
+            else if (key === 'Backspace') typed.current = '';
+            else if (key === 'Enter' || key === ' ') {
+                const item = items.find((candidate) => candidate.id === selected);
+                if (!item?.isDisabled) item?.element.click();
+            } else if (key.length === 1) {
+                const field = listRef.current?.querySelector('input');
+                if (field) field.focus();
+                else if (enableTypeahead) search(key);
+            }
+        };
+
+        return {
+            open,
+            setOpen,
+            close,
+            afterSelect: (reason) => {
+                if (closeOnSelect) close(reason);
+            },
+            selected,
+            select,
+            unselect: (item) => select((current) => (current === item ? null : current)),
+            selectFirst: () => select(getItems().find((item) => !item.isDisabled)?.id ?? null),
+            handleKey,
+            texts,
+            menuId,
+            buttonId,
+            position,
+            buttonRef,
+            listRef,
+        };
+    }, [open, selected, close, closeOnSelect, rotate, enableTypeahead, onEscapePressed, texts, menuId, buttonId, position]);
+
+    return (
+        <MenuContext.Provider value={value}>
+            {hoverMode ? (
                 <div
-                    {...rest}
-                    ref={ref}
-                    className={cn(styles.container, className)}
-                    data-oxobz-menu-container=""
+                    /* Not for a finger: a tap on the trigger would open the menu and close it again, as in production. */
+                    onPointerEnter={(event) => {
+                        if (event.pointerType === 'touch') return;
+                        clearTimeout(hoverTimer.current);
+                        setOpen(true);
+                    }}
+                    onPointerLeave={(event) => {
+                        if (event.pointerType === 'touch') return;
+                        hoverTimer.current = setTimeout(() => setOpen(false), hoverCloseDelay);
+                    }}
+                    role="presentation"
+                    style={{ display: 'contents' }}
                 >
                     {children}
                 </div>
-            </MenuContext.Provider>
-        );
-    },
-);
+            ) : (
+                children
+            )}
+        </MenuContext.Provider>
+    );
+}
 MenuContainer.displayName = 'MenuContainer';
 
 /* ------------------------------------------------------------------ */
-/*  MenuButton (trigger)                                               */
+/*  MenuButton                                                         */
 /* ------------------------------------------------------------------ */
 
 export interface MenuButtonProps extends ButtonProps {
-    /** Render a chevron suffix that rotates while the menu is open. */
+    /** Puts an arrow at the end that turns while the menu is open. */
     showChevron?: boolean;
-    /** `unstyled` renders a bare button wrapper (e.g. around an Avatar). */
+    /** `unstyled` leaves only the content, for example an Avatar. */
     type?: 'unstyled';
 }
 
-/**
- * MenuButton — the trigger. Extends the shared Button (per the Geist docs:
- * "Menu extends the Button component"), adding the popup ARIA wiring
- * (`aria-haspopup` / `aria-expanded` / `aria-controls`), the `data-oxobz-menu-button`
- * marker and `data-is-open`. `type="unstyled"` drops the button chrome.
- */
+const hasText = (node: ReactNode): boolean =>
+    Children.toArray(node).some(
+        (child) => !isValidElement<{ children?: ReactNode }>(child) || hasText(child.props.children),
+    );
+
+/** Opens the menu. A `Button` with all of its props. */
 const MenuButton = forwardRef<HTMLButtonElement, MenuButtonProps>(
     (
         {
-            showChevron = false,
-            type,
-            variant,
-            size,
-            shape,
-            shadow,
-            svgOnly,
-            loading,
-            // Not the Button's own `submit`: opening a menu must not send the form around it.
-            typeName = 'button',
-            prefix,
-            suffix,
-            className,
             children,
+            className,
+            id,
+            type,
+            variant = 'default',
+            showChevron = false,
+            align = 'center',
+            svgOnly = typeof Children.toArray(children)[0] !== 'string',
+            // Production leaves it at `submit`, so opening the menu also sends the form around it.
+            typeName = 'button',
             onClick,
+            onPointerDown,
+            onKeyDown,
             ...rest
         },
         ref,
     ) => {
-        const ctx = useMenuContext('MenuButton');
-        const setRef = mergeRefs<HTMLButtonElement>(ref, ctx.setTriggerNode);
-
-        const handleClick = useCallback<MouseEventHandler<HTMLButtonElement>>(
-            (event) => {
-                onClick?.(event);
-                if (!event.defaultPrevented) ctx.toggle();
-            },
-            [onClick, ctx],
-        );
-
-        const chevron = showChevron ? (
-            <ChevronDown size={16} className={cn(styles.chevron, ctx.open && styles.chevronOpen)} />
-        ) : undefined;
-        const effectiveSuffix = chevron ?? suffix;
-
-        // Shared popup wiring (data attributes are string values).
-        const popupProps = {
-            id: ctx.buttonId,
-            'aria-haspopup': 'true' as const,
-            'aria-expanded': ctx.open,
-            'aria-controls': ctx.open ? ctx.menuId : undefined,
-            'data-oxobz-menu-button': '',
-            ...(ctx.open ? { 'data-is-open': 'true' } : {}),
-        };
-
-        if (type === 'unstyled') {
-            return (
-                <button
-                    {...rest}
-                    {...popupProps}
-                    ref={setRef}
-                    type="button"
-                    onClick={handleClick}
-                    className={cn(styles.unstyled, className)}
-                >
-                    {children}
-                </button>
-            );
-        }
+        const { open, setOpen, close, select, selectFirst, menuId, buttonId, buttonRef } = useMenuContext('MenuButton');
+        const setRef = useMemo(() => mergeRefs(ref, buttonRef), [ref, buttonRef]);
+        const pointerType = useRef('');
+        const look = type ?? variant;
 
         return (
             <Button
+                /* Production calls every trigger that starts with an element "Menu", over the text in it. */
+                aria-label={hasText(children) ? undefined : 'Menu'}
                 {...rest}
-                {...popupProps}
                 ref={setRef}
-                variant={variant}
-                size={size}
-                shape={shape}
-                shadow={shadow}
+                align={showChevron ? 'flex-grow' : align}
+                aria-controls={menuId}
+                aria-expanded={open}
+                aria-haspopup
+                className={cn(
+                    showChevron && styles.withChevron,
+                    look === 'secondary' && styles.secondary,
+                    look === 'unstyled' && styles.unstyled,
+                    svgOnly && open && (look === 'default' ? styles.open : styles.openOther),
+                    className,
+                )}
+                data-is-open={open}
+                data-oxobz-menu-button=""
+                id={id ?? buttonId}
+                /* A mouse opens and closes the menu on the way down, everything else with the click. */
+                onPointerDown={(event) => {
+                    onPointerDown?.(event);
+                    pointerType.current = event.pointerType;
+                    if (event.pointerType !== 'mouse' || event.button !== 0 || event.currentTarget.disabled) return;
+                    onClick?.(event);
+                    if (event.defaultPrevented) return;
+                    select(null);
+                    if (open) close('pointer');
+                    else setOpen(true);
+                }}
+                onClick={(event) => {
+                    if (event.detail > 0 && pointerType.current === 'mouse') return;
+                    onClick?.(event);
+                    if (event.defaultPrevented) return;
+                    if (open) close(event.detail > 0 ? 'pointer' : 'keyboard');
+                    else setOpen(true);
+                }}
+                /* On the way down to the Button, which would answer the release of the key with a click. */
+                onKeyDownCapture={(event) => {
+                    onKeyDown?.(event);
+                    if (event.defaultPrevented || !/^(ArrowDown|ArrowUp|Enter| )$/.test(event.key)) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setOpen(true);
+                    selectFirst();
+                }}
                 svgOnly={svgOnly}
-                loading={loading}
                 typeName={typeName}
-                prefix={prefix}
-                suffix={effectiveSuffix}
-                className={className}
-                onClick={handleClick}
+                variant={look}
             >
-                {children}
+                <span className={styles.label}>
+                    {children}
+                    {showChevron ? (
+                        <span className={styles.chevron} data-open={open}>
+                            <ChevronDown className={cn(styles.chevronIcon, open && styles.chevronOpen)} />
+                        </span>
+                    ) : null}
+                </span>
             </Button>
         );
     },
@@ -357,475 +405,313 @@ const MenuButton = forwardRef<HTMLButtonElement, MenuButtonProps>(
 MenuButton.displayName = 'MenuButton';
 
 /* ------------------------------------------------------------------ */
-/*  Menu (popover panel)                                               */
+/*  Menu                                                               */
 /* ------------------------------------------------------------------ */
 
-export interface MenuProps extends Omit<HTMLAttributes<HTMLUListElement>, 'children'> {
-    /** Fixed width in px. Omit to size to the content. */
-    width?: number;
+export interface MenuProps extends Omit<HTMLAttributes<HTMLUListElement>, 'children' | 'id'> {
+    /** Width on screens wider than a phone. A number is pixels. @default 150 */
+    width?: CSSProperties['width'];
+    /** Longer lists scroll. A number is pixels. */
+    height?: CSSProperties['maxHeight'];
+    /** `loose` leaves 32px around the items. */
+    variant?: 'loose';
+    /** Element to render the menu into, instead of `<body>` or the modal Sheet around it. */
+    containerRef?: RefObject<HTMLElement | null>;
+    /** Class for the element that holds the menu in its place. */
+    portalClassName?: string;
+    /** Class for the drawer that holds the menu on a phone. */
+    mobileContainerClassName?: string;
     children?: ReactNode;
 }
 
-/** Focusable, non-disabled `menuitem` elements inside the list, in DOM order. */
-function getItems(list: HTMLElement | null): HTMLElement[] {
-    if (!list) return [];
-    return Array.from(list.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter(
-        (el) => el.getAttribute('aria-disabled') !== 'true',
-    );
-}
-
-/**
- * Menu — the popover panel, rendered in a portal on `document.body` while open
- * or closing. Handles roving highlight (`data-highlighted` +
- * `aria-activedescendant`), arrow / Home / End navigation, Enter / Space
- * activation and typeahead.
- *
- * Styling: `menu-module` (`.menu-module__ktVwuW__*`) in chunk
- * `b4b9d0dd5348b0c3.css` + the `.material-menu` preset (chunk
- * `2dd69db0a79ce415.css`). DOM shape from the `menu.html` snapshot.
- *
- * Mount / unmount lifecycle: mounts synchronously on open; on close it stays
- * mounted (with `data-state="closed"`) for `POPOVER_EXIT_FALLBACK_MS` so the
- * exit fade (`fadePopoverOut` in Menu.module.css) has time to play before
- * actually unmounting. See the CSS module header for the production values
- * this reproduces, and the `POPOVER_EXIT_FALLBACK_MS` doc comment above for
- * why this is a timer rather than an `animationend` listener.
- */
-const Menu = forwardRef<HTMLUListElement, MenuProps>(
-    ({ width, className, children, style, ...rest }, ref) => {
-        const ctx = useMenuContext('Menu');
-        const listRef = useRef<HTMLUListElement | null>(null);
-        const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-        const [activeId, setActiveId] = useState<string | null>(null);
-        // Deferred-unmount gate — see the lifecycle note above.
-        const [mounted, setMounted] = useState(false);
-
-        const setListRef = mergeRefs<HTMLUListElement>(ref, (node) => {
-            listRef.current = node;
-        });
-
-        useEffect(() => {
-            if (!ctx.open) setActiveId(null);
-        }, [ctx.open]);
-
-        // Mount immediately on open. On close, keep the popover mounted long
-        // enough for the CSS exit fade to play; a reopen before that timer
-        // fires cancels it cleanly via this effect's own cleanup (deps
-        // change -> React tears down the previous effect first), so rapid
-        // toggling never leaves a stray timer or a duplicated popover.
-        useEffect(() => {
-            if (ctx.open) {
-                setMounted(true);
-                return undefined;
-            }
-            if (!mounted) return undefined;
-            if (prefersReducedMotion()) {
-                setMounted(false);
-                return undefined;
-            }
-            const timer = window.setTimeout(() => setMounted(false), POPOVER_EXIT_FALLBACK_MS);
-            return () => window.clearTimeout(timer);
-        }, [ctx.open, mounted]);
-
-        // Position the popover against the trigger. Depends on `mounted` (not
-        // just `ctx.open`): the render where `ctx.open` first flips true still
-        // has `mounted === false` (see the mount-lifecycle effect above), so
-        // this component still returns `null` — `listRef.current` is null on
-        // that pass and the effect used to bail out silently. Because
-        // `mounted` wasn't a dependency, the effect never re-ran on the next
-        // render (the one that actually mounts the portal's `<ul>`), so
-        // `coords` stayed stuck at its `{ top: 0, left: 0 }` initial value —
-        // the popover then renders `position: fixed` at the viewport's
-        // top-left corner instead of anchored under the trigger. Adding
-        // `mounted` here makes the effect re-run once the list node exists.
-        // A layout effect, or a slow machine shows it in that corner for one frame.
-        useLayoutEffect(() => {
-            if (!ctx.open || !mounted) return;
-            const trigger = ctx.triggerRef.current;
-            const list = listRef.current;
-            if (!trigger || !list) return;
-            setCoords(computePosition(ctx.position, trigger.getBoundingClientRect(), list.getBoundingClientRect()));
-        }, [ctx.open, mounted, ctx.position, width]);
-
-        // Move focus to the list on open so key events are captured. Waits for `mounted`
-        // as well: the first frame after a click comes before the list is in the page.
-        useEffect(() => {
-            if (!ctx.open || !mounted) return;
-            const raf = requestAnimationFrame(() => listRef.current?.focus());
-            return () => cancelAnimationFrame(raf);
-        }, [ctx.open, mounted]);
-
-        const highlight = useCallback((el: HTMLElement | null) => {
-            const list = listRef.current;
-            if (!list) return;
-            list.querySelectorAll('[data-highlighted]').forEach((n) => n.removeAttribute('data-highlighted'));
-            if (el) {
-                el.setAttribute('data-highlighted', '');
-                setActiveId(el.id || null);
-                try {
-                    el.scrollIntoView?.({ block: 'nearest' });
-                } catch {
-                    /* jsdom: scrollIntoView is not implemented. */
-                }
-            } else {
-                setActiveId(null);
-            }
-        }, []);
-
-        const handleKeyDown = useCallback(
-            (event: ReactKeyboardEvent<HTMLUListElement>) => {
-                const items = getItems(listRef.current);
-                if (items.length === 0) return;
-                const current = activeId ? items.findIndex((i) => i.id === activeId) : -1;
-
-                switch (event.key) {
-                    case 'ArrowDown':
-                        event.preventDefault();
-                        highlight(items[(current + 1) % items.length]);
-                        break;
-                    case 'ArrowUp':
-                        event.preventDefault();
-                        highlight(items[(current - 1 + items.length) % items.length]);
-                        break;
-                    case 'Home':
-                        event.preventDefault();
-                        highlight(items[0]);
-                        break;
-                    case 'End':
-                        event.preventDefault();
-                        highlight(items[items.length - 1]);
-                        break;
-                    case 'Enter':
-                    case ' ':
-                        event.preventDefault();
-                        if (current >= 0) items[current].click();
-                        break;
-                    default:
-                        // Typeahead: jump to the next item starting with the typed char.
-                        if (event.key.length === 1 && /\S/.test(event.key)) {
-                            const char = event.key.toLowerCase();
-                            const start = current + 1;
-                            const ordered = [...items.slice(start), ...items.slice(0, start)];
-                            const match = ordered.find((i) =>
-                                (i.textContent ?? '').trim().toLowerCase().startsWith(char),
-                            );
-                            if (match) highlight(match);
-                        }
-                }
-            },
-            [activeId, highlight],
-        );
-
-        if (!mounted || typeof document === 'undefined') return null;
-
-        return createPortal(
-            <div
-                ref={ctx.setMenuNode}
-                className={styles.wrapper}
-                data-popper-placement={ctx.position}
-                style={{ top: coords.top, left: coords.left }}
-            >
-                <ul
-                    {...rest}
-                    ref={setListRef}
-                    id={ctx.menuId}
-                    role="menu"
-                    tabIndex={-1}
-                    aria-labelledby={ctx.buttonId}
-                    aria-activedescendant={activeId ?? undefined}
-                    data-oxobz-menu=""
-                    data-version="v1"
-                    data-state={ctx.open ? 'open' : 'closed'}
-                    className={cn(styles.menu, className)}
-                    style={{ width: width !== undefined ? `${width}px` : undefined, ...style }}
-                    onKeyDown={handleKeyDown}
-                >
-                    {children}
-                </ul>
-            </div>,
-            document.body,
-        );
-    },
-);
-Menu.displayName = 'Menu';
-
-/* ------------------------------------------------------------------ */
-/*  MenuItem                                                           */
-/* ------------------------------------------------------------------ */
-
-export interface MenuItemProps extends Omit<HTMLAttributes<HTMLElement>, 'prefix'> {
-    /** Disable the item (inert, greyed out). */
-    disabled?: boolean;
-    /** `error` renders the destructive (red) variant. */
-    type?: 'error';
-    /** Icon rendered before the label. */
-    prefix?: ReactNode;
-    /** Icon rendered after the label. */
-    suffix?: ReactNode;
-    /** Render the item as a link. */
-    href?: string;
-    /** Anchor target (link items only). */
-    target?: string;
-    /** Anchor rel (link items only). */
-    rel?: string;
-}
-
-/**
- * MenuItem — a single row. Renders `<li role="menuitem">` by default, or
- * `<li role="none"><a role="menuitem"></a></li>` when `href` is provided.
- * Activating a non-disabled item closes the menu.
- */
-const MenuItem = forwardRef<HTMLLIElement, MenuItemProps>(
+/** The list of items: beside its trigger or, on a phone, in a drawer. */
+const MenuList = forwardRef<HTMLUListElement, MenuProps>(
     (
         {
-            disabled = false,
-            type,
-            prefix,
-            suffix,
-            href,
-            target,
-            rel,
+            width = 150,
+            height,
+            variant,
+            containerRef,
+            portalClassName,
+            mobileContainerClassName,
             className,
-            children,
-            onClick,
             style,
+            children,
             ...rest
         },
         ref,
     ) => {
-        const ctx = useMenuContext('MenuItem');
-        const rid = useId();
-        const itemId = `menu-item-el-${rid}`;
-        const labelId = `menu-item-${rid}`;
+        const { open, close, selected, handleKey, menuId, position, buttonRef, listRef } = useMenuContext('Menu');
+        const isMobile = useIsMobile();
+        // A modal Sheet takes neither clicks nor the focus in the rest of the page.
+        const sheet = useContext(DialogContext)?.portalContainer?.current;
+        const container = containerRef?.current ?? sheet;
+        const { phase, mounted, ref: phaseRef } = usePhase({ show: open, enter: 'instant', exitDuration: 400 });
+        const [popper, setPopper] = useState<HTMLDivElement | null>(null);
+        const spot = usePopper(open ? buttonRef.current : null, popper, position);
+        const setPopperRef = useMemo(() => mergeRefs<HTMLDivElement>(phaseRef, setPopper), [phaseRef]);
+        const setListRef = useMemo(() => mergeRefs(ref, listRef), [ref, listRef]);
 
-        const activate = useCallback<MouseEventHandler<HTMLElement>>(
-            (event) => {
-                if (disabled) {
-                    event.preventDefault();
-                    return;
-                }
-                onClick?.(event);
-                ctx.closeMenu(true);
-            },
-            [disabled, onClick, ctx],
+        /*
+         * Only once the list is in the page. Production does not wait for that. A menu opened with
+         * Enter there leaves the focus on the trigger, where neither Escape nor the second arrow key work.
+         */
+        const isInPage = open && (isMobile || mounted);
+        useEffect(() => {
+            if (!isInPage) return undefined;
+            const frame = requestAnimationFrame(() => listRef.current?.focus({ preventScroll: true }));
+            return () => cancelAnimationFrame(frame);
+        }, [isInPage, listRef]);
+
+        const list = (
+            <ul
+                aria-labelledby={buttonRef.current?.id}
+                {...rest}
+                ref={setListRef}
+                /* Production has none, and a screen reader never hears where the arrow keys are. */
+                aria-activedescendant={selected ?? undefined}
+                className={cn(
+                    styles.menu,
+                    variant === 'loose' && styles.loose,
+                    isMobile && styles.inDrawer,
+                    className,
+                )}
+                data-oxobz-menu=""
+                data-version="v1"
+                id={menuId}
+                onKeyDown={(event) => {
+                    rest.onKeyDown?.(event);
+                    handleKey(event);
+                }}
+                role="menu"
+                style={{ width, maxHeight: height, ...style }}
+                tabIndex={-1}
+            >
+                {children}
+            </ul>
         );
 
-        const inner = (
-            <>
-                {prefix != null && <span className={styles.prefix}>{prefix}</span>}
-                <span id={labelId}>{children}</span>
-                {suffix != null && <span className={styles.suffix}>{suffix}</span>}
-            </>
-        );
-
-        const itemStyle = { '--oxobz-icon-size': '18px', ...style } as React.CSSProperties;
-        const itemClassName = cn(styles.item, type === 'error' && styles.error, className);
-
-        if (href !== undefined) {
-            // External links get target/rel, mirroring the snapshot.
-            const isExternal = /^https?:\/\//.test(href);
-            const resolvedTarget = target ?? (isExternal ? '_blank' : undefined);
-            const resolvedRel = rel ?? (isExternal ? 'noopener noreferrer' : undefined);
+        if (isMobile) {
             return (
-                <li
-                    ref={ref}
-                    role="none"
-                    data-oxobz-menu-item=""
-                    data-oxobz-menu-link=""
-                    className={styles.linkItem}
+                <Drawer
+                    className={mobileContainerClassName}
+                    container={container}
+                    onDismiss={() => close('pointer')}
+                    show={open}
                 >
-                    <a
-                        {...rest}
-                        id={itemId}
-                        href={disabled ? undefined : href}
-                        target={resolvedTarget}
-                        rel={resolvedRel}
-                        role="menuitem"
-                        tabIndex={-1}
-                        aria-labelledby={labelId}
-                        aria-disabled={disabled || undefined}
-                        data-oxobz-menu-item=""
-                        className={itemClassName}
-                        style={itemStyle}
-                        onClick={activate}
-                    >
-                        {inner}
-                    </a>
-                </li>
+                    <BaseDrawer.Title className="oxobz-sr-only">Menu</BaseDrawer.Title>
+                    {list}
+                </Drawer>
             );
         }
 
         return (
-            <li
-                {...rest}
-                ref={ref}
-                id={itemId}
-                role="menuitem"
-                tabIndex={-1}
-                aria-labelledby={labelId}
-                aria-disabled={disabled || undefined}
-                data-oxobz-menu-item=""
-                className={cn(itemClassName, disabled && styles.disabled)}
-                style={itemStyle}
-                onClick={activate}
-            >
-                {inner}
-            </li>
+            <Portal container={container}>
+                {mounted ? (
+                    <div
+                        ref={setPopperRef}
+                        className={cn(styles.popper, portalClassName)}
+                        data-phase={phase}
+                        data-popper-escaped={spot.isAway}
+                        data-popper-placement={spot.placement}
+                        data-popper-reference-hidden={spot.isTriggerHidden}
+                        style={spot.style}
+                    >
+                        {list}
+                    </div>
+                ) : null}
+            </Portal>
         );
     },
 );
+MenuList.displayName = 'Menu';
+
+/* ------------------------------------------------------------------ */
+/*  Items                                                              */
+/* ------------------------------------------------------------------ */
+
+export interface MenuItemProps extends Omit<AnchorHTMLAttributes<HTMLElement>, 'prefix' | 'type'> {
+    /** Greys the item out and takes its action away. */
+    disabled?: boolean;
+    /** `error` is for an action that destroys something. */
+    type?: 'error';
+    /** Icon before the text. */
+    prefix?: ReactNode;
+    /** Icon at the end of the row. */
+    suffix?: ReactNode;
+    /** What typing finds the item by. By default its text, when that is a plain string. */
+    value?: string;
+    /** Makes the item a link. An address outside the site opens in a new tab. */
+    href?: string;
+    /** Opens the link in a new tab and puts an arrow after it. */
+    external?: boolean;
+    /** Component for the link, for example a router's. @default Link */
+    LinkComponent?: ElementType;
+}
+
+interface RowProps extends MenuItemProps {
+    name: string;
+    isLink?: boolean;
+    rowRef?: Ref<HTMLLIElement>;
+    linkRef?: Ref<HTMLAnchorElement>;
+}
+
+function Row({
+    name,
+    href,
+    isLink = Boolean(href),
+    external,
+    LinkComponent = Link,
+    rowRef,
+    linkRef,
+    id,
+    disabled,
+    type,
+    prefix,
+    suffix,
+    value,
+    className,
+    style,
+    onClick,
+    onPointerMove,
+    onPointerLeave,
+    children,
+    ...rest
+}: RowProps) {
+    const { selected, select, unselect, afterSelect, texts } = useMenuContext(name);
+    const reactId = useId();
+    const itemId = id ?? `menu-item-${reactId}`;
+    const labelId = `${itemId}-label`;
+    const isText = typeof children === 'string';
+
+    const text = value ?? (isText ? children : undefined);
+    useLayoutEffect(() => {
+        if (text === undefined) return undefined;
+        texts.set(itemId, text);
+        return () => {
+            texts.delete(itemId);
+        };
+    }, [texts, itemId, text]);
+
+    const props: HTMLAttributes<HTMLElement> & { [key: `data-${string}`]: string | undefined } = {
+        role: 'menuitem',
+        ...rest,
+        id: itemId,
+        'aria-disabled': disabled || undefined,
+        'aria-labelledby': isText ? labelId : undefined,
+        className: cn(styles.item, type === 'error' && styles.error, className),
+        'data-descendant': itemId,
+        'data-oxobz-menu-item': '',
+        'data-selected': selected === itemId ? '' : undefined,
+        onClick: (event) => {
+            if (disabled) {
+                event.preventDefault();
+                return;
+            }
+            onClick?.(event);
+            // No press of a pointer: Enter, Space or a screen reader.
+            if (!event.isDefaultPrevented()) afterSelect(event.detail === 0 ? 'keyboard' : 'pointer');
+        },
+        onPointerMove: (event) => {
+            onPointerMove?.(event);
+            if (!disabled) select(itemId);
+        },
+        onPointerLeave: (event) => {
+            onPointerLeave?.(event);
+            unselect(itemId);
+        },
+        style: { ...style, '--oxobz-icon-size': '18px' } as CSSProperties,
+        tabIndex: -1,
+        children: (
+            <>
+                {prefix ? (
+                    <span aria-hidden="true" className={styles.prefix}>
+                        {prefix}
+                    </span>
+                ) : null}
+                {isText ? (
+                    <span className={styles.text} id={labelId}>
+                        {children}
+                    </span>
+                ) : (
+                    children
+                )}
+                {suffix ? (
+                    <span aria-hidden="true" className={styles.suffix}>
+                        {suffix}
+                    </span>
+                ) : null}
+            </>
+        ),
+    };
+
+    if (!isLink) return <li {...props} ref={rowRef} />;
+    return (
+        <li ref={rowRef} data-oxobz-menu-item="" data-oxobz-menu-link="" role="none">
+            <LinkComponent {...props} ref={linkRef} external={external} href={href} />
+        </li>
+    );
+}
+
+/** One action. With `href` it is a link. */
+const MenuItem = forwardRef<HTMLLIElement, MenuItemProps>((props, ref) => (
+    <Row {...props} name="MenuItem" rowRef={ref} />
+));
 MenuItem.displayName = 'MenuItem';
 
-/* ------------------------------------------------------------------ */
-/*  MenuItemLocked                                                     */
-/* ------------------------------------------------------------------ */
+export interface MenuItemLockedProps extends MenuItemProps {}
 
-export interface MenuItemLockedProps extends Omit<MenuItemProps, 'disabled' | 'suffix' | 'href'> {}
-
-/**
- * MenuItemLocked — a permission-gated item. Rendered disabled with a lock icon
- * suffix, per the Geist docs.
- */
+/** An action the visitor has no permission for: disabled, with a lock at the end. */
 const MenuItemLocked = forwardRef<HTMLLIElement, MenuItemLockedProps>((props, ref) => (
-    <MenuItem
-        {...props}
-        ref={ref}
-        disabled
-        suffix={<LockClosed size={18} />}
-        data-oxobz-menu-item-locked=""
-    />
+    <Row disabled suffix={<LockClosed color="gray-700" />} {...props} name="MenuItemLocked" rowRef={ref} />
 ));
 MenuItemLocked.displayName = 'MenuItemLocked';
 
-/* ------------------------------------------------------------------ */
-/*  MenuLink                                                           */
-/* ------------------------------------------------------------------ */
+export interface MenuLinkProps extends MenuItemProps {}
 
-export interface MenuLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'prefix'> {
-    /** `error` renders the destructive (red) variant. */
-    type?: 'error';
-    /** Icon rendered before the label. */
-    prefix?: ReactNode;
-    /** Icon rendered after the label. */
-    suffix?: ReactNode;
-    /** Disable the link. */
-    disabled?: boolean;
-}
-
-/**
- * MenuLink — a link row, `<li role="none"><a role="menuitem"></a></li>`.
- * Forwards the ref to the anchor.
- */
-const MenuLink = forwardRef<HTMLAnchorElement, MenuLinkProps>(
-    ({ type, prefix, suffix, disabled = false, href, className, children, onClick, style, ...rest }, ref) => {
-        const ctx = useMenuContext('MenuLink');
-        const rid = useId();
-        const labelId = `menu-item-${rid}`;
-
-        const activate = useCallback<MouseEventHandler<HTMLAnchorElement>>(
-            (event) => {
-                if (disabled) {
-                    event.preventDefault();
-                    return;
-                }
-                onClick?.(event);
-                ctx.closeMenu(true);
-            },
-            [disabled, onClick, ctx],
-        );
-
-        const itemStyle = { '--oxobz-icon-size': '18px', ...style } as React.CSSProperties;
-
-        return (
-            <li role="none" data-oxobz-menu-item="" data-oxobz-menu-link="" className={styles.linkItem}>
-                {/* The arrow keys and Enter find the highlighted row by its id. */}
-                <a
-                    id={`menu-item-el-${rid}`}
-                    {...rest}
-                    ref={ref}
-                    href={disabled ? undefined : href}
-                    role="menuitem"
-                    tabIndex={-1}
-                    aria-labelledby={labelId}
-                    aria-disabled={disabled || undefined}
-                    data-oxobz-menu-item=""
-                    className={cn(styles.item, type === 'error' && styles.error, className)}
-                    style={itemStyle}
-                    onClick={activate}
-                >
-                    {prefix != null && <span className={styles.prefix}>{prefix}</span>}
-                    <span id={labelId}>{children}</span>
-                    {suffix != null && <span className={styles.suffix}>{suffix}</span>}
-                </a>
-            </li>
-        );
-    },
-);
+/** A link among the actions. The ref is that of the link. */
+const MenuLink = forwardRef<HTMLAnchorElement, MenuLinkProps>((props, ref) => (
+    <Row {...props} isLink linkRef={ref} name="MenuLink" />
+));
 MenuLink.displayName = 'MenuLink';
 
 /* ------------------------------------------------------------------ */
-/*  MenuSection                                                        */
+/*  Section and divider                                                */
 /* ------------------------------------------------------------------ */
 
 export interface MenuSectionProps extends HTMLAttributes<HTMLLIElement> {
-    /** Section header (Title Case, 1–2 words). */
+    /** Heading of the items, one or two words. */
     title?: string;
     children?: ReactNode;
 }
 
-/**
- * MenuSection — a titled group of items (`menu-module__section`). Renders a
- * presentational `<li>` holding an optional title and a nested `role="group"`.
- */
-const MenuSection = forwardRef<HTMLLIElement, MenuSectionProps>(
-    ({ title, className, children, ...rest }, ref) => {
-        const rid = useId();
-        const titleId = `menu-section-${rid}`;
-        return (
-            <li
-                {...rest}
-                ref={ref}
-                role="presentation"
-                data-oxobz-menu-section=""
-                className={cn(styles.section, className)}
-            >
-                {title != null && (
-                    <span id={titleId} className={styles.title}>
-                        {title}
-                    </span>
-                )}
-                <ul role="group" aria-labelledby={title != null ? titleId : undefined} className={styles.sectionList}>
-                    {children}
-                </ul>
-            </li>
-        );
-    },
-);
+/** Items that belong together, under a heading. */
+const MenuSection = forwardRef<HTMLLIElement, MenuSectionProps>(({ title, children, ...rest }, ref) => {
+    const titleId = `menu-section-${useId()}`;
+    return (
+        <li {...rest} ref={ref} data-oxobz-menu-section="" role="presentation">
+            {title ? (
+                <span aria-hidden="true" className={cn('text-label-14', styles.title)} id={titleId}>
+                    {title}
+                </span>
+            ) : null}
+            <ul aria-labelledby={title ? titleId : undefined} className={styles.sectionList} role="group">
+                {children}
+            </ul>
+        </li>
+    );
+});
 MenuSection.displayName = 'MenuSection';
-
-/* ------------------------------------------------------------------ */
-/*  MenuDivider                                                        */
-/* ------------------------------------------------------------------ */
 
 export interface MenuDividerProps extends HTMLAttributes<HTMLLIElement> {}
 
-/** MenuDivider — a hairline separator (`menu-module__divider`). */
+/** A line between two groups of items. */
 const MenuDivider = forwardRef<HTMLLIElement, MenuDividerProps>(({ className, ...rest }, ref) => (
-    <li
-        {...rest}
-        ref={ref}
-        role="separator"
-        data-oxobz-menu-divider=""
-        className={cn(styles.divider, className)}
-    />
+    <li {...rest} ref={ref} className={cn(styles.divider, className)} data-oxobz-menu-divider="" role="separator" />
 ));
 MenuDivider.displayName = 'MenuDivider';
 
-/* ------------------------------------------------------------------ */
-/*  Compound export                                                    */
-/* ------------------------------------------------------------------ */
-
-const MenuNamespace = Object.assign(Menu, {
+const Menu = Object.assign(MenuList, {
     Container: MenuContainer,
     Button: MenuButton,
     Item: MenuItem,
@@ -835,11 +721,8 @@ const MenuNamespace = Object.assign(Menu, {
     Divider: MenuDivider,
 });
 
-// Flat sub-components are exported inline via `const` + the block below,
-// matching the official docs names. `Menu` additionally exposes them as
-// compound members (Menu.Item, Menu.Section, …).
 export {
-    MenuNamespace as Menu,
+    Menu,
     MenuContainer,
     MenuButton,
     MenuItem,
@@ -847,4 +730,5 @@ export {
     MenuLink,
     MenuSection,
     MenuDivider,
+    type MenuPosition,
 };
