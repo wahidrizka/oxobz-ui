@@ -15,6 +15,7 @@
  *
  * The dot does NOT animate in this generation (no animation class on any live
  * dot). rounded-full is Tailwind v4 calc(infinity * 1px) = 3.40282e38px.
+ * The glyph inside the dot is `hidden forced-colors:block`.
  */
 
 /* ---- Wrapper (inline-flex items-center) ---- */
@@ -43,6 +44,17 @@
 
 .building {
     background: var(--oxobz-warning);
+}
+
+/* ---- Glyph: tells the states apart when forced colors removes the fill ---- */
+.icon {
+    display: none;
+}
+
+@media (forced-colors: active) {
+    .icon {
+        display: block;
+    }
 }
 
 /* ---- Label (text-label-14 ml-2 leading-[16px]) ---- */

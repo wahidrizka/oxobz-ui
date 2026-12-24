@@ -131,4 +131,14 @@ describe('StatusDot', () => {
     it('has the correct displayName', () => {
         expect(StatusDot.displayName).toBe('StatusDot');
     });
+
+    it.each(stateInfo)('%s draws a 10px glyph inside the hidden dot', (state) => {
+        const { container } = render(<StatusDot state={state} />);
+        const dot = getDot(container);
+        expect(dot).toHaveAttribute('aria-hidden', 'true');
+        const glyph = dot?.querySelector('svg');
+        expect(glyph).toHaveAttribute('width', '10');
+        expect(glyph?.getAttribute('class')).toContain('icon');
+    });
+
 });
