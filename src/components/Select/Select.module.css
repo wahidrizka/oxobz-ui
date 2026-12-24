@@ -184,8 +184,8 @@
     border-radius: 8px;
 }
 
-/* Mobile: 1rem font prevents iOS zoom (chunk: 600px; snapshot max-sm) */
-@media (max-width: 600px) {
+/* max-sm:text-base, so that iOS does not zoom in on focus */
+@media (width < 401px) {
     .select {
         font-size: 1rem;
     }

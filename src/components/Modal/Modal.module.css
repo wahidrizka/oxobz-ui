@@ -91,8 +91,8 @@
     overflow-y: auto;
 }
 
-/* Tailwind `sm:` breakpoint = min-width 640px. */
-@media (min-width: 640px) {
+/* `sm:` starts at 401px in Geist, not at Tailwind's own 640px. */
+@media (min-width: 401px) {
     .modal {
         overflow: hidden;
     }
@@ -116,7 +116,7 @@
     border-top-right-radius: var(--modal-radius);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 401px) {
     .body {
         overflow-y: auto;
     }
@@ -172,7 +172,7 @@
     box-shadow: 0 1px 0 0 var(--ds-gray-alpha-400);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 401px) {
     .sticky .header {
         padding: 20px var(--modal-padding);
     }
@@ -225,7 +225,7 @@
     gap: 16px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 401px) {
     .actions {
         border-bottom-right-radius: var(--modal-radius);
         border-bottom-left-radius: var(--modal-radius);

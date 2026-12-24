@@ -19,7 +19,7 @@
  * Not implemented (documented, not fabricated):
  * - The footer-actions Tailwind container-query variant (`max-w-3xl:ml-0`)
  *   is a `@container` rule scoped to an ancestor not present in isolation;
- *   only the plain `sm:` (min-width: 640px) breakpoint is replicated.
+ *   only the plain `sm:` (min-width: 401px) breakpoint is replicated.
  * - FieldsetSubtitle's extra bare `.disabled` class in production has no
  *   matching rule in any reference chunk (likely a geistcn-internal CSS
  *   module class outside our snapshot collection) — the dimmed color is
@@ -162,7 +162,7 @@
     margin-left: auto;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 401px) {
     .footerActions {
         justify-content: space-between;
     }
@@ -180,7 +180,7 @@
     margin-right: 0;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 401px) {
     .footerAction {
         text-align: center;
         width: 100%;

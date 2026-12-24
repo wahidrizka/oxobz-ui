@@ -86,7 +86,7 @@
 }
 
 /* live: `max-sm:sticky max-sm:top-0` — lengket saat layar kecil. */
-@media (max-width: 39.99rem) {
+@media (width < 401px) {
     .inputWrapper {
         position: sticky;
         top: 0;
@@ -113,7 +113,7 @@
     line-height: 24px;
 }
 
-@media (min-width: 40rem) {
+@media (min-width: 401px) {
     .input {
         font-size: 18px;
         line-height: 28px;
@@ -172,7 +172,7 @@
     width: 100%;
 }
 
-@media (min-width: 40rem) {
+@media (min-width: 401px) {
     .list {
         display: block;
         max-height: 436px;
@@ -204,7 +204,7 @@
     cursor: pointer;
 }
 
-@media (min-width: 40rem) {
+@media (min-width: 401px) {
     .item {
         min-height: var(--ds-size-medium);
     }

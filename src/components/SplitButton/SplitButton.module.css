@@ -50,8 +50,7 @@
  *     documented stand-in; the newer geistcn chunks resolve it exactly.
  *   - `bottom-start` (default) gets a corrective `translate` shift — see the
  *     `--split-button-menu-offset` explanation in SplitButton.tsx. Gated at
- *     `md:` (768px+, Tailwind's default breakpoint; no `--breakpoint-md`
- *     override was found in the chunks). Below that, the popover becomes a
+ *     `md:` (601px and up in Geist). Below that, the popover becomes a
  *     full-width bottom sheet — already handled generically by Menu's own
  *     `@media (max-width: 600px)` rule (every Menu instance, SplitButton's
  *     included), so it is intentionally not duplicated here.
@@ -141,7 +140,7 @@
    composes independently of Menu's own `transform: scale(...)` enter
    animation. Matches production's `md:` gate exactly (omitted below it —
    see Menu.module.css's own mobile bottom-sheet handling). */
-@media (min-width: 768px) {
+@media (min-width: 601px) {
     .menuOffsetStart {
         translate: var(--split-button-menu-offset) 0;
     }

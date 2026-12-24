@@ -7,7 +7,7 @@
  * so this module translates those utilities directly from
  * _nextstatic/component-inspect-element/project-banner.html (source of
  * truth), resolving arbitrary values against Tailwind's documented defaults
- * (md breakpoint = 768px) and against 2dd69db0a79ce415.css for plain
+ * (`md:` starts at 601px) and against 2dd69db0a79ce415.css for plain
  * utilities (e.g. .rounded-xs{border-radius:2px}, .z-30{z-index:30}).
  *
  * Per-variant colors and the `--banner-focus-color` inline style were read
@@ -67,7 +67,7 @@
     width: 100%;
 }
 
-@media screen and (min-width: 768px) {
+@media (min-width: 601px) {
     .inner {
         flex-direction: row;
         justify-content: center;
@@ -97,7 +97,7 @@
     margin-left: 24px;
 }
 
-@media screen and (min-width: 768px) {
+@media (min-width: 601px) {
     .ctaWrap {
         margin-left: 0;
     }

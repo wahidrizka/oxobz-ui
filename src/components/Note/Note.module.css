@@ -8,8 +8,7 @@
  *           border break-words py-1.5 px-3 min-h-[--ds-size-medium]
  *           text-copy-14 rounded-md (+ link rules on a:not([data-geist-button]))
  * - small : px-2 min-h-[--ds-size-small] text-copy-13
- * - action: rounded-[10px] sm:pr-2 max-sm:py-3 (sm = 640px — Geist only
- *           overrides md=601/lg=961, sm keeps the Tailwind default)
+ * - action: rounded-[10px] sm:pr-2 max-sm:py-3 (sm = 401px in Geist)
  * - body  : min-w-0 gap-3 flex flex-1 items-start
  * - content: min-w-0 flex-1
  * - icon  : flex shrink-0 [&>svg]:h-[1lh]
@@ -89,13 +88,13 @@
     border-radius: 10px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 401px) {
     .hasAction {
         padding-right: 8px;
     }
 }
 
-@media (max-width: 639.98px) {
+@media (width < 401px) {
     .hasAction {
         padding-top: 12px;
         padding-bottom: 12px;
@@ -296,7 +295,7 @@
     gap: 8px;
 }
 
-@media (max-width: 639.98px) {
+@media (width < 401px) {
     .actionSlot {
         width: 100%;
         flex-basis: 100%;
