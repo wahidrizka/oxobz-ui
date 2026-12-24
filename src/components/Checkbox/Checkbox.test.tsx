@@ -1,5 +1,7 @@
+import { createRef, type ChangeEvent } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import { DisabledContext } from '../../utils/disabled-context';
 import { Checkbox } from './Checkbox';
 
 describe('Checkbox', () => {
@@ -17,14 +19,11 @@ describe('Checkbox', () => {
         expect(screen.getByText('My label')).toBeInTheDocument();
     });
 
-    it('renders without children (no label text span)', () => {
+    it('without children, renders the control only: no text span, no zero-width space', () => {
         const { container } = render(<Checkbox />);
-        const input = container.querySelector('input[type="checkbox"]');
-        expect(input).toBeInTheDocument();
-        // No text span should be present
-        const textSpan = container.querySelector('label > span:last-child');
-        // The text span should not be present when children is undefined
-        expect(textSpan?.textContent).not.toBe(undefined);
+        expect(container.querySelector('input[type="checkbox"]')).toBeInTheDocument();
+        expect(container.querySelector('label')?.children).toHaveLength(1);
+        expect(container.textContent).toBe('');
     });
 
     it('generates an automatic id for the input', () => {
@@ -93,10 +92,14 @@ describe('Checkbox', () => {
         expect(label?.className).toMatch(/disabled/);
     });
 
-    it('applies disabled CSS class to icon span', () => {
-        const { container } = render(<Checkbox disabled>Disabled</Checkbox>);
-        const icon = container.querySelector('[aria-hidden="true"]');
-        expect(icon?.className).toMatch(/disabled/);
+    it('a disabled fieldset around it disables the input, not the look of the label', () => {
+        const { container } = render(
+            <DisabledContext.Provider value>
+                <Checkbox disabled={false}>Inside</Checkbox>
+            </DisabledContext.Provider>,
+        );
+        expect(screen.getByRole('checkbox')).toBeDisabled();
+        expect(container.querySelector('label')?.className).not.toMatch(/disabled/);
     });
 
     // ── Indeterminate state ──
@@ -111,6 +114,32 @@ describe('Checkbox', () => {
         const { container } = render(<Checkbox>Normal</Checkbox>);
         const icon = container.querySelector('[aria-hidden="true"]');
         expect(icon?.className).not.toContain('indeterminate');
+    });
+
+    it('sets the indeterminate property of the input and follows the prop', () => {
+        const { rerender } = render(<Checkbox indeterminate>Mixed</Checkbox>);
+        const input = screen.getByRole('checkbox');
+        expect(input).toBePartiallyChecked();
+
+        rerender(<Checkbox>Mixed</Checkbox>);
+        expect(input).not.toBePartiallyChecked();
+    });
+
+    it('stays indeterminate after a click', async () => {
+        // jsdom does not clear the property on a click the way browsers do
+        const clearLikeABrowser = vi.fn((event: ChangeEvent<HTMLInputElement>) => {
+            event.currentTarget.indeterminate = false;
+        });
+        render(
+            <Checkbox indeterminate onChange={clearLikeABrowser}>
+                Mixed
+            </Checkbox>,
+        );
+        const input = screen.getByRole('checkbox');
+        fireEvent.click(input);
+        expect(clearLikeABrowser).toHaveBeenCalledTimes(1);
+        await Promise.resolve();
+        expect(input).toBePartiallyChecked();
     });
 
     // ── Inverted state ──
@@ -133,6 +162,35 @@ describe('Checkbox', () => {
         const { container } = render(<Checkbox fullWidth>Full</Checkbox>);
         const label = container.querySelector('label');
         expect(label?.className).toMatch(/fullWidth/);
+    });
+
+    // ── Label text ──
+
+    it('a label text sits above the checkbox, which then is a span', () => {
+        const { container } = render(<Checkbox label="plan">Pro</Checkbox>);
+        const input = screen.getByRole('checkbox', { name: /plan.*Pro/ });
+        const labels = container.querySelectorAll('label');
+        expect(labels).toHaveLength(1);
+        expect(labels[0]).toHaveAttribute('for', input.id);
+        expect(labels[0].firstElementChild).toHaveTextContent('plan');
+        expect(labels[0].lastElementChild?.tagName).toBe('SPAN');
+    });
+
+    it('textOverflow={false} clips the label', () => {
+        const { rerender } = render(<Checkbox>Long</Checkbox>);
+        expect(screen.getByText('Long')).not.toHaveAttribute('style');
+        rerender(<Checkbox textOverflow={false}>Long</Checkbox>);
+        expect(screen.getByText('Long')).toHaveStyle({ overflow: 'hidden' });
+    });
+
+    // ── Inside a label of your own ──
+
+    it('label={false} renders a span instead of a label', () => {
+        const { container } = render(<Checkbox label={false} />);
+        const root = container.firstElementChild;
+        expect(root?.tagName).toBe('SPAN');
+        expect(root).not.toHaveAttribute('for');
+        expect(root).toHaveAttribute('data-version', 'v1');
     });
 
     // ── SR-only input ──
@@ -168,6 +226,12 @@ describe('Checkbox', () => {
         expect(ref).toHaveBeenCalledWith(expect.any(HTMLInputElement));
     });
 
+    it('fills a ref object with the input element', () => {
+        const ref = createRef<HTMLInputElement>();
+        render(<Checkbox ref={ref}>Ref</Checkbox>);
+        expect(ref.current).toBe(screen.getByRole('checkbox'));
+    });
+
     // ── Prop forwarding ──
 
     it('forwards additional HTML input attributes', () => {
@@ -181,6 +245,27 @@ describe('Checkbox', () => {
         const { container } = render(<Checkbox className="custom">Custom</Checkbox>);
         const label = container.querySelector('label');
         expect(label?.className).toContain('custom');
+    });
+
+    it('passes style to the container and iconClassName to the drawn square', () => {
+        const { container } = render(
+            <Checkbox iconClassName="my-icon" style={{ marginTop: 4 }}>
+                Custom
+            </Checkbox>,
+        );
+        expect(container.querySelector('label')).toHaveStyle({ marginTop: '4px' });
+        expect(screen.getByRole('checkbox')).not.toHaveAttribute('style');
+        expect(container.querySelector('[aria-hidden="true"]')?.className).toContain('my-icon');
+    });
+
+    it('passes containerClassName to the container and labelClassName to the text', () => {
+        const { container } = render(
+            <Checkbox className="mine" containerClassName="my-container" labelClassName="my-text">
+                Custom
+            </Checkbox>,
+        );
+        expect(container.querySelector('label')).toHaveClass('mine', 'my-container');
+        expect(screen.getByText('Custom')).toHaveClass('my-text');
     });
 
     // ── Display name ──
@@ -199,10 +284,10 @@ describe('Checkbox', () => {
         );
         const input = screen.getByRole('checkbox');
         expect(input).toBeChecked();
+        expect(input).toBePartiallyChecked();
         expect(input).toBeDisabled();
         const icon = container.querySelector('[aria-hidden="true"]');
         expect(icon?.className).toContain('indeterminate');
-        expect(icon?.className).toMatch(/disabled/);
     });
 
     // ── Accessibility ──

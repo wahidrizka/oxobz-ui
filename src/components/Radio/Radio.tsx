@@ -1,5 +1,8 @@
+'use client';
+
 import { forwardRef, type InputHTMLAttributes } from 'react';
 import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
 import styles from './Radio.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -10,6 +13,15 @@ export interface RadioProps
     extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
     /** Whether the radio is visually & functionally disabled */
     disabled?: boolean;
+
+    /** Gives the control the height of a text line, to line up with the label next to it */
+    alignRadioToText?: boolean;
+
+    /** Class for the drawn circle */
+    iconClassName?: string;
+
+    /** Class for the (visually hidden) input */
+    inputClassName?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -17,36 +29,41 @@ export interface RadioProps
 /* ------------------------------------------------------------------ */
 
 /**
- * Standalone radio input — used outside of RadioGroup.
+ * The radio control on its own. RadioGroup.Item and the choicebox build on it.
  *
  * DOM structure mirrors Geist production (geist→oxobz prefix rename).
- * Note: the production standalone radio carries no `data-*` marker attribute
- * (only RadioGroup and its items do), so none is rendered here either.
  * ```html
- * <span class="check">
+ * <span class="check group" data-slot="radio">
  *   <input class="input oxobz-sr-only" type="radio" />
  *   <span class="icon" aria-hidden="true" />
  * </span>
  * ```
  */
 const Radio = forwardRef<HTMLInputElement, RadioProps>(
-    ({ className, disabled, ...rest }, ref) => {
+    (
+        { alignRadioToText, className, disabled, iconClassName, inputClassName, ...rest },
+        ref,
+    ) => {
+        const isDisabled = useDisabled() || disabled;
+
         return (
             <span
                 className={cn(
                     styles.check,
-                    disabled && styles.disabled,
+                    isDisabled ? styles.disabled : 'group',
                     className,
                 )}
+                data-slot="radio"
             >
+                {alignRadioToText ? '\u200B' : null}
                 <input
                     {...rest}
-                    className={cn(styles.input, 'oxobz-sr-only')}
-                    disabled={disabled}
+                    className={cn(styles.input, 'oxobz-sr-only', inputClassName)}
+                    disabled={isDisabled}
                     ref={ref}
                     type="radio"
                 />
-                <span aria-hidden="true" className={styles.icon} />
+                <span aria-hidden="true" className={cn(styles.icon, iconClassName)} />
             </span>
         );
     },

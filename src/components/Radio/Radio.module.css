@@ -1,10 +1,9 @@
 /**
- * Radio — standalone radio indicator
+ * Radio: the control itself, shared by the standalone radio, RadioGroup.Item
+ * and the radio inside a choicebox.
  *
- * 1:1 translation from production CSS (radio-module__3k_T0a)
- * Source: _nextstatic/chunks/1c419a75d7e589ae.css  L19
- *
- * Rename: --geist-* → --oxobz-*
+ * Values read from the live stylesheet and bundle of vercel.com/geist/radio
+ * (24 Dec 2026).
  */
 
 /* ── Container ─────────────────────────────────────────── */
@@ -12,47 +11,28 @@
     cursor: pointer;
     --radio-color: var(--ds-gray-700);
     align-items: center;
-    margin: -2px;
-    padding: 2px;
+    margin: -0.125rem;
+    padding: 0.125rem;
     display: flex;
 }
 
-.check.disabled {
+.disabled {
     cursor: not-allowed;
     color: var(--ds-gray-500);
     --radio-color: var(--ds-gray-500);
 }
 
-/* ── Hover (non‑disabled) ──────────────────────────────── */
-@media (hover: hover) {
-    .check:not(.disabled):hover .input:not(:checked):not(:active)+.icon {
-        background: var(--ds-gray-200);
-        --radio-color: var(--ds-gray-900);
-    }
-}
-
-/* ── Active / Checked ──────────────────────────────────── */
-.check:not(.disabled) .input:active+.icon {
-    --radio-color: var(--ds-gray-600);
-}
-
-.check:not(.disabled) .input:checked+.icon {
-    --radio-color: var(--ds-gray-1000);
-}
-
 /* ── Icon (radio circle) ──────────────────────────────── */
 /*
- * geistcn generation (live radio page, verified 3 Sep 2026): rounded-full,
- * not 50%. Transition written as separate longhands so duration and timing
- * read as SINGLE values (the shorthand list form doubles them). Curve is the
- * Tailwind `ease-in` cubic-bezier(0.4, 0, 1, 1), NOT the CSS `ease-in`
- * keyword (cubic-bezier(0.42, 0, 1, 1)). Same values on the standalone radio
- * and the choicebox-embedded radio.
+ * Transition written as separate longhands so duration and timing read as
+ * SINGLE values (the shorthand list form doubles them). Curve is the Tailwind
+ * `ease-in` cubic-bezier(0.4, 0, 1, 1), NOT the CSS `ease-in` keyword
+ * (cubic-bezier(0.42, 0, 1, 1)).
  */
 .icon {
     border: 1px solid var(--radio-color);
     background: var(--ds-background-100);
-    border-radius: 2147483647px; /* = rounded-full produksi (Tailwind v4) */
+    border-radius: 2147483647px; /* production's rounded-full (Tailwind v4) */
     width: 1rem;
     height: 1rem;
     transition-property: border-color, background;
@@ -61,16 +41,15 @@
     position: relative;
 }
 
-/* Dot — pseudo‑element.
- * Produksi memusatkan titik lewat properti `translate` dan menskalakannya lewat
- * properti `scale` (utility Tailwind), jadi `transform` tetap `none`. Ditulis
- * sebagai satu `transform: translate() scale()` akan terbaca sebagai matrix dan
- * beda dari produksi. transition-property = transform,translate,scale,rotate
- * (utility `transition-transform`). */
+/*
+ * Dot. Production centres it with the `translate` property and grows it with
+ * the `scale` property, so `transform` stays `none`. Never set `transform` on
+ * it as well: that multiplies with `scale` and can hide the dot for good.
+ */
 .icon::after {
     content: "";
     background: var(--radio-color);
-    border-radius: 2147483647px; /* = rounded-full produksi (Tailwind v4) */
+    border-radius: 2147483647px;
     width: 0.5rem;
     height: 0.5rem;
     transition-property: transform, translate, scale, rotate;
@@ -84,13 +63,54 @@
     scale: 0;
 }
 
-/* ── Focus ring ────────────────────────────────────────── */
-.input:focus-visible+.icon,
-.input[data-focus-visible-added]+.icon {
+.input:checked + .icon::after {
+    scale: 1;
+}
+
+/* ── States ────────────────────────────────────────────── */
+/*
+ * `:where()` keeps these as light as production's `peer-*` utilities, so a
+ * class passed through `iconClassName` can replace the colors (the choicebox
+ * does). Active comes after checked: pressing a selected radio shows gray-600.
+ *
+ * `group` is a literal class, as in production: hovering ANY ancestor that
+ * carries it lights the radio up, not only its own wrapper.
+ */
+@media (hover: hover) {
+    :where(.check:not(.disabled) .input):not(:checked):not(:active):not(:disabled) + .icon:is(:where(:global(.group)):hover *) {
+        background: var(--ds-gray-200);
+        --radio-color: var(--ds-gray-900);
+    }
+}
+
+:where(.check:not(.disabled) .input):checked + .icon {
+    --radio-color: var(--ds-gray-1000);
+}
+
+:where(.check:not(.disabled) .input):active + .icon {
+    --radio-color: var(--ds-gray-600);
+}
+
+.input:focus-visible + .icon {
     box-shadow: var(--ds-focus-ring);
 }
 
-/* ── Dot visible when checked ──────────────────────────── */
-.input:checked+.icon::after {
-    scale: 1;
+/* ── High contrast ─────────────────────────────────────── */
+@media (forced-colors: active) {
+    .icon::after {
+        background: CanvasText;
+    }
+
+    .input:disabled + .icon {
+        border-color: GrayText;
+    }
+
+    .input:disabled + .icon::after {
+        background: GrayText;
+    }
+
+    .input:focus-visible + .icon {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
 }

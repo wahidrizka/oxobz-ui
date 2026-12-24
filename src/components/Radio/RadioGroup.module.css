@@ -1,99 +1,36 @@
 /**
- * RadioGroup — compound component wrapper + item styling
+ * RadioGroup.Item: the label around a Radio. The control itself (circle, dot,
+ * colors, focus ring) lives in Radio.module.css and must not be repeated here.
  *
- * 1:1 translation from production CSS (radio-group-module__neb8na)
- * Source: _nextstatic/chunks/b4b9d0dd5348b0c3.css  L33
- *
+ * Values read from the live bundle of vercel.com/geist/radio (24 Dec 2026).
  * Rename: --geist-gap-quarter → --oxobz-gap-quarter
  */
 
-/* ── Item (label wrapper per radio item) ───────────────── */
 .item {
-    --radio-color: var(--ds-gray-700);
     align-items: center;
     font-size: 13px;
     display: inline-flex;
 }
 
-/* ── Radio check container ─────────────────────────────── */
-.radio-check {
-    cursor: pointer;
-    align-items: center;
-    margin: -2px;
-    padding: 2px;
-    display: flex;
+.disabled {
+    cursor: not-allowed;
+    color: var(--ds-gray-500);
 }
 
-/* ── Radio icon ────────────────────────────────────────── */
-.radio-icon {
-    border: 1px solid var(--radio-color);
-    background: var(--ds-background-100);
-    border-radius: 50%;
-    width: 1rem;
-    height: 1rem;
-    transition: border-color 0.2s, background 0.2s;
-    position: relative;
-}
-
-.radio-icon::after {
-    content: "";
-    background: var(--radio-color);
-    border-radius: 50%;
-    width: 0.5rem;
-    height: 0.5rem;
-    transition: transform 0.15s;
-    display: block;
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%) scale(0);
-}
-
-/* ── Text label ────────────────────────────────────────── */
-.text:not(.no-margin-left) {
+.text {
     margin-left: var(--oxobz-gap-quarter);
 }
 
-.text.full-width {
+.noMarginLeft {
+    margin-left: 0;
+}
+
+.fullWidth {
     width: 100%;
 }
 
-/* ── Disabled state ────────────────────────────────────── */
-.item.disabled {
-    cursor: not-allowed;
-    color: var(--ds-gray-500);
-    --radio-color: var(--ds-gray-500);
-}
-
-.item.disabled .radio-check {
-    cursor: not-allowed;
-}
-
-/* ── Hover (non‑disabled) ──────────────────────────────── */
 @media (hover: hover) {
-    .item:not(.disabled):hover .radio-input:not(:checked):not(:active)+.radio-icon {
-        background: var(--ds-gray-200);
-        --radio-color: var(--ds-gray-900);
-    }
-
-    .item:not(.disabled):hover .text {
+    .item:not(.disabled) .text:is(:where(:global(.group)):hover *) {
         cursor: pointer;
     }
 }
-
-/* ── Active / Checked ──────────────────────────────────── */
-.item:not(.disabled) .radio-input:active+.radio-icon {
-    --radio-color: var(--ds-gray-600);
-}
-
-.item:not(.disabled) .radio-input:checked+.radio-icon {
-    --radio-color: var(--ds-gray-1000);
-}
-
-/*
- * NOTE: the checked dot-scale (`radio-input:checked + radio-icon::after`) and
- * the focus ring (`radio-input:focus-visible + radio-icon`) are intentionally
- * absent here — Geist production's radio-group-module has neither. Group items
- * compose the radio-module classes (`check`/`input`/`icon`), so both effects
- * come from Radio.module.css, matching production exactly.
- */

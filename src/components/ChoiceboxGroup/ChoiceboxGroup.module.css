@@ -1,284 +1,241 @@
 /**
- * ChoiceboxGroup — geistcn generation (rebuilt 19 Jul 2026).
+ * ChoiceboxGroup: tiles around a Radio or a Checkbox.
  *
- * The March choicebox-group-module (classic, incl. the deliberate upstream
- * `heigth` typo) is gone from production. Rebuilt 1:1 from
- * choicebox-jul2026.html — every value below is lifted from the captured
- * item markup (base + checked/hover/disabled deltas across all items):
+ * Values read from the live stylesheet and bundle of vercel.com/geist/choicebox
+ * (24 Dec 2026).
  *
- * - list <ul>: flex items-stretch justify-stretch gap-3 (12px), row/col
- * - item <label>: flex-1 flex-col, border gray-400, rounded-md,
- *   transition-colors 150ms ease-in; hover(enabled) border gray-500 +
- *   bg gray-100; checked(!disabled) border blue-600 (hover keeps it);
- *   focus-within: 2px outline, offset 2, literal indigo-600 (#4f46e5 —
- *   production uses the raw Tailwind palette here, not a --ds token)
- * - option row (data-slot="choicebox-group-item-option"): p-3, gap-6,
- *   justify-between; checked bg blue-100 (hover blue-200); checked +
- *   non-empty content adds a blue-600 bottom border; h-full when the
- *   content slot is empty
- * - title/description: 14px/20px (medium / gray-900); checked → blue-900;
- *   disabled → gray-500; empty description hidden
- * - embedded radio: same geistcn radio chrome but checked color blue-900
- * - content slot (global `choicebox-content`): checked checkbox inside
- *   flips --checkbox-color to blue-900
+ * A tile can be disabled in two ways: by React (`.disabled`: its own prop, its
+ * group or a disabled Fieldset) or by a native `<fieldset disabled>` around it,
+ * which only `:enabled` / `:disabled` on the tile's own fieldset can see. The
+ * state rules check for both.
  */
 
-/* ── List ─────────────────────────────────────────────── */
-.choicebox-group ul {
-    display: flex;
-    align-items: stretch;
+/* ── Group ────────────────────────────────────────────── */
+.root {
+    min-width: 0;
+}
+
+.groupLabel {
+    color: var(--ds-gray-900);
+    margin-bottom: 0.5rem;
+    font-size: 13px;
+    display: block;
+}
+
+.list {
     justify-content: stretch;
-    gap: 12px;
+    align-items: stretch;
+    gap: 0.75rem;
     margin: 0;
     padding: 0;
     list-style: none;
-    flex-direction: row;
-}
-
-.choicebox-group ul.vertical {
-    flex-direction: column;
-}
-
-/* ── Choicebox item (each <label>) ────────────────────── */
-/*
- * Label di dalam <li>: polos, hanya tata letak. Terukur di produksi
- * `flex flex-1 flex-col items-stretch justify-start cursor-pointer`, tanpa
- * garis tepi maupun sudut membulat.
- */
-.label {
     display: flex;
-    flex: 1 1 0%;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    cursor: pointer;
 }
 
-/* Kelas ini kini menempel pada <li>, bukan pada <label>. */
-.choicebox {
-    flex: 1 1 0%;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    list-style: none;
+.row {
+    display: contents;
+}
+
+/* ── Tile ─────────────────────────────────────────────── */
+.item {
     cursor: pointer;
-    overflow: hidden;
     border: 1px solid var(--ds-gray-400);
-    border-radius: 6px;
-    /*
-     * Utilitas `transition-colors duration-150 ease-in` milik Tailwind,
-     * disalin utuh: SEPULUH properti, bukan tiga. Lengkung waktunya
-     * cubic-bezier(0.4, 0, 1, 1), yaitu nilai kelas `ease-in` Tailwind, BUKAN
-     * kata kunci `ease-in` bawaan CSS (cubic-bezier(0.42, 0, 1, 1)).
-     */
-    /* Longhand terpisah, seperti produksi: satu durasi dan satu
-       lengkung waktu untuk seluruh daftar properti. Bentuk shorthand
-       berdaftar membuat tiap longhand terhitung berisi sepuluh nilai,
-       dan itu terbaca beda di setiap elemen. */
-    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
-    transition-duration: 0.15s;
-    transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+    border-radius: 0.375rem;
+    flex-direction: column;
+    flex: 1 1 0%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    overflow: hidden;
 }
 
-.choicebox:hover:not(.disabled) {
-    border-color: var(--ds-gray-500);
-    background: var(--ds-gray-100);
+.disabled,
+.item:disabled {
+    cursor: not-allowed;
 }
 
-.choicebox.checked:not(.disabled),
-.choicebox.checked:not(.disabled):hover {
+.selected:enabled {
     border-color: var(--ds-blue-600);
 }
 
-/* focus-within ring — production: outline-2 outline-offset-2 outline-indigo-600
-   (Tailwind v4 sRGB-remapped indigo-600 = #4f39f6, was v3 #4f46e5). */
-.choicebox:focus-within {
-    outline: 2px solid #4f39f6;
-    outline-offset: 2px;
+@media (hover: hover) {
+    .item:enabled:hover:not(.disabled) {
+        background-color: var(--ds-gray-100);
+    }
+
+    .item:enabled:hover:not(.disabled):not(.selected) {
+        border-color: var(--ds-gray-500);
+    }
 }
 
-.choicebox.disabled {
-    cursor: not-allowed;
+@media (prefers-reduced-motion: no-preference) {
+    .item {
+        transition-property: background-color, border-color;
+        transition-duration: 0.15s;
+        transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+    }
 }
 
-/* Produksi memasang cursor:not-allowed pada SELURUH isi pilihan yang disabled.
-   Cukup memasangnya di <label>: option, titleWrapper, title, dan description
-   tidak menyetel cursor sendiri, jadi mewarisinya. Radio/checkbox punya aturan
-   not-allowed sendiri. */
-.choicebox.disabled .label {
-    cursor: not-allowed;
+/* Around the label while a disabled tile explains itself in a tooltip */
+.reason {
+    border-radius: inherit;
+    flex: 1 1 0%;
+    align-self: stretch;
+}
+
+.label {
+    cursor: inherit;
+    flex-direction: column;
+    flex: 1 1 0%;
+    align-items: stretch;
+    display: flex;
 }
 
 /* ── Option row ───────────────────────────────────────── */
 .option {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
     justify-content: space-between;
-    gap: 24px;
-    padding: 12px;
-    /*
-     * `h-full` seperti produksi. Saat satu pilihan dalam satu baris punya isi
-     * khusus, semua kotak jadi lebih tinggi; baris pilihan yang mengisi penuh
-     * membuat tombol radionya tetap di tengah kotak, bukan di tengah 68px
-     * bagian atasnya saja. Terukur: baris produksi 109px, punya kita 68px.
-     */
+    align-items: center;
+    gap: 1.5rem;
     height: 100%;
-}
-
-/* no content below → the option row stretches the whole box */
-.choicebox:not(.hasContent) .option {
-    height: 100%;
-}
-
-.choicebox.checked:not(.disabled) .option {
-    background: var(--ds-blue-100);
-}
-
-.choicebox.checked:not(.disabled):hover .option {
-    background: var(--ds-blue-200);
-}
-
-/* Produksi memakai `border-blue-600` (warna DI SEMUA sisi) + `border-b` (hanya
-   sisi bawah yang berlebar 1px). Jadi keempat border-color = blue-600 walau
-   cuma bawah yang tampak. Menyetel border-bottom saja menyisakan tiga sisi
-   lain berwarna default. */
-.choicebox.checked:not(.disabled).hasContent .option {
-    border-bottom: 1px solid var(--ds-blue-600);
-    border-top-color: var(--ds-blue-600);
-    border-left-color: var(--ds-blue-600);
-    border-right-color: var(--ds-blue-600);
-}
-
-/* ── Title / description ──────────────────────────────── */
-.titleWrapper {
+    padding: 0.75rem;
     display: flex;
+}
+
+.start {
+    justify-content: normal;
+    gap: 0.75rem;
+}
+
+/* Has content below it */
+.open {
+    height: auto;
+}
+
+.selected:enabled > .label > .option {
+    background-color: var(--ds-blue-100);
+}
+
+.selected > .label > .open {
+    border: 0 solid var(--ds-blue-600);
+}
+
+.selected:enabled > .label > .open {
+    border-bottom-width: 1px;
+}
+
+@media (hover: hover) {
+    .selected:enabled > .label > .option:hover {
+        background-color: var(--ds-blue-200);
+    }
+}
+
+/* ── Content ──────────────────────────────────────────── */
+.interactive {
+    cursor: auto;
+}
+
+.content input[type='checkbox']:checked + * {
+    --checkbox-color: var(--ds-blue-900);
+}
+
+/* ── Texts ────────────────────────────────────────────── */
+.texts {
     flex-direction: column;
-    justify-content: flex-start;
-    align-items: stretch;
-    gap: 4px;
     align-self: flex-start;
+    gap: 0.25rem;
+    display: flex;
+}
+
+.start > .texts {
+    flex: 1 1 0%;
 }
 
 .title {
-    font-size: 14px;
-    line-height: 20px;
+    font-size: 0.875rem;
     font-weight: 500;
+    line-height: 1.25rem;
 }
 
 .description {
-    font-size: 14px;
-    line-height: 20px;
     color: var(--ds-gray-900);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
 }
 
 .description:empty {
     display: none;
 }
 
-.choicebox.checked:not(.disabled) .title,
-.choicebox.checked:not(.disabled) .description {
+.selected:enabled > .label > .option > .texts > * {
     color: var(--ds-blue-900);
 }
 
 /*
- * Teks pilihan yang nonaktif: gray-800, bukan gray-500. Terukur di halaman
- * live rgb(125, 125, 125) pada judul maupun keterangannya.
+ * The class sits on the texts themselves: a group inside the content of a tile
+ * disabled by React keeps its own colors.
  */
-.choicebox.disabled .title,
-.choicebox.disabled .description {
+.muted > *,
+.item:disabled .texts > * {
     color: var(--ds-gray-800);
 }
 
-/* ── Embedded radio control ───────────────────────────── */
-/* Wrapper mirrors the standalone Radio (-m-0.5 p-0.5 flex items-center) and,
-   because the TSX no longer applies radioStyles.check, is the SOLE owner of the
-   wrapper chrome + colors. The circle/dot shape still reuses Radio.module.css
-   via composition in the TSX.
-   Unchecked color is gray-500 (choicebox deviates from the standalone radio's
-   gray-700) — terukur di halaman live pada radio unchecked BAIK yang aktif
-   maupun yang disabled (rgb(201,201,201)). */
-.radio {
+/* ── Radio and Checkbox inside a tile ─────────────────── */
+/*
+ * These replace colors of Radio.module.css and Checkbox.module.css. The leading
+ * `.item` makes each rule heavier than the one it replaces, so the result does
+ * not depend on the order in which the stylesheets load.
+ */
+.item .control {
+    cursor: inherit;
+}
+
+.item .radioIcon {
     --radio-color: var(--ds-gray-500);
-    display: flex;
-    align-items: center;
-    margin: -2px;
-    padding: 2px;
-    cursor: pointer;
 }
 
-.choicebox.disabled .radio {
-    /* Warna currentColor keluarga (color/caret/fill/…) pada wrapper radio yang
-       disabled = gray-500 (terukur live). Diwariskan ke input, icon, titik, dan
-       ::placeholder. Dulu datang dari .check.disabled milik Radio; karena
-       radioStyles.check tidak lagi dipasang, dipulihkan di sini. */
-    color: var(--ds-gray-500);
-    cursor: not-allowed;
+.item :is(:checked, :active) + .radioIcon {
+    --radio-color: var(--ds-blue-900);
 }
 
-/* Icon radio yang disabled berlatar gray-100 (pudar), beda dari radio berdiri
-   sendiri yang tetap putih. Terukur di halaman live pada 2 radio disabled. */
-.choicebox.disabled .radio .icon {
+.item :disabled:not(:checked) + .radioIcon {
     background-color: var(--ds-gray-100);
 }
 
-/* checked → blue-900 (choicebox deviates from the standalone radio's gray-1000) */
-.input:checked + .icon {
-    --radio-color: var(--ds-blue-900);
+.item :disabled:checked + .radioIcon {
+    --radio-color: var(--ds-gray-900);
 }
 
-.input:active:not(:disabled) + .icon {
-    --radio-color: var(--ds-blue-900);
+.item .checkboxIcon {
+    border-color: var(--ds-gray-500);
 }
 
-/*
- * Hover on the embedded radio. Production:
- *   group-hover:peer-not-checked:peer-not-active:peer-not-disabled:
- *     [--radio-color:var(--ds-gray-700)]  and  bg-[var(--ds-background-100)]
- *
- * `group-hover` compiles to `:is(:where(.group):hover *)`. The wrapper span is
- * a `group`, but so can any ancestor be, and hovering that ancestor lights the
- * radio up too. Measured on the live docs (10 Nov 2026): with the pointer
- * resting on the demo frame, which is a `group`, every enabled unchecked radio
- * inside it turns from gray-500 (201,201,201) to gray-700 (143,143,143).
- * The selector below is that rule, so the behaviour is the same.
- */
+.item :checked:not(:disabled) + .checkboxIcon {
+    background-color: var(--ds-blue-900);
+    border-color: var(--ds-blue-900);
+}
+
 @media (hover: hover) {
-    .radio .input:not(:checked):not(:active):not(:disabled) + .icon:is(:where(:global(.group)):hover *) {
+    /* `group` is a literal class: see Radio.module.css */
+    .item :not(:checked):not(:active):not(:disabled) + .radioIcon:is(:where(:global(.group)):hover *) {
+        background-color: var(--ds-background-100);
         --radio-color: var(--ds-gray-700);
+    }
+
+    .item :hover:not(:checked):not(:disabled) + .checkboxIcon {
+        border-color: var(--ds-gray-700);
+    }
+
+    /* The gray of keyboard focus stays while hovering */
+    .item :hover:not(:checked):not(:disabled):not(:focus-visible) + .checkboxIcon {
         background-color: var(--ds-background-100);
     }
 }
 
-/* ── Embedded checkbox control (type="checkbox") ──────── */
-/* Tanpa -m-0.5 p-0.5: pembungkus checkbox di choicebox berukuran 16x16 pas
-   (terukur di halaman live), beda dari checkbox berdiri sendiri yang memakai
-   margin/padding negatif. Menambah padding membuatnya jadi 20x20. */
-.checkbox {
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-}
-
-/* Unchecked checkbox border/icon color = gray-500 (choicebox deviates from the
-   standalone checkbox's gray-700), terukur di halaman live. Diset di .icon
-   karena Checkbox.module.css memasang --checkbox-color langsung di span ikon,
-   jadi nilai warisan dari wrapper akan kalah. Keadaan checked (blue-900) dan
-   disabled (gray-500/gray-600 dari Checkbox.module.css) tetap menang. */
-.checkbox .icon {
-    --checkbox-color: var(--ds-gray-500);
-}
-
-.checkbox .input:checked + .icon {
-    --checkbox-color: var(--ds-blue-900);
-}
-
-/* ── Content slot ─────────────────────────────────────── */
-.content {
-    display: block;
-}
-
-.content:empty {
-    display: none;
+@media (prefers-reduced-motion: reduce) {
+    .item .radioIcon,
+    .item .radioIcon::after,
+    .item .checkboxIcon {
+        transition-property: none;
+    }
 }

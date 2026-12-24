@@ -1,7 +1,9 @@
-/* ==========================================================================
- * Checkbox.module.css — exact from production checkbox-module__Em-o0q
- * Source: _nextstatic/chunks/b4b9d0dd5348b0c3.css (checkbox-module)
- * ========================================================================== */
+/**
+ * Checkbox: the control plus its label. The choicebox builds on it as well.
+ *
+ * Values read from the live stylesheet and bundle of vercel.com/geist/checkbox
+ * (24 Dec 2026).
+ */
 
 /* ---- Container ---- */
 .container {
@@ -15,7 +17,6 @@
     width: 100%;
 }
 
-/* ---- Disabled ---- */
 .disabled {
     cursor: not-allowed;
     color: var(--ds-gray-500);
@@ -24,151 +25,131 @@
 /* ---- Check wrapper ---- */
 .check {
     align-items: center;
-    margin: -2px;
-    padding: 2px;
+    margin: -0.125rem;
+    padding: 0.125rem;
     display: flex;
     position: relative;
 }
 
-/* ---- Text label (geistcn July capture: ml-2 = 8px) ---- */
 .text {
-    margin-left: 8px;
-}
-
-.fullWidth .text {
-    flex: 1;
+    margin-left: 0.5rem;
 }
 
 /* ---- Icon (the checkbox square) ---- */
+/*
+ * No `flex-shrink: 0` on the svg: the 1px border leaves 14px of content, and
+ * production lets the 16px svg shrink to that width.
+ *
+ * `rotate`, not `transform`: production sets the separate property (the tiny
+ * angle only forces smooth edges), so `transform` stays `none`.
+ */
 .icon {
     --checkbox-color: var(--ds-gray-700);
-    background: var(--ds-background-100);
-    border-radius: 4px;
+    background-color: var(--ds-background-100);
+    border: 1px solid var(--ds-gray-700);
+    border-radius: 0.25rem;
     justify-content: center;
     align-items: center;
     width: 1rem;
     height: 1rem;
-    /* live: transition-all duration-200 → ease-in-out cubic-bezier(.4,0,.2,1) */
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition-property: background-color, border-color, box-shadow;
+    transition-duration: 0.2s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     display: inline-flex;
     position: relative;
-    /*
-     * Properti `rotate`, bukan `transform`.
-     *
-     * Produksi memakai utility `rotate-[0.000001deg]` yang menyetel
-     * properti `rotate`, sehingga `transform`-nya tetap `none`. Terukur
-     * di halaman Checkbox live 30 Agu 2026: rotate = 1e-06deg,
-     * transform = none. Sudut sekecil itu memang trik lama untuk
-     * memaksa penghalusan tepi, jadi tampilannya sama, tapi nilainya
-     * terbaca beda kalau ditulis lewat transform.
-     */
     rotate: 0.000001deg;
-    border: 1px solid var(--checkbox-color) !important;
 }
 
-/*
- * TIDAK ada flex-shrink: 0 di sini.
- *
- * Kotak centang punya garis tepi 1px, jadi area isinya 14px. Di produksi svg
- * ikonnya membiarkan diri menyusut mengikuti area itu: atributnya 16px tapi
- * terukur 14px lebar dan tetap 16px tinggi (melimpah ke atas-bawah, karena
- * perataannya center). Mengunci flex-shrink ke 0 membuat lebarnya bertahan
- * 16px dan ikonnya jadi 2px lebih lebar daripada aslinya.
- */
-
-.icon svg path {
-    visibility: hidden;
-}
-
-/*
- * When NOT indeterminate, hide the dash line.
- *
- * Strokenya dipaku ke gray-700, tidak mengikuti `--checkbox-color`. Di
- * produksi `--checkbox-color` disetel tetap gray-700 pada span ikon dan
- * tidak pernah diubah per keadaan; border dan background yang diubah
- * langsung. Kita justru mengubah `--checkbox-color` per keadaan (cara yang
- * lebih ringkas untuk border+bg), sehingga garis yang tersembunyi ini ikut
- * berubah jadi gray-1000/600/500 dan terbaca beda dari produksi yang selalu
- * gray-700. Garis ini tak terlihat, jadi tidak ada dampak visual; paku ini
- * cuma menyamakan nilai terukurnya. Garis indeterminate yang TERLIHAT tetap
- * mengikuti `--checkbox-color` (.garis), yang sudah memberi gray-700 saat
- * aktif dan gray-500 saat disabled, persis produksi (terukur 31 Agu 2026).
- */
-.icon:not(:global(.indeterminate)) svg line {
-    visibility: hidden;
-    stroke: var(--ds-gray-700);
-}
-
-/* ---- Inverted variant ---- */
 .icon:global(.inverted) {
-    --checkbox-color: var(--ds-gray-1000);
-    background: var(--checkbox-color);
+    background-color: var(--ds-gray-1000);
 }
 
-.icon:global(.inverted) svg path {
-    visibility: visible;
-}
-
-/* ---- Checked states (via adjacent sibling of .input) ---- */
-.input:checked+.icon:not(:global(.indeterminate)):not(:global(.inverted)) {
-    --checkbox-color: var(--ds-gray-1000);
-    background: var(--checkbox-color);
-}
-
-.input:checked+.icon:not(:global(.indeterminate)):not(:global(.inverted)) svg path {
-    visibility: visible;
-}
-
-.input:checked+.icon:global(.inverted) {
-    --checkbox-color: var(--ds-gray-900);
-    background: unset;
-}
-
-.input:checked+.icon:global(.inverted) svg path {
-    visibility: hidden;
-}
-
-/* ---- Disabled + Checked ---- */
-.input:checked:disabled+.icon {
-    --checkbox-color: var(--ds-gray-600) !important;
-}
-
-/* ---- Disabled (unchecked) ---- */
-.input:disabled+.icon {
-    --checkbox-color: var(--ds-gray-500);
-}
-
-.input:disabled:not(:checked)+.icon {
-    background: var(--ds-gray-100);
-}
-
-/* ---- Hover (geistcn July capture: bg gray-200 only — no border change) ---- */
-@media (hover: hover) {
-    .input:not(:disabled):not(:checked):hover+.icon {
-        background-color: var(--ds-gray-200);
-    }
-}
-
-/* ---- Focus ---- */
-.input:focus-visible+.icon {
-    box-shadow: var(--ds-focus-ring);
-}
-
-.input:focus-visible:not(:checked):not(:disabled)+.icon {
-    background-color: var(--ds-gray-200);
-}
-
-/*
- * Warna coretan svg lewat CSS, bukan atribut `stroke` di markup.
- *
- * Produksi memakai kelas `stroke-[var(--geist-background)]` dan
- * `stroke-[var(--checkbox-color)]`, jadi elemen path dan line-nya tidak
- * membawa atribut stroke sama sekali (terukur 30 Agu 2026).
- */
+/* Stroke colors live here: production's path and line carry no `stroke` attribute. */
 .tanda {
     stroke: var(--oxobz-background);
 }
 
 .garis {
     stroke: var(--checkbox-color);
+}
+
+/* ---- Which mark shows: tick or dash (the order matters) ---- */
+.icon:global(.indeterminate) svg path {
+    visibility: hidden;
+}
+
+.icon:global(.inverted) svg path {
+    visibility: visible;
+}
+
+.icon:not(:global(.indeterminate)) svg :is(path, line) {
+    visibility: hidden;
+}
+
+:where(.input):checked + .icon:not(:global(.indeterminate)) svg path {
+    visibility: visible;
+}
+
+/* ---- States ---- */
+/*
+ * `:where()` keeps these as light as production's `peer-*` utilities, so a
+ * class passed through `iconClassName` can replace the colors (the choicebox
+ * does).
+ */
+@media (hover: hover) {
+    :where(.input):hover:not(:disabled):not(:checked) + .icon {
+        background-color: var(--ds-gray-200);
+    }
+}
+
+.input:focus-visible + .icon {
+    box-shadow: var(--ds-focus-ring);
+}
+
+:where(.input):focus-visible:not(:checked):not(:disabled) + .icon {
+    background-color: var(--ds-gray-200);
+}
+
+:where(.input):disabled:not(:checked) + .icon {
+    background-color: var(--ds-gray-100);
+    border-color: var(--ds-gray-500);
+}
+
+:where(.input):disabled + .icon:global(.indeterminate) svg line {
+    stroke: var(--ds-gray-500);
+}
+
+:where(.input):checked + .icon:not(:global(.indeterminate)) {
+    background-color: var(--ds-gray-1000);
+    border-color: var(--ds-gray-1000);
+}
+
+:where(.input):disabled:checked + .icon:not(:global(.indeterminate)) {
+    background-color: var(--ds-gray-600);
+    border-color: var(--ds-gray-600);
+}
+
+/* ---- High contrast ---- */
+@media (forced-colors: active) {
+    .tanda,
+    .garis {
+        stroke: CanvasText;
+    }
+
+    /*
+     * Lighter than the disabled colors above, as in production: an unchecked
+     * box keeps the color of its edge and the disabled dash keeps its gray.
+     */
+    :where(.input):disabled + .icon {
+        border-color: GrayText;
+    }
+
+    :where(.input):disabled + .icon svg * {
+        stroke: GrayText;
+    }
+
+    .input:focus-visible + .icon {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
 }

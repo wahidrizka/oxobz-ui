@@ -5,13 +5,15 @@ import {
     forwardRef,
     useContext,
     useId,
+    type FocusEvent,
     type HTMLAttributes,
     type InputHTMLAttributes,
     type ReactElement,
     type ReactNode,
 } from 'react';
 import { cn } from '../../utils/cn';
-import radioStyles from './Radio.module.css';
+import { useDisabled } from '../../utils/disabled-context';
+import { Radio } from './Radio';
 import styles from './RadioGroup.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -20,90 +22,19 @@ import styles from './RadioGroup.module.css';
 
 interface RadioGroupContextValue {
     name: string;
-    value?: string;
     disabled?: boolean;
     required?: boolean;
-    onChange?: (value: string) => void;
+    selectedValue?: string;
+    setSelected?: (value: string) => void;
 }
 
-const RadioGroupContext = createContext<RadioGroupContextValue | null>(null);
-
-function useRadioGroupContext() {
-    return useContext(RadioGroupContext);
-}
-
-/**
- * Shared per-item state derived from the enclosing RadioGroup context.
- * Consumed by both `RadioGroupItem` (labelled) and `useRadio` (headless), so
- * that the two entry points stay behaviourally identical.
- */
-function useRadioItemState(value: string, disabledProp?: boolean) {
-    const ctx = useRadioGroupContext();
-    const isDisabled = disabledProp ?? ctx?.disabled ?? false;
-    const handleChange = () => {
-        if (!isDisabled && ctx?.onChange) {
-            ctx.onChange(value);
-        }
-    };
-    return { ctx, isDisabled, handleChange };
-}
-
-/* ------------------------------------------------------------------ */
-/*  RadioIndicator (internal, shared visual control)                   */
-/* ------------------------------------------------------------------ */
-
-interface RadioIndicatorProps
-    extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
-    /** Whether the control is disabled (drives the radio-module disabled class) */
-    disabled?: boolean;
-    /**
-     * Render a zero-width space before the input. Geist production emits this
-     * only for labelled `RadioGroup.Item`s (not the headless `useRadio` span).
-     */
-    withZeroWidthSpace?: boolean;
-}
-
-/**
- * The check → input → icon fragment shared by every radio item.
- *
- * It composes BOTH module class sets exactly like Geist production so the
- * dot-scale + focus-ring behaviour comes from radio-module (Radio.module.css),
- * matching the DOM: `check radio-check`, `input oxobz-sr-only radio-input`,
- * `icon radio-icon`, plus radio-module `disabled` on the check span.
- */
-const RadioIndicator = forwardRef<HTMLInputElement, RadioIndicatorProps>(
-    ({ className, disabled, withZeroWidthSpace, ...rest }, ref) => {
-        return (
-            <span
-                className={cn(
-                    radioStyles.check,
-                    disabled && radioStyles.disabled,
-                    styles['radio-check'],
-                    className,
-                )}
-            >
-                {withZeroWidthSpace ? '​' : null}
-                <input
-                    {...rest}
-                    className={cn(
-                        radioStyles.input,
-                        'oxobz-sr-only',
-                        styles['radio-input'],
-                    )}
-                    disabled={disabled}
-                    ref={ref}
-                    type="radio"
-                />
-                <span
-                    aria-hidden="true"
-                    className={cn(radioStyles.icon, styles['radio-icon'])}
-                />
-            </span>
-        );
-    },
-);
-
-RadioIndicator.displayName = 'RadioIndicator';
+const RadioGroupContext = createContext<RadioGroupContextValue>({
+    name: '',
+    disabled: false,
+    required: false,
+    selectedValue: '',
+    setSelected: () => {},
+});
 
 /* ------------------------------------------------------------------ */
 /*  RadioGroupItem Props                                               */
@@ -116,6 +47,15 @@ export interface RadioGroupItemProps
 
     /** Label content rendered next to the radio */
     children?: ReactNode;
+
+    /** `false` renders a <span>, for use inside a <label> of your own */
+    label?: boolean;
+
+    /** Makes the label text take 100 % width */
+    fullWidth?: boolean;
+
+    /** Drops the space between the radio and the label text */
+    noMarginLeft?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -130,47 +70,65 @@ export interface RadioGroupItemProps
  *
  * Rendered DOM (Geist production structure, geist→oxobz prefix rename):
  * ```html
- * <label class="item" data-oxobz-radio-item="">
- *   <span class="check radio-check">​
- *     <input class="input oxobz-sr-only radio-input" type="radio" />
- *     <span class="icon radio-icon" aria-hidden="true" />
+ * <label class="group item" data-oxobz-radio-item="">
+ *   <span class="check group" data-slot="radio">
+ *     <input class="input oxobz-sr-only" type="radio" />
+ *     <span class="icon" aria-hidden="true" />
  *   </span>
  *   <span class="text">Label</span>
  * </label>
  * ```
  */
 const RadioGroupItem = forwardRef<HTMLInputElement, RadioGroupItemProps>(
-    ({ children, className, disabled: itemDisabled, value, ...rest }, ref) => {
-        const { ctx, isDisabled, handleChange } = useRadioItemState(
+    (
+        {
+            children,
+            className,
+            disabled,
+            fullWidth,
+            label = true,
+            noMarginLeft,
             value,
-            itemDisabled,
-        );
-        const isChecked = ctx ? ctx.value === value : rest.checked;
+            ...rest
+        },
+        ref,
+    ) => {
+        const { selectedValue, setSelected, ...group } = useContext(RadioGroupContext);
+        const isDisabled = group.disabled || disabled;
+        const Tag = label ? 'label' : 'span';
 
         return (
-            <label
+            <Tag
                 className={cn(
+                    'group',
                     styles.item,
                     isDisabled && styles.disabled,
                     className,
                 )}
                 data-oxobz-radio-item=""
             >
-                <RadioIndicator
+                <Radio
                     {...rest}
-                    checked={isChecked}
+                    {...group}
+                    alignRadioToText={Boolean(children)}
+                    checked={value === selectedValue}
                     disabled={isDisabled}
-                    name={ctx?.name}
-                    onChange={handleChange}
+                    onChange={() => setSelected?.(value)}
                     ref={ref}
-                    required={ctx?.required}
                     value={value}
-                    withZeroWidthSpace
                 />
-                {children != null && (
-                    <span className={styles.text}>{children}</span>
-                )}
-            </label>
+                {children ? (
+                    <span
+                        className={cn(
+                            styles.text,
+                            noMarginLeft && styles.noMarginLeft,
+                            fullWidth && styles.fullWidth,
+                        )}
+                    >
+                        {children}
+                    </span>
+                ) : null}
+            </Tag>
         );
     },
 );
@@ -185,66 +143,39 @@ export interface UseRadioOptions {
     /** The value of this radio option */
     value: string;
 
-    /** Whether this option is disabled (falls back to the group's disabled) */
+    /** Whether this option is disabled (so is every option of a disabled group) */
     disabled?: boolean;
 }
 
-export interface UseRadioReturn {
+/** Everything but `component` describes the group the hook itself is called in. */
+export interface UseRadioReturn
+    extends Omit<RadioGroupContextValue, 'selectedValue'> {
     /** Ready-to-render radio control that consumes the RadioGroup context */
     component: ReactElement;
+
+    /** Whether this option is the selected one */
+    checked: boolean;
 }
-
-/**
- * Internal component behind {@link useRadio}. It reads the RadioGroup context
- * at *its own* render position (inside the provider), so the value/name/checked
- * wiring works even though `useRadio` is called outside the group.
- *
- * Rendered DOM (Geist production headless structure):
- * ```html
- * <span class="item" data-oxobz-radio-item="">
- *   <span class="check radio-check">
- *     <input class="input oxobz-sr-only radio-input" type="radio" />
- *     <span class="icon radio-icon" aria-hidden="true" />
- *   </span>
- * </span>
- * ```
- */
-function HeadlessRadioItem({ value, disabled }: UseRadioOptions) {
-    const { ctx, isDisabled, handleChange } = useRadioItemState(value, disabled);
-    const isChecked = ctx?.value === value;
-
-    return (
-        <span
-            className={cn(styles.item, isDisabled && styles.disabled)}
-            data-oxobz-radio-item=""
-        >
-            <RadioIndicator
-                checked={isChecked}
-                disabled={isDisabled}
-                name={ctx?.name}
-                onChange={handleChange}
-                required={ctx?.required}
-                value={value}
-            />
-        </span>
-    );
-}
-
-HeadlessRadioItem.displayName = 'HeadlessRadioItem';
 
 /**
  * Headless radio hook (Geist docs parity).
  *
  * Returns a ready-to-render `component` that must be placed inside a
- * `RadioGroup`; the control derives its checked state, name and change handler
- * from the surrounding group context.
+ * `RadioGroup`. It reads the group's context where it is rendered, so the hook
+ * itself may be called outside the group.
  *
  * @example
  * const { component } = useRadio({ value: 'one', disabled: false });
  * return <RadioGroup value={value} onChange={setValue}>{component}</RadioGroup>;
  */
-function useRadio(options: UseRadioOptions): UseRadioReturn {
-    return { component: <HeadlessRadioItem {...options} /> };
+function useRadio({ value, disabled }: UseRadioOptions): UseRadioReturn {
+    const { selectedValue, ...group } = useContext(RadioGroupContext);
+
+    return {
+        component: <RadioGroupItem disabled={disabled} label={false} value={value} />,
+        checked: value === selectedValue,
+        ...group,
+    };
 }
 
 /* ------------------------------------------------------------------ */
@@ -263,6 +194,9 @@ export interface RadioGroupProps
     extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> {
     /** Accessible label for the radio group (rendered as sr-only text) */
     label?: string;
+
+    /** Name shared by the radio inputs. Generated when left out. */
+    name?: string;
 
     /** Currently selected value (controlled; required for interactivity) */
     value?: string;
@@ -287,6 +221,13 @@ export interface RadioGroupProps
 /*  RadioGroup                                                         */
 /* ------------------------------------------------------------------ */
 
+/** Focus moving from one radio to the next inside the group does not count. */
+function onlyFromOutside(handler?: (event: FocusEvent<HTMLDivElement>) => void) {
+    return handler && ((event: FocusEvent<HTMLDivElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) handler(event);
+    });
+}
+
 /**
  * Compound component providing radio group context.
  *
@@ -306,26 +247,38 @@ function RadioGroupRoot({
     className,
     disabled,
     label,
+    name,
+    onBlur,
     onChange,
+    onFocus,
     required,
     value,
     'data-version': dataVersion = 'v1',
     ...rest
 }: RadioGroupProps) {
+    const inherited = useDisabled();
     const autoId = useId();
-    const name = `radio-name-${autoId}`;
     const labelId = label ? `radio-${autoId}` : undefined;
 
     return (
         <RadioGroupContext.Provider
-            value={{ name, value, disabled, required, onChange }}
+            value={{
+                name: name ?? `radio-name-${autoId}`,
+                disabled: disabled || inherited,
+                required,
+                selectedValue: value,
+                setSelected: onChange,
+            }}
         >
             <div
-                {...rest}
                 aria-labelledby={labelId}
+                aria-required={required || undefined}
+                {...rest}
                 className={className}
                 data-oxobz-radio-group=""
                 data-version={dataVersion}
+                onBlur={onlyFromOutside(onBlur)}
+                onFocus={onlyFromOutside(onFocus)}
                 role="radiogroup"
             >
                 {label && (
@@ -349,4 +302,4 @@ const RadioGroup = Object.assign(RadioGroupRoot, {
     Item: RadioGroupItem,
 });
 
-export { RadioGroup, RadioGroupItem, useRadio, useRadioGroupContext };
+export { RadioGroup, RadioGroupItem, useRadio };

@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import { DisabledContext } from '../../utils/disabled-context';
 import { ChoiceboxGroup, ChoiceboxGroupItem } from './ChoiceboxGroup';
 
 /** Two plain items used across tests */
@@ -10,6 +11,10 @@ const twoItems = (
     </>
 );
 
+/** The tile (its <fieldset>) that shows this title */
+const tileOf = (title: string) =>
+    screen.getByText(title).closest<HTMLElement>('[data-slot="choicebox-group-item"]');
+
 describe('ChoiceboxGroup — radio mode (default)', () => {
     // ── Rendering ──
 
@@ -18,24 +23,9 @@ describe('ChoiceboxGroup — radio mode (default)', () => {
         expect(screen.getByRole('radiogroup')).toBeInTheDocument();
     });
 
-    it('sets aria-multiselectable="false"', () => {
-        render(<ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>);
-        expect(screen.getByRole('radiogroup')).toHaveAttribute(
-            'aria-multiselectable',
-            'false',
-        );
-    });
-
     it('renders one radio input per item', () => {
         render(<ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>);
         expect(screen.getAllByRole('radio')).toHaveLength(2);
-    });
-
-    it('wraps each radio in a literal "group" element, the class its hover rule keys on', () => {
-        render(<ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>);
-        for (const radio of screen.getAllByRole('radio')) {
-            expect(radio.parentElement?.className.split(' ')).toContain('group');
-        }
     });
 
     it('all radio inputs share the same generated name', () => {
@@ -47,9 +37,15 @@ describe('ChoiceboxGroup — radio mode (default)', () => {
         expect(inputs[0].getAttribute('name')).toBe(inputs[1].getAttribute('name'));
     });
 
-    it('applies choicebox-group class to the root', () => {
-        render(<ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>);
-        expect(screen.getByRole('radiogroup').className).toContain('choicebox-group');
+    it('name replaces the generated name', () => {
+        render(
+            <ChoiceboxGroup label="plan" name="billing">
+                {twoItems}
+            </ChoiceboxGroup>,
+        );
+        for (const radio of screen.getAllByRole('radio')) {
+            expect(radio).toHaveAttribute('name', 'billing');
+        }
     });
 
     it('applies custom className to the root', () => {
@@ -59,6 +55,15 @@ describe('ChoiceboxGroup — radio mode (default)', () => {
             </ChoiceboxGroup>,
         );
         expect(screen.getByRole('radiogroup').className).toContain('my-custom');
+    });
+
+    it('applies listClassName to the inner ul', () => {
+        const { container } = render(
+            <ChoiceboxGroup label="plan" listClassName="flex-row">
+                {twoItems}
+            </ChoiceboxGroup>,
+        );
+        expect(container.querySelector('ul')?.className).toContain('flex-row');
     });
 
     it('forwards extra HTML attributes to the root div', () => {
@@ -72,7 +77,7 @@ describe('ChoiceboxGroup — radio mode (default)', () => {
         expect(group).toHaveAttribute('role', 'radiogroup');
     });
 
-    // ── Checked state ──
+    // ── Selection ──
 
     it('checks the radio whose value matches the group value', () => {
         const { container } = render(
@@ -84,45 +89,24 @@ describe('ChoiceboxGroup — radio mode (default)', () => {
         expect(container.querySelector('input[value="trial"]')).not.toBeChecked();
     });
 
-    /*
-      * Diperbaiki 30 Agu 2026. Produksi TIDAK memakai aria-selected di sini
-      * (label memang tidak mendukungnya), dan pembungkus pilihan adalah <li>,
-      * bukan <label>. Keadaan terpilih ditandai kelas pada <li> itu.
-      */
-    it('checked item gets the checked class on its <li>', () => {
-        const { container } = render(
+    it('marks only the selected tile', () => {
+        render(
             <ChoiceboxGroup label="plan" value="pro" onChange={() => { }}>
                 {twoItems}
             </ChoiceboxGroup>,
         );
-        const checkedLi = container.querySelector('input[value="pro"]')?.closest('li.choicebox');
-        expect(checkedLi).not.toBeNull();
-        expect(checkedLi).not.toHaveAttribute('aria-selected');
-        expect(checkedLi?.className).toContain('checked');
+        expect(tileOf('Pro')?.className).toContain('selected');
+        expect(tileOf('Trial')?.className).not.toContain('selected');
     });
 
-    it('unchecked item has no checked class on its <li>', () => {
-        const { container } = render(
-            <ChoiceboxGroup label="plan" value="pro" onChange={() => { }}>
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const otherLi = container.querySelector('input[value="trial"]')?.closest('li.choicebox');
-        expect(otherLi).not.toBeNull();
-        expect(otherLi?.className).not.toContain('checked');
-    });
-
-    // ── onChange ──
-
-    it('clicking an unselected radio calls onChange with the string value', () => {
+    it('clicking anywhere on a tile calls onChange with the string value', () => {
         const onChange = vi.fn();
-        const { container } = render(
+        render(
             <ChoiceboxGroup label="plan" value="trial" onChange={onChange}>
                 {twoItems}
             </ChoiceboxGroup>,
         );
-        const proInput = container.querySelector('input[value="pro"]') as HTMLInputElement;
-        fireEvent.click(proInput);
+        fireEvent.click(screen.getByText('Get started now'));
         expect(onChange).toHaveBeenCalledTimes(1);
         expect(onChange).toHaveBeenCalledWith('pro');
     });
@@ -136,18 +120,6 @@ describe('ChoiceboxGroup — checkbox mode', () => {
             </ChoiceboxGroup>,
         );
         expect(screen.getByRole('group')).toBeInTheDocument();
-    });
-
-    it('sets aria-multiselectable="true"', () => {
-        render(
-            <ChoiceboxGroup label="plan" type="checkbox">
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        expect(screen.getByRole('group')).toHaveAttribute(
-            'aria-multiselectable',
-            'true',
-        );
     });
 
     it('renders one checkbox input per item', () => {
@@ -174,75 +146,38 @@ describe('ChoiceboxGroup — checkbox mode', () => {
         expect(container.querySelector('input[value="pro"]')).toBeChecked();
     });
 
-    it('clicking an unchecked checkbox calls onChange with the value appended', () => {
+    it('clicking an unchecked tile calls onChange with the value appended', () => {
         const onChange = vi.fn();
-        const { container } = render(
+        render(
             <ChoiceboxGroup label="plan" type="checkbox" value={['trial']} onChange={onChange}>
                 {twoItems}
             </ChoiceboxGroup>,
         );
-        const proInput = container.querySelector('input[value="pro"]') as HTMLInputElement;
-        fireEvent.click(proInput);
+        fireEvent.click(screen.getByText('Pro'));
         expect(onChange).toHaveBeenCalledTimes(1);
         expect(onChange).toHaveBeenCalledWith(['trial', 'pro']);
     });
 
-    it('clicking a checked checkbox calls onChange with the value removed', () => {
+    it('clicking a checked tile calls onChange with the value removed', () => {
         const onChange = vi.fn();
-        const { container } = render(
+        render(
             <ChoiceboxGroup label="plan" type="checkbox" value={['trial', 'pro']} onChange={onChange}>
                 {twoItems}
             </ChoiceboxGroup>,
         );
-        const trialInput = container.querySelector('input[value="trial"]') as HTMLInputElement;
-        fireEvent.click(trialInput);
+        fireEvent.click(screen.getByText('Trial'));
         expect(onChange).toHaveBeenCalledWith(['pro']);
     });
 
     it('treats an undefined value as an empty array when toggling', () => {
         const onChange = vi.fn();
-        const { container } = render(
+        render(
             <ChoiceboxGroup label="plan" type="checkbox" onChange={onChange}>
                 {twoItems}
             </ChoiceboxGroup>,
         );
-        const trialInput = container.querySelector('input[value="trial"]') as HTMLInputElement;
-        fireEvent.click(trialInput);
+        fireEvent.click(screen.getByText('Trial'));
         expect(onChange).toHaveBeenCalledWith(['trial']);
-    });
-
-    it('renders the checkbox SVG indicator inside the item', () => {
-        const { container } = render(
-            <ChoiceboxGroup label="plan" type="checkbox">
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const svg = container.querySelector('[aria-hidden="true"] svg');
-        expect(svg).toBeInTheDocument();
-        expect(svg).toHaveAttribute('viewBox', '0 0 20 20');
-    });
-});
-
-// geistcn generation: the list is a plain flex ul (row by default) —
-// direction="column" adds the .vertical class; no Stack variables remain.
-describe('ChoiceboxGroup — direction', () => {
-    it('defaults to a plain row list (no vertical class, no stack vars)', () => {
-        const { container } = render(
-            <ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>,
-        );
-        const ul = container.querySelector('ul');
-        expect(ul?.className).not.toContain('vertical');
-        expect(ul?.style.getPropertyValue('--stack-direction')).toBe('');
-    });
-
-    it('direction="column" adds the vertical class', () => {
-        const { container } = render(
-            <ChoiceboxGroup label="plan" direction="column">
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const ul = container.querySelector('ul');
-        expect(ul?.className).toContain('vertical');
     });
 });
 
@@ -256,79 +191,24 @@ describe('ChoiceboxGroup — label & showLabel', () => {
         expect(screen.queryByText('Select a plan')).toBeNull();
     });
 
-    it('with showLabel, renders a visible Label element with the text', () => {
+    it('with showLabel, the visible text names the group', () => {
         render(
             <ChoiceboxGroup label="Select a plan" showLabel>
                 {twoItems}
             </ChoiceboxGroup>,
         );
-        /*
-         * Struktur Label mengikuti produksi: <label> polos berisi <div>
-         * bergaya, jadi teksnya ada di div itu dan <label>-nya pembungkus.
-         */
-        const teks = screen.getByText('Select a plan');
-        expect(teks.tagName).toBe('DIV');
-        expect(teks.className).toContain('label');
-        expect(teks.parentElement?.tagName).toBe('LABEL');
-    });
-
-    it('with showLabel, aria-label is not set on the group', () => {
-        render(
-            <ChoiceboxGroup label="Select a plan" showLabel>
-                {twoItems}
-            </ChoiceboxGroup>,
+        const group = screen.getByRole('radiogroup', { name: 'Select a plan' });
+        expect(group).not.toHaveAttribute('aria-label');
+        expect(screen.getByText('Select a plan').id).toBe(
+            group.getAttribute('aria-labelledby'),
         );
-        expect(screen.getByRole('radiogroup')).not.toHaveAttribute('aria-label');
-    });
-
-    it('with showLabel, renders a visible label but leaves aria-labelledby dangling (matches production Geist)', () => {
-        // Parity 100% (user decision 3 Sep 2026): production Geist sets both
-        // aria-labelledby (on the group) and for (on the label) to an id that
-        // has no matching element — a dangling reference we mirror exactly. The
-        // label is visible and carries `for`, but no `id`, so the ref never
-        // resolves.
-        render(
-            <ChoiceboxGroup label="Select a plan" showLabel>
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const group = screen.getByRole('radiogroup');
-        const labelledBy = group.getAttribute('aria-labelledby');
-        expect(labelledBy).toBeTruthy();
-        expect(document.getElementById(labelledBy as string)).toBeNull();
-        const labelEl = screen.getByText('Select a plan').closest('label') as HTMLElement;
-        expect(labelEl).not.toBeNull();
-        expect(labelEl.getAttribute('for')).toBe(labelledBy);
-        expect(labelEl.getAttribute('id')).toBeNull();
-    });
-
-    it('with showLabel, the dangling reference gives the group no accessible name (matches production)', () => {
-        render(
-            <ChoiceboxGroup label="Select a plan" showLabel>
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        // aria-labelledby dangles, so no accessible name resolves — exactly
-        // production Geist's (buggy) behavior.
-        expect(
-            screen.queryByRole('radiogroup', { name: 'Select a plan' }),
-        ).toBeNull();
-    });
-
-    it('showLabel without label renders no visible label element', () => {
-        const { container } = render(
-            <ChoiceboxGroup showLabel>{twoItems}</ChoiceboxGroup>,
-        );
-        // Only the item <label> wrappers exist — no Label component before the ul
-        const rootDiv = container.firstChild as HTMLElement;
-        expect(rootDiv.firstElementChild?.tagName).toBe('UL');
     });
 });
 
 describe('ChoiceboxGroup — required', () => {
-    it('defaults to aria-required="false"', () => {
+    it('sets no aria-required by default', () => {
         render(<ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>);
-        expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-required', 'false');
+        expect(screen.getByRole('radiogroup')).not.toHaveAttribute('aria-required');
     });
 
     it('required sets aria-required="true"', () => {
@@ -339,71 +219,32 @@ describe('ChoiceboxGroup — required', () => {
         );
         expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-required', 'true');
     });
+
+    it('leaves aria-required off a multi-select, whose role does not support it', () => {
+        render(
+            <ChoiceboxGroup label="plan" required type="checkbox">
+                {twoItems}
+            </ChoiceboxGroup>,
+        );
+        expect(screen.getByRole('group')).not.toHaveAttribute('aria-required');
+    });
 });
 
 describe('ChoiceboxGroup — disabled', () => {
-    it('group disabled disables every input', () => {
+    it('group disabled disables every item', () => {
+        const onChange = vi.fn();
         render(
-            <ChoiceboxGroup label="plan" disabled>
+            <ChoiceboxGroup label="plan" disabled onChange={onChange}>
                 {twoItems}
             </ChoiceboxGroup>,
         );
         for (const input of screen.getAllByRole('radio')) {
             expect(input).toBeDisabled();
         }
-    });
+        expect(tileOf('Trial')?.className).toContain('disabled');
+        expect(tileOf('Pro')?.className).toContain('disabled');
 
-    it('group disabled applies disabled class to each item label', () => {
-        const { container } = render(
-            <ChoiceboxGroup label="plan" disabled>
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const labels = container.querySelectorAll('li.choicebox');
-        expect(labels).toHaveLength(2);
-        for (const label of labels) {
-            expect(label.className).toContain('disabled');
-        }
-    });
-
-    it('disabled radio: the choicebox li carries the disabled class', () => {
-        // The radio wrapper no longer pulls in Radio.module's .check/.disabled.
-        // styles.radio owns the wrapper (and its gray-500 --radio-color base),
-        // while the disabled deltas (gray-500 color, gray-100 icon bg,
-        // not-allowed cursor) come from `.choicebox.disabled .radio` on the
-        // ancestor <li>. So the wrapper stays plain `radio` and the <li> is
-        // what carries `disabled`.
-        const { container } = render(
-            <ChoiceboxGroup label="plan" disabled>
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const radioInput = container.querySelector('input[value="pro"]') as HTMLInputElement;
-        const checkSpan = radioInput.parentElement as HTMLElement;
-        expect(checkSpan.className).toContain('radio');
-        expect(checkSpan.className).not.toContain('disabled');
-        const li = checkSpan.closest('li') as HTMLElement;
-        expect(li.className).toContain('disabled');
-    });
-
-    it('enabled radio check span has no disabled class', () => {
-        const { container } = render(
-            <ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>,
-        );
-        const radioInput = container.querySelector('input[value="pro"]') as HTMLInputElement;
-        const checkSpan = radioInput.parentElement as HTMLElement;
-        expect(checkSpan.className).not.toContain('disabled');
-    });
-
-    it('group disabled prevents onChange on click', () => {
-        const onChange = vi.fn();
-        const { container } = render(
-            <ChoiceboxGroup label="plan" disabled onChange={onChange}>
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const proInput = container.querySelector('input[value="pro"]') as HTMLInputElement;
-        fireEvent.click(proInput);
+        fireEvent.click(screen.getByText('Pro'));
         expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -415,199 +256,280 @@ describe('ChoiceboxGroup — disabled', () => {
                 <ChoiceboxGroup.Item title="Pro" value="pro" />
             </ChoiceboxGroup>,
         );
-        const trialInput = container.querySelector('input[value="trial"]') as HTMLInputElement;
-        const proInput = container.querySelector('input[value="pro"]') as HTMLInputElement;
-        expect(trialInput).toBeDisabled();
-        expect(proInput).not.toBeDisabled();
+        expect(container.querySelector('input[value="trial"]')).toBeDisabled();
+        expect(container.querySelector('input[value="pro"]')).not.toBeDisabled();
 
-        fireEvent.click(trialInput);
+        fireEvent.click(screen.getByText('Trial'));
         expect(onChange).not.toHaveBeenCalled();
 
-        fireEvent.click(proInput);
+        fireEvent.click(screen.getByText('Pro'));
         expect(onChange).toHaveBeenCalledWith('pro');
     });
 
-    it('item disabled={false} overrides group disabled', () => {
+    it('item disabled={false} does not escape a disabled group', () => {
         const { container } = render(
             <ChoiceboxGroup label="plan" disabled>
-                <ChoiceboxGroup.Item title="Trial" value="trial" />
                 <ChoiceboxGroup.Item title="Pro" value="pro" disabled={false} />
             </ChoiceboxGroup>,
         );
-        expect(container.querySelector('input[value="trial"]')).toBeDisabled();
-        expect(container.querySelector('input[value="pro"]')).not.toBeDisabled();
+        expect(container.querySelector('input[value="pro"]')).toBeDisabled();
+    });
+
+    it('a disabled tile is not marked as selected, even when it is', () => {
+        const { container } = render(
+            <ChoiceboxGroup label="plan" disabled value="pro">
+                {twoItems}
+            </ChoiceboxGroup>,
+        );
+        expect(container.querySelector('input[value="pro"]')).toBeChecked();
+        expect(tileOf('Pro')?.className).not.toContain('selected');
+    });
+
+    it('a native <fieldset disabled> around the group disables the tiles', () => {
+        const onChange = vi.fn();
+        render(
+            <fieldset disabled>
+                <ChoiceboxGroup label="plan" onChange={onChange}>
+                    {twoItems}
+                </ChoiceboxGroup>
+            </fieldset>,
+        );
+        for (const input of screen.getAllByRole('radio')) {
+            expect(input).toBeDisabled();
+        }
+        // The tile is a <fieldset> itself, which is what lets CSS see this
+        expect(tileOf('Pro')).toBeDisabled();
+        fireEvent.click(screen.getByText('Pro'));
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('a disabled Fieldset around the group disables the tiles', () => {
+        render(
+            <DisabledContext.Provider value>
+                <ChoiceboxGroup disabled={false} label="plan" value="pro">
+                    {twoItems}
+                </ChoiceboxGroup>
+            </DisabledContext.Provider>,
+        );
+        for (const input of screen.getAllByRole('radio')) {
+            expect(input).toBeDisabled();
+        }
+        expect(tileOf('Pro')).toHaveClass('disabled');
+        expect(tileOf('Pro')).not.toHaveClass('selected');
+    });
+
+    it('greys its own texts only, not those of a group in its content', () => {
+        render(
+            <ChoiceboxGroup label="plan" value="pro">
+                <ChoiceboxGroup.Item disabled interactiveContent title="Pro" value="pro">
+                    <ChoiceboxGroup label="region">
+                        <ChoiceboxGroup.Item title="Jakarta" value="jkt" />
+                    </ChoiceboxGroup>
+                </ChoiceboxGroup.Item>
+            </ChoiceboxGroup>,
+        );
+        expect(screen.getByText('Pro').parentElement).toHaveClass('muted');
+        expect(screen.getByText('Jakarta').parentElement).not.toHaveClass('muted');
+    });
+
+    it('disabledReason explains a disabled tile in a tooltip', async () => {
+        render(
+            <ChoiceboxGroup label="plan">
+                <ChoiceboxGroup.Item
+                    disabled
+                    disabledReason="Available on Pro"
+                    title="Trial"
+                    value="trial"
+                />
+            </ChoiceboxGroup>,
+        );
+        const trigger = tileOf('Trial')?.firstElementChild as HTMLElement;
+        expect(trigger.tagName).toBe('DIV');
+        expect(screen.queryByText('Available on Pro')).toBeNull();
+
+        fireEvent.pointerEnter(trigger);
+        expect(await screen.findByText('Available on Pro')).toBeInTheDocument();
+    });
+
+    it('disabledReason adds nothing while the tile is enabled', () => {
+        render(
+            <ChoiceboxGroup label="plan">
+                <ChoiceboxGroup.Item
+                    disabledReason="Available on Pro"
+                    title="Trial"
+                    value="trial"
+                />
+            </ChoiceboxGroup>,
+        );
+        expect(tileOf('Trial')?.firstElementChild?.tagName).toBe('LABEL');
     });
 });
 
 describe('ChoiceboxGroup.Item', () => {
-    it('renders title and description with their classes', () => {
-        render(<ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>);
-        const title = screen.getByText('Trial');
-        const description = screen.getByText('Free for two weeks');
-        expect(title.className).toContain('title');
-        expect(description.className).toContain('description');
-    });
-
-    it('omits the description span when description is not provided', () => {
+    it.each(['radio', 'checkbox'] as const)('has the %s tile structure of production', (type) => {
         const { container } = render(
-            <ChoiceboxGroup label="plan">
-                <ChoiceboxGroup.Item title="Bare" value="bare" />
+            <ChoiceboxGroup label="plan" type={type}>
+                <ChoiceboxGroup.Item title="Trial" description="Free" value="trial" />
             </ChoiceboxGroup>,
         );
-        expect(container.querySelector('.description')).toBeNull();
+        const tile = container.querySelector('ul > li > fieldset[role="presentation"]');
+        const input = container.querySelector('input') as HTMLInputElement;
+        expect(tile).toBe(tileOf('Trial'));
+        expect(input.id).toMatch(/^choicebox-item-/);
+
+        // One label for the whole tile, none inside it
+        const labels = container.querySelectorAll('label');
+        expect(labels).toHaveLength(1);
+        expect(labels[0].parentElement).toBe(tile);
+        expect(labels[0]).toHaveAttribute('for', input.id);
+        expect(labels[0]).toContainElement(input);
+
+        const slots = [...container.querySelectorAll('[data-slot]')].map((e) =>
+            e.getAttribute('data-slot'),
+        );
+        expect(slots.filter((slot) => slot !== 'radio')).toEqual([
+            'choicebox-group',
+            'choicebox-group-list',
+            'choicebox-group-item',
+            'choicebox-group-item-option',
+            'choicebox-group-item-title-description',
+            'choicebox-group-item-title',
+            'choicebox-group-item-description',
+        ]);
     });
 
-    /*
-      * Produksi tidak menaruh atribut apa pun di <ul>, <li>, maupun <label>
-      * pilihan. Yang dijaga sekarang justru kebalikannya.
-      */
-    it('leaves the list, item and label free of attributes, like production', () => {
+    it('title and description name the input together', () => {
+        render(<ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>);
+        expect(
+            screen.getByRole('radio', { name: 'Trial Free for two weeks' }),
+        ).toBeInTheDocument();
+    });
+
+    it.each([undefined, null])('with description={%s}, the title alone names the input', (none) => {
         const { container } = render(
+            <ChoiceboxGroup label="plan">
+                <ChoiceboxGroup.Item title="Bare" description={none} value="bare" />
+            </ChoiceboxGroup>,
+        );
+        expect(screen.getByRole('radio', { name: 'Bare' })).toBeInTheDocument();
+        expect(
+            container.querySelector('[data-slot="choicebox-group-item-description"]'),
+        ).toBeNull();
+    });
+
+    it('puts the control after the text, or before it with controlPosition="start"', () => {
+        const { container, rerender } = render(
             <ChoiceboxGroup label="plan">
                 <ChoiceboxGroup.Item title="Trial" value="trial" />
             </ChoiceboxGroup>,
         );
-        expect(container.querySelector('ul')).not.toHaveAttribute('data-version');
-        expect(container.querySelector('li.choicebox')).not.toHaveAttribute(
-            'data-version',
+        const option = () =>
+            container.querySelector('[data-slot="choicebox-group-item-option"]');
+        expect(option()?.lastElementChild).toHaveAttribute('data-slot', 'radio');
+
+        rerender(
+            <ChoiceboxGroup controlPosition="start" label="plan">
+                <ChoiceboxGroup.Item title="Trial" value="trial" />
+            </ChoiceboxGroup>,
         );
+        expect(option()?.firstElementChild).toHaveAttribute('data-slot', 'radio');
     });
 
-    it('renders children inside the content slot when checked', () => {
+    // ── Content ──
+
+    it('shows children inside the label while the item is selected', () => {
         render(
             <ChoiceboxGroup label="plan" value="trial" onChange={() => { }}>
-                <ChoiceboxGroup.Item title="Trial" value="trial">
-                    <span data-testid="slot">Extra content</span>
+                <ChoiceboxGroup.Item title="Trial" value="trial" contentClassName="my-content">
+                    Extra content
                 </ChoiceboxGroup.Item>
             </ChoiceboxGroup>,
         );
-        const slot = screen.getByTestId('slot');
-        expect(slot).toBeInTheDocument();
-        expect(slot.parentElement?.className).toContain('content');
+        const content = screen.getByText('Extra content');
+        expect(content).toHaveAttribute('data-slot', 'choicebox-group-item-content');
+        expect(content.tagName).toBe('SPAN');
+        expect(content.className).toContain('my-content');
+        expect(content.parentElement?.tagName).toBe('LABEL');
     });
 
-    /*
-     * Diperbaiki 30 Agu 2026. Test lama sengaja mengunci perilaku yang KELIRU
-     * (isi khusus selalu dirender) dan catatannya sendiri menyebut JSDoc-nya
-     * bilang "when checked". Diukur di halaman live: pada pilihan yang tidak
-     * terpilih, span isi itu memang TIDAK ada di DOM.
-     */
-    it('keeps children out of the DOM while the item is NOT checked', () => {
+    it('keeps children out of the DOM while the item is NOT selected', () => {
         render(
             <ChoiceboxGroup label="plan">
                 <ChoiceboxGroup.Item title="Trial" value="trial">
-                    <span data-testid="slot-unchecked">Extra content</span>
+                    Extra content
                 </ChoiceboxGroup.Item>
             </ChoiceboxGroup>,
         );
-        expect(screen.queryByTestId('slot-unchecked')).not.toBeInTheDocument();
+        expect(screen.queryByText('Extra content')).not.toBeInTheDocument();
     });
 
-    it('applies custom className to the item label', () => {
-        const { container } = render(
+    it('interactiveContent keeps children outside the label, so using them does not toggle the tile', () => {
+        const onChange = vi.fn();
+        render(
+            <ChoiceboxGroup label="plan" type="checkbox" value={['trial']} onChange={onChange}>
+                <ChoiceboxGroup.Item interactiveContent title="Trial" value="trial">
+                    <button type="button">Configure</button>
+                </ChoiceboxGroup.Item>
+            </ChoiceboxGroup>,
+        );
+        const button = screen.getByRole('button', { name: 'Configure' });
+        expect(button.closest('label')).toBeNull();
+        expect(tileOf('Trial')).toContainElement(button);
+        fireEvent.click(button);
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    // ── Props ──
+
+    it('applies custom className to the tile', () => {
+        render(
             <ChoiceboxGroup label="plan">
                 <ChoiceboxGroup.Item title="Trial" value="trial" className="my-item" />
             </ChoiceboxGroup>,
         );
-        const label = container.querySelector('li.choicebox');
-        expect(label?.className).toContain('my-item');
+        expect(tileOf('Trial')?.className).toContain('my-item');
     });
 
-    it('forwards extra HTML attributes to the item label', () => {
-        render(
-            <ChoiceboxGroup label="plan">
-                <ChoiceboxGroup.Item title="Trial" value="trial" data-testid="item" />
-            </ChoiceboxGroup>,
-        );
-        expect(screen.getByTestId('item').tagName).toBe('LABEL');
-    });
-
-    it('forwards ref to the item label element', () => {
+    it('forwards extra attributes and the ref to the input', () => {
         const ref = vi.fn();
         render(
             <ChoiceboxGroup label="plan">
-                <ChoiceboxGroup.Item ref={ref} title="Trial" value="trial" />
+                <ChoiceboxGroup.Item
+                    aria-invalid
+                    id="trial-input"
+                    ref={ref}
+                    title="Trial"
+                    value="trial"
+                />
             </ChoiceboxGroup>,
         );
-        expect(ref).toHaveBeenCalledWith(expect.any(HTMLLabelElement));
+        const input = screen.getByRole('radio');
+        expect(input).toHaveAttribute('aria-invalid', 'true');
+        expect(input).toHaveAttribute('id', 'trial-input');
+        expect(screen.getByText('Trial').closest('label')).toHaveAttribute('for', 'trial-input');
+        expect(ref).toHaveBeenCalledWith(input);
     });
 
-    it('throws when rendered outside a ChoiceboxGroup', () => {
-        // React logs the thrown error via console.error — silence it
-        const spy = vi.spyOn(console, 'error').mockImplementation(() => { });
-        expect(() =>
-            render(<ChoiceboxGroup.Item title="Orphan" value="orphan" />),
-        ).toThrow('ChoiceboxGroup.Item must be used within a ChoiceboxGroup');
-        spy.mockRestore();
+    it('checked wins over the value of the group', () => {
+        render(
+            <ChoiceboxGroup label="plan" value="pro">
+                <ChoiceboxGroup.Item checked title="Trial" value="trial" />
+            </ChoiceboxGroup>,
+        );
+        expect(screen.getByRole('radio')).toBeChecked();
+    });
+
+    it('renders outside a group as an unselected radio', () => {
+        render(<ChoiceboxGroup.Item title="Orphan" value="orphan" />);
+        expect(screen.getByRole('radio', { name: 'Orphan' })).not.toBeChecked();
     });
 });
 
-describe('ChoiceboxGroup — checkbox id/for pairing', () => {
-    it('pairs the checkbox input id with the wrapping label for', () => {
-        const { container } = render(
-            <ChoiceboxGroup label="plan" type="checkbox">
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const input = container.querySelector(
-            'input[type="checkbox"][value="pro"]',
-        ) as HTMLInputElement;
-        expect(input.id).toMatch(/^checkbox-/);
-        const label = container.querySelector(`label[for="${input.id}"]`);
-        expect(label).not.toBeNull();
-        // The pairing label wraps this very input.
-        expect(label?.contains(input)).toBe(true);
-    });
-
-    it('radio inputs have no id (no id/for pairing in radio mode)', () => {
-        const { container } = render(
-            <ChoiceboxGroup label="plan">{twoItems}</ChoiceboxGroup>,
-        );
-        for (const input of container.querySelectorAll('input[type="radio"]')) {
-            expect(input.getAttribute('id')).toBeNull();
-        }
-    });
-});
-
-describe('ChoiceboxGroup — listClassName', () => {
-    it('applies listClassName to the inner ul', () => {
-        const { container } = render(
-            <ChoiceboxGroup label="plan" listClassName="flex-row">
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const ul = container.querySelector('ul');
-        expect(ul?.className).toContain('flex-row');
-    });
-
-    it('listClassName does not disturb the vertical class when direction="column"', () => {
-        const { container } = render(
-            <ChoiceboxGroup direction="column" label="plan" listClassName="flex-row">
-                {twoItems}
-            </ChoiceboxGroup>,
-        );
-        const ul = container.querySelector('ul');
-        expect(ul?.className).toContain('vertical');
-        expect(ul?.className).toContain('flex-row');
-    });
-});
-
-describe('ChoiceboxGroup — named export', () => {
+describe('ChoiceboxGroup — exports', () => {
     it('ChoiceboxGroupItem is the same component as ChoiceboxGroup.Item', () => {
         expect(ChoiceboxGroupItem).toBe(ChoiceboxGroup.Item);
     });
 
-    it('renders when used via the standalone named export', () => {
-        render(
-            <ChoiceboxGroup label="plan">
-                <ChoiceboxGroupItem title="Trial" value="trial" />
-            </ChoiceboxGroup>,
-        );
-        expect(screen.getByText('Trial')).toBeInTheDocument();
-    });
-});
-
-describe('ChoiceboxGroup — display names', () => {
     it('has displayName "ChoiceboxGroup"', () => {
         expect(ChoiceboxGroup.displayName).toBe('ChoiceboxGroup');
     });

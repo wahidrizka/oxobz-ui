@@ -5,296 +5,216 @@ import {
     forwardRef,
     useContext,
     useId,
+    useMemo,
+    type ChangeEvent,
     type HTMLAttributes,
+    type InputHTMLAttributes,
     type ReactNode,
 } from 'react';
 import { cn } from '../../utils/cn';
-import { Label } from '../Label';
+import { useDisabled } from '../../utils/disabled-context';
+import { Checkbox } from '../Checkbox';
+import { Radio } from '../Radio';
+import { Tooltip } from '../Tooltip';
 import styles from './ChoiceboxGroup.module.css';
-import radioStyles from '../Radio/Radio.module.css';
-import checkboxStyles from '../Checkbox/Checkbox.module.css';
 
 /* ------------------------------------------------------------------ */
 /*  Context                                                            */
 /* ------------------------------------------------------------------ */
 
 interface ChoiceboxGroupContextValue {
-    name: string;
     type: 'radio' | 'checkbox';
-    disabled?: boolean;
-    /** For radio: single string value. For checkbox: array of string values. */
-    value?: string | string[];
-    onChange?: (value: string | string[]) => void;
+    name: string;
+    disabled: boolean;
+    controlPosition: 'start' | 'end';
+    isSelected: (value: string) => boolean;
+    changeSelection: (value: string, checked: boolean) => void;
 }
 
-const ChoiceboxGroupContext = createContext<ChoiceboxGroupContextValue | null>(
-    null,
-);
-
-/* ------------------------------------------------------------------ */
-/*  ChoiceboxGroup.Item Props                                          */
-/* ------------------------------------------------------------------ */
-
-export interface ChoiceboxGroupItemProps
-    extends Omit<HTMLAttributes<HTMLLabelElement>, 'title'> {
-    /** Title text */
-    title: string;
-
-    /** Description text */
-    description?: string;
-
-    /** The value for this choice */
-    value: string;
-
-    /** Disables this specific item (overrides group disabled) */
-    disabled?: boolean;
-
-    /** Custom content rendered below the option row when checked */
-    children?: ReactNode;
-}
-
-/* ------------------------------------------------------------------ */
-/*  SVG Icons (from Checkbox)                                          */
-/* ------------------------------------------------------------------ */
-
-/*
- * Internal SVG used inside the checkbox icon — checkmark + dash.
- *
- * Warna coretan lewat KELAS (checkboxStyles.tanda / .garis), bukan atribut
- * `stroke` di markup — persis produksi (dan komponen Checkbox berdiri sendiri),
- * yang path/line-nya membawa kelas `stroke-[...]` dan tanpa atribut stroke.
- * .tanda = stroke var(--oxobz-background); .garis = stroke var(--checkbox-color).
- */
-function CheckboxSvg() {
-    return (
-        <svg fill="none" height="16" viewBox="0 0 20 20" width="16">
-            <path
-                className={checkboxStyles.tanda}
-                d="M14 7L8.5 12.5L6 10"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-            />
-            <line
-                className={checkboxStyles.garis}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                x1="5"
-                x2="15"
-                y1="10"
-                y2="10"
-            />
-        </svg>
-    );
-}
+const ChoiceboxGroupContext = createContext<ChoiceboxGroupContextValue>({
+    type: 'radio',
+    name: '',
+    disabled: false,
+    controlPosition: 'end',
+    isSelected: (value) => value === '',
+    changeSelection: () => {},
+});
 
 /* ------------------------------------------------------------------ */
 /*  ChoiceboxGroup.Item                                                */
 /* ------------------------------------------------------------------ */
 
+/** `className` goes to the tile. Anything else not listed here, and `ref`, to the `<input>`. */
+export interface ChoiceboxGroupItemProps
+    extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
+    /** Title text */
+    title: string;
+
+    /** Description text */
+    description?: string | null;
+
+    /** The value for this choice */
+    value: string;
+
+    /** Why the choice is disabled. Shows as a tooltip while it is. */
+    disabledReason?: ReactNode;
+
+    /** Content below the option, rendered only while the choice is selected */
+    children?: ReactNode;
+
+    /** Class for the content below the option */
+    contentClassName?: string;
+
+    /** Keeps the content outside the label, so buttons and inputs in it can be used */
+    interactiveContent?: boolean;
+}
+
 /**
- * A single choicebox item inside a ChoiceboxGroup.
+ * One tile. A disabled Fieldset or a native `<fieldset disabled>` further up
+ * disables it as well.
  *
- * Production DOM (radio mode):
+ * Rendered DOM:
  * ```html
- * <label class="stack choicebox checked" data-version="v1" aria-selected="true"
- *        style="--stack-flex:1; --stack-direction:column; ...">
- *   <div class="stack option" data-version="v1"
- *        style="--stack-direction:row; --stack-align:center; ...">
- *     <span class="stack" ...>
- *       <span class="title">Pro Trial</span>
- *       <span class="description">Free for two weeks</span>
- *     </span>
- *     <span class="radio-check radio">
- *       <input class="radio-input geist-sr-only input" type="radio" />
- *       <span class="radio-icon icon" aria-hidden="true" />
- *     </span>
- *   </div>
- *   <span class="content"></span>
- * </label>
+ * <li>
+ *   <fieldset role="presentation" data-slot="choicebox-group-item">
+ *     <label for="choicebox-item-XXX">
+ *       <div data-slot="choicebox-group-item-option">
+ *         <span data-slot="choicebox-group-item-title-description">…</span>
+ *         <!-- Radio or Checkbox -->
+ *       </div>
+ *       <span data-slot="choicebox-group-item-content">…</span>
+ *     </label>
+ *   </fieldset>
+ * </li>
  * ```
  */
-const ChoiceboxGroupItem = forwardRef<HTMLLabelElement, ChoiceboxGroupItemProps>(
-    ({ title, description, value, disabled: itemDisabled, children, className, ...rest }, ref) => {
-        const ctx = useContext(ChoiceboxGroupContext);
-        // Links the checkbox <input id> to its wrapping <label for> — matches
-        // production DOM (`for="checkbox-…"` / `id="checkbox-…"`). Radio mode
-        // nests the input directly and needs no id/for pairing. Called
-        // unconditionally (before the guard) to satisfy the rules of hooks.
-        const checkboxId = `checkbox-${useId()}`;
-        /*
-         * Produksi menautkan input ke judul DAN keterangan pilihannya lewat
-         * aria-labelledby="choicebox-title-<id> choicebox-desc-<id>" (dua
-         * sasaran, terukur di halaman live). Tanpa itu pembaca layar hanya
-         * mendengar nilai mentahnya.
-         */
-        const titleId = `choicebox-title-${useId()}`;
-        const descId = `choicebox-desc-${useId()}`;
-        if (!ctx) {
-            throw new Error('ChoiceboxGroup.Item must be used within a ChoiceboxGroup');
-        }
+const ChoiceboxGroupItem = forwardRef<HTMLInputElement, ChoiceboxGroupItemProps>(
+    (
+        {
+            checked,
+            children,
+            className,
+            contentClassName,
+            description = null,
+            disabled,
+            disabledReason,
+            id,
+            interactiveContent = false,
+            title,
+            value,
+            ...rest
+        },
+        ref,
+    ) => {
+        const group = useContext(ChoiceboxGroupContext);
+        const autoId = `choicebox-item-${useId()}`;
+        const inputId = id ?? autoId;
+        const titleId = `${autoId}-title`;
+        const descriptionId = `${autoId}-description`;
 
-        const { type, name, disabled: groupDisabled, value: groupValue, onChange } = ctx;
-        const isDisabled = itemDisabled ?? groupDisabled ?? false;
+        const isChecked = checked ?? group.isSelected(value);
+        const isDisabled = useDisabled() || group.disabled || disabled;
+        const isStart = group.controlPosition === 'start';
+        const isOpen = isChecked && Boolean(children);
 
-        // Determine checked state
-        let isChecked = false;
-        if (type === 'radio') {
-            isChecked = groupValue === value;
-        } else {
-            isChecked = Array.isArray(groupValue) && groupValue.includes(value);
-        }
-
-        const handleChange = () => {
-            if (isDisabled || !onChange) return;
-
-            if (type === 'radio') {
-                onChange(value);
-            } else {
-                // checkbox toggle
-                const currentValues = Array.isArray(groupValue) ? groupValue : [];
-                if (currentValues.includes(value)) {
-                    onChange(currentValues.filter((v) => v !== value));
-                } else {
-                    onChange([...currentValues, value]);
-                }
-            }
+        const controlProps = {
+            'aria-labelledby':
+                description === null ? titleId : `${titleId} ${descriptionId}`,
+            className: styles.control,
+            name: group.name,
+            onChange: (event: ChangeEvent<HTMLInputElement>) =>
+                group.changeSelection(value, event.currentTarget.checked),
+            ...rest,
+            checked: isChecked,
+            disabled: isDisabled,
+            id: inputId,
+            ref,
+            value,
         };
+        const control =
+            group.type === 'radio' ? (
+                <Radio {...controlProps} iconClassName={styles.radioIcon} />
+            ) : (
+                <Checkbox
+                    {...controlProps}
+                    iconClassName={styles.checkboxIcon}
+                    label={false}
+                />
+            );
 
-        // geistcn generation: plain flex classes on the label/option/title
-        // wrapper (choicebox-jul2026.html) — the old Stack-variable chrome is
-        // gone from production.
-        /*
-         * Tiap pilihan dibungkus <li>, bukan <label> langsung di dalam <ul>.
-         *
-         * Terukur di halaman live: <ul> > <li> > <label> > <div>. Yang membawa
-         * garis tepi, sudut membulat, dan pemotongan isi adalah <li>-nya
-         * (400x70), sedangkan <label> di dalamnya polos (398x68) dan hanya
-         * mengurus tata letak kolom. Semua aturan keadaan (.checked,
-         * .disabled, .hasContent) menempel pada .choicebox, dan karena label
-         * beserta isinya tetap keturunan <li>, aturan itu tetap berlaku.
-         */
-        return (
-            <li
+        const Content = interactiveContent ? 'div' : 'span';
+        const content = isOpen ? (
+            <Content
                 className={cn(
-                    styles.choicebox,
-                    isChecked && styles.checked,
-                    isDisabled && styles.disabled,
-                    children != null && styles.hasContent,
-                    className,
+                    styles.content,
+                    interactiveContent && styles.interactive,
+                    contentClassName,
                 )}
+                data-slot="choicebox-group-item-content"
             >
-            <label {...rest} ref={ref} className={styles.label}>
-                {/* Option row */}
-                <div className={styles.option} data-slot="choicebox-group-item-option">
-                    {/* Title + Description */}
+                {children}
+            </Content>
+        ) : null;
+
+        const label = (
+            <label className={styles.label} htmlFor={inputId}>
+                <div
+                    className={cn(
+                        styles.option,
+                        isStart && styles.start,
+                        isOpen && styles.open,
+                    )}
+                    data-slot="choicebox-group-item-option"
+                >
+                    {isStart && control}
                     <span
-                        className={styles.titleWrapper}
+                        className={cn(styles.texts, isDisabled && styles.muted)}
                         data-slot="choicebox-group-item-title-description"
                     >
-                        <span className={styles.title} id={titleId}>
+                        <span
+                            className={styles.title}
+                            data-slot="choicebox-group-item-title"
+                            id={titleId}
+                        >
                             {title}
                         </span>
-                        {description && (
-                            <span className={styles.description} id={descId}>
+                        {description !== null && (
+                            <span
+                                className={styles.description}
+                                data-slot="choicebox-group-item-description"
+                                id={descriptionId}
+                            >
                                 {description}
                             </span>
                         )}
                     </span>
-
-                    {/* Radio / Checkbox indicator */}
-                    {type === 'radio' ? (
-                        /*
-                         * Wrapper hanya membawa styles.radio, BUKAN radioStyles.check.
-                         * styles.radio sudah menyalin seluruh chrome wrapper
-                         * (flex/align/margin/padding/cursor/--radio-color), dan tanpa
-                         * .check aturan warna keadaan milik Radio (checked -> gray-1000
-                         * dst.) tidak ikut menyala, sehingga override warna khas
-                         * choicebox (unchecked gray-500, checked blue-900) menang tanpa
-                         * perang spesifisitas. Bentuk lingkaran + titik tetap dari
-                         * radioStyles.icon lewat komposisi kelas .input/.icon.
-                         */
-                        /* The literal `group` class is what the hover rule keys on,
-                           exactly as in production (see the module CSS). */
-                        <span className={cn('group', styles.radio)}>
-                            <input
-                                className={cn(
-                                    radioStyles.input,
-                                    'oxobz-sr-only',
-                                    styles.input,
-                                )}
-                                type="radio"
-                                aria-labelledby={
-                                    description ? `${titleId} ${descId}` : titleId
-                                }
-                                value={value}
-                                checked={isChecked}
-                                disabled={isDisabled}
-                                name={name}
-                                onChange={handleChange}
-                            />
-                            <span
-                                aria-hidden="true"
-                                className={cn(radioStyles.icon, styles.icon)}
-                            />
-                        </span>
-                    ) : (
-                        <label
-                            className={cn(
-                                checkboxStyles.container,
-                                styles.checkbox,
-                                isDisabled && checkboxStyles.disabled,
-                            )}
-                            data-version="v1"
-                            htmlFor={checkboxId}
-                        >
-                            <span className={checkboxStyles.check}>
-                                <input
-                                    className={cn(
-                                        'oxobz-sr-only',
-                                        checkboxStyles.input,
-                                    )}
-                                    id={checkboxId}
-                                    type="checkbox"
-                                    aria-labelledby={
-                                        description ? `${titleId} ${descId}` : titleId
-                                    }
-                                    value={value}
-                                    checked={isChecked}
-                                    disabled={isDisabled}
-                                    name={name}
-                                    onChange={handleChange}
-                                />
-                                <span
-                                    aria-hidden="true"
-                                    className={cn(
-                                        checkboxStyles.icon,
-                                        isDisabled && checkboxStyles.disabled,
-                                        styles.icon,
-                                    )}
-                                >
-                                    <CheckboxSvg />
-                                </span>
-                            </span>
-                        </label>
-                    )}
+                    {!isStart && control}
                 </div>
-
-                {/*
-                 * Isi khusus hanya dirender saat pilihan ini TERPILIH.
-                 *
-                 * Terukur di seksi "Custom content" halaman live: pada pilihan
-                 * yang terpilih, anak terakhir <label> adalah <span> setinggi
-                 * 40px berisi badge; pada yang tidak terpilih, anak terakhirnya
-                 * adalah baris pilihan itu sendiri, jadi span isinya memang
-                 * tidak ada di DOM. Dokumennya pun menyebut "Custom content is
-                 * displayed when selecting the option."
-                 */}
-                {isChecked && children != null ? (
-                    <span className={styles.content}>{children}</span>
-                ) : null}
+                {!interactiveContent && content}
             </label>
+        );
+
+        return (
+            <li className={styles.row}>
+                <fieldset
+                    className={cn(
+                        styles.item,
+                        isDisabled && styles.disabled,
+                        isChecked && !isDisabled && styles.selected,
+                        className,
+                    )}
+                    data-slot="choicebox-group-item"
+                    role="presentation"
+                >
+                    {isDisabled && disabledReason ? (
+                        <Tooltip as="div" className={styles.reason} text={disabledReason}>
+                            {label}
+                        </Tooltip>
+                    ) : (
+                        label
+                    )}
+                    {interactiveContent && content}
+                </fieldset>
             </li>
         );
     },
@@ -303,118 +223,115 @@ const ChoiceboxGroupItem = forwardRef<HTMLLabelElement, ChoiceboxGroupItemProps>
 ChoiceboxGroupItem.displayName = 'ChoiceboxGroup.Item';
 
 /* ------------------------------------------------------------------ */
-/*  ChoiceboxGroup Props                                               */
+/*  ChoiceboxGroup                                                     */
 /* ------------------------------------------------------------------ */
 
-export interface ChoiceboxGroupProps
+interface ChoiceboxGroupBaseProps
     extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> {
-    /** Accessible label for the group (rendered as aria-label or visible Label) */
+    /** Accessible name of the group */
     label?: string;
 
-    /** Show a visible label above the group (uses Label component) */
+    /** Shows the label above the group */
     showLabel?: boolean;
 
-    /** 'radio' for single-select, 'checkbox' for multi-select */
-    type?: 'radio' | 'checkbox';
-
-    /** Layout direction of items (drives the list's `--stack-direction`) */
-    direction?: 'row' | 'column';
-
-    /**
-     * Extra className applied to the inner list (`<ul>`) element.
-     * Mirrors the official Geist `listClassName` prop.
-     */
+    /** Class for the inner `<ul>`, for instance to stack the tiles */
     listClassName?: string;
 
-    /** Currently selected value(s) — string for radio, string[] for checkbox */
-    value?: string | string[];
+    /** Name shared by the inputs. Generated when left out. */
+    name?: string;
 
-    /** Callback when selection changes */
-    onChange?: (value: string | string[]) => void;
+    /** Side of the text the radio or checkbox sits on */
+    controlPosition?: 'start' | 'end';
 
     /** Disables all items */
     disabled?: boolean;
 
-    /** Required attribute */
+    /** Tells screen readers that a choice is required (single-select only) */
     required?: boolean;
 
     /** Children — should contain ChoiceboxGroup.Item */
     children?: ReactNode;
 }
 
-/* ------------------------------------------------------------------ */
-/*  ChoiceboxGroup                                                     */
-/* ------------------------------------------------------------------ */
+/** Controlled only: `value` and `onChange` follow `type`. */
+export type ChoiceboxGroupProps = ChoiceboxGroupBaseProps &
+    (
+        | {
+              /** Single-select */
+              type?: 'radio';
+              value?: string;
+              onChange?: (value: string) => void;
+          }
+        | {
+              /** Multi-select */
+              type: 'checkbox';
+              value?: string[];
+              onChange?: (value: string[]) => void;
+          }
+    );
 
-/**
- * Compound component providing choicebox group context.
- *
- * Production DOM:
- * ```html
- * <div aria-label="select a plan" aria-multiselectable="false"
- *      aria-required="false"
- *      class="choicebox-group"
- *      role="radiogroup">
- *   <label ...>Label</label>   <!-- optional, when showLabel -->
- *   <ul class="stack" data-version="v1" style="--stack-direction:row; ...">
- *     <!-- ChoiceboxGroup.Item children -->
- *   </ul>
- * </div>
- * ```
- */
 function ChoiceboxGroupRoot({
     children,
     className,
-    direction = 'row',
+    controlPosition = 'end',
     disabled,
     label,
     listClassName,
+    name,
     onChange,
-    required = false,
+    required,
     showLabel = false,
-    type = 'radio',
+    type, // no default here: TypeScript needs it bare to tell `value` apart
     value,
     ...rest
 }: ChoiceboxGroupProps) {
+    const isDisabled = useDisabled() || Boolean(disabled);
     const autoId = useId();
-    const name = `choicebox-name-${autoId}`;
-    const labelId = label && showLabel ? `choicebox-${autoId}` : undefined;
-    const isMulti = type === 'checkbox';
+    const labelId = `choicebox-${autoId}`;
+
+    const context = useMemo<ChoiceboxGroupContextValue>(
+        () => ({
+            type: type ?? 'radio',
+            name: name ?? `choicebox-name-${autoId}`,
+            disabled: isDisabled,
+            controlPosition,
+            isSelected: (item) =>
+                type === 'checkbox' ? Boolean(value?.includes(item)) : value === item,
+            changeSelection: (item, checked) => {
+                if (type !== 'checkbox') {
+                    onChange?.(item);
+                    return;
+                }
+                const selected = value ?? [];
+                if (checked !== selected.includes(item)) {
+                    onChange?.(
+                        checked ? [...selected, item] : selected.filter((v) => v !== item),
+                    );
+                }
+            },
+        }),
+        [autoId, controlPosition, isDisabled, name, onChange, type, value],
+    );
 
     return (
-        <ChoiceboxGroupContext.Provider
-            value={{ name, type, disabled, value, onChange }}
-        >
+        <ChoiceboxGroupContext.Provider value={context}>
             <div
                 {...rest}
-                aria-label={!showLabel ? label : undefined}
+                aria-label={showLabel ? undefined : label}
                 aria-labelledby={showLabel ? labelId : undefined}
-                aria-multiselectable={isMulti}
-                aria-required={required}
-                className={cn(styles['choicebox-group'], className)}
-                role={isMulti ? 'group' : 'radiogroup'}
+                aria-required={type === 'checkbox' ? undefined : required}
+                className={cn(styles.root, className)}
+                data-slot="choicebox-group"
+                role={type === 'checkbox' ? 'group' : 'radiogroup'}
             >
-                {showLabel && label && (
-                    /*
-                     * Parity 100% (keputusan pengguna 3 Sep 2026): produksi Geist
-                     * memasang for={labelId} pada label DAN aria-labelledby={labelId}
-                     * pada grup, sedangkan TIDAK ada elemen ber-id={labelId} —
-                     * keduanya referensi menggantung (bug a11y asli Geist). Kita
-                     * meniru persis: label tanpa id, sehingga referensinya ikut
-                     * menggantung dan tidak me-resolve nama aksesibel grup.
-                     */
-                    /* Tanpa kapitalisasi: label grup di halaman live tampil apa
-                       adanya ("Choicebox group disabled"), bukan Title Case. */
-                    <Label htmlFor={labelId} data-version="v1" bypassCasing>
+                {showLabel && (
+                    <span className={styles.groupLabel} id={labelId}>
                         {label}
-                    </Label>
+                    </span>
                 )}
-                {/* geistcn generation: plain flex list (gap-3), no Stack vars */}
-                {/* Produksi tidak menaruh atribut apa pun di <ul>, <li>, maupun
-                    <label> pilihan; hanya akar grup yang membawa peran dan
-                    label ARIA-nya. */}
                 <ul
-                    className={cn(direction === 'column' && styles.vertical, listClassName)}
+                    className={cn(styles.list, listClassName)}
+                    data-slot="choicebox-group-list"
                 >
                     {children}
                 </ul>
@@ -435,5 +352,5 @@ const ChoiceboxGroup = Object.assign(ChoiceboxGroupRoot, {
 
 // `ChoiceboxGroupItem` is exported standalone so it can be imported the way the
 // official docs show (`import { ChoiceboxGroup, ChoiceboxGroupItem }`), while the
-// compound `ChoiceboxGroup.Item` remains available for the snapshot's usage.
+// compound `ChoiceboxGroup.Item` remains available.
 export { ChoiceboxGroup, ChoiceboxGroupItem };

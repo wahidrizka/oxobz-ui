@@ -1,5 +1,7 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import { DisabledContext } from '../../utils/disabled-context';
+import { Radio } from './Radio';
 import { RadioGroup, RadioGroupItem, useRadio } from './RadioGroup';
 
 /** Helper: query a radio input inside a container by its value attribute. */
@@ -101,36 +103,39 @@ describe('RadioGroup', () => {
         expect(label?.className).toContain('item');
     });
 
-    it('Item input is hidden via radio-input + oxobz-sr-only classes', () => {
+    it('Item draws its control with Radio and adds no styles of its own to it', () => {
+        // A second copy of the dot styles on top of Radio's once kept the
+        // selected dot invisible.
         const { container } = render(
-            <RadioGroup>
-                <RadioGroup.Item value="a">A</RadioGroup.Item>
-            </RadioGroup>,
+            <>
+                <Radio />
+                <RadioGroup>
+                    <RadioGroup.Item value="a">A</RadioGroup.Item>
+                </RadioGroup>
+            </>,
         );
-        const input = container.querySelector('input[type="radio"]');
-        expect(input?.className).toContain('radio-input');
-        expect(input?.className).toContain('oxobz-sr-only');
+        const [alone, inItem] = [...container.querySelectorAll('[data-slot="radio"]')].map(
+            (radio) => [radio, ...radio.children].map((element) => element.className),
+        );
+        expect(inItem).toEqual(alone);
     });
 
-    it('Item renders radio-icon span with aria-hidden="true"', () => {
+    it('Item renders a zero-width space next to the radio', () => {
         const { container } = render(
             <RadioGroup>
                 <RadioGroup.Item value="a">A</RadioGroup.Item>
             </RadioGroup>,
         );
-        const icon = container.querySelector('[aria-hidden="true"]');
-        expect(icon).toBeInTheDocument();
-        expect(icon?.className).toContain('radio-icon');
+        expect(container.querySelector('[data-slot="radio"]')?.textContent).toBe('\u200B');
     });
 
-    it('Item renders a zero-width space inside the radio-check span', () => {
+    it('Item with label={false} renders a span, for a label of your own', () => {
         const { container } = render(
             <RadioGroup>
-                <RadioGroup.Item value="a">A</RadioGroup.Item>
+                <RadioGroup.Item label={false} value="a" />
             </RadioGroup>,
         );
-        const check = container.querySelector('.radio-check');
-        expect(check?.textContent).toContain('​');
+        expect(container.querySelector('[data-oxobz-radio-item]')?.tagName).toBe('SPAN');
     });
 
     it('Item renders children in a span with text class', () => {
@@ -166,6 +171,26 @@ describe('RadioGroup', () => {
         expect(label?.className).toContain('item');
     });
 
+    it('Item can widen its text and drop the space before it', () => {
+        const { rerender } = render(<RadioGroup.Item value="a">Option A</RadioGroup.Item>);
+        expect(screen.getByText('Option A')).not.toHaveClass('fullWidth');
+        expect(screen.getByText('Option A')).not.toHaveClass('noMarginLeft');
+        rerender(
+            <RadioGroup.Item fullWidth noMarginLeft value="a">
+                Option A
+            </RadioGroup.Item>,
+        );
+        expect(screen.getByText('Option A')).toHaveClass('fullWidth', 'noMarginLeft');
+    });
+
+    it('Item outside a group is an unselected radio with an empty name', () => {
+        render(<RadioGroup.Item value="a">A</RadioGroup.Item>);
+        const radio = screen.getByRole('radio');
+        expect(radio).not.toBeChecked();
+        expect(radio).toHaveAttribute('name', '');
+        expect(() => fireEvent.click(radio)).not.toThrow();
+    });
+
     // ── Name uniformity via useId ──
 
     it('all items share the same generated name', () => {
@@ -198,6 +223,15 @@ describe('RadioGroup', () => {
         expect(inputs[0].name).not.toBe(inputs[1].name);
     });
 
+    it('name replaces the generated name', () => {
+        render(
+            <RadioGroup name="plan">
+                <RadioGroup.Item value="a">A</RadioGroup.Item>
+            </RadioGroup>,
+        );
+        expect(screen.getByRole('radio')).toHaveAttribute('name', 'plan');
+    });
+
     // ── Controlled value + onChange ──
 
     it('checks the item matching the controlled value', () => {
@@ -215,13 +249,13 @@ describe('RadioGroup', () => {
 
     it('calls onChange with the item value when an unchecked item is clicked', () => {
         const onChange = vi.fn();
-        const { container } = render(
+        render(
             <RadioGroup value="a" onChange={onChange}>
                 <RadioGroup.Item value="a">A</RadioGroup.Item>
                 <RadioGroup.Item value="b">B</RadioGroup.Item>
             </RadioGroup>,
         );
-        fireEvent.click(getRadioByValue(container, 'b'));
+        fireEvent.click(screen.getByText('B'));
         expect(onChange).toHaveBeenCalledTimes(1);
         expect(onChange).toHaveBeenCalledWith('b');
     });
@@ -262,13 +296,13 @@ describe('RadioGroup', () => {
 
     it('does not call onChange when a disabled item is clicked', () => {
         const onChange = vi.fn();
-        const { container } = render(
+        render(
             <RadioGroup value="a" onChange={onChange} disabled>
                 <RadioGroup.Item value="a">A</RadioGroup.Item>
                 <RadioGroup.Item value="b">B</RadioGroup.Item>
             </RadioGroup>,
         );
-        fireEvent.click(getRadioByValue(container, 'b'));
+        fireEvent.click(screen.getByText('B'));
         expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -285,40 +319,76 @@ describe('RadioGroup', () => {
         expect(getRadioByValue(container, 'b')).not.toBeDisabled();
     });
 
-    it('item disabled={false} overrides group disabled (nullish coalescing)', () => {
-        const { container } = render(
+    it('item disabled={false} does not escape a disabled group', () => {
+        render(
             <RadioGroup disabled>
                 <RadioGroup.Item value="a" disabled={false}>
                     A
                 </RadioGroup.Item>
-                <RadioGroup.Item value="b">B</RadioGroup.Item>
             </RadioGroup>,
         );
-        expect(getRadioByValue(container, 'a')).not.toBeDisabled();
-        expect(getRadioByValue(container, 'b')).toBeDisabled();
+        expect(screen.getByRole('radio')).toBeDisabled();
+    });
+
+    it('a disabled fieldset around the group disables every item', () => {
+        const { container } = render(
+            <DisabledContext.Provider value>
+                <RadioGroup disabled={false}>
+                    <RadioGroup.Item value="a">A</RadioGroup.Item>
+                </RadioGroup>
+            </DisabledContext.Provider>,
+        );
+        expect(screen.getByRole('radio')).toBeDisabled();
+        expect(container.querySelector('[data-oxobz-radio-item]')).toHaveClass('disabled');
     });
 
     // ── Required ──
 
-    it('group required sets required on all item inputs', () => {
+    it('group required sets aria-required and required on all item inputs', () => {
         render(
             <RadioGroup required>
                 <RadioGroup.Item value="a">A</RadioGroup.Item>
                 <RadioGroup.Item value="b">B</RadioGroup.Item>
             </RadioGroup>,
         );
+        expect(screen.getByRole('radiogroup')).toHaveAttribute('aria-required', 'true');
         screen.getAllByRole('radio').forEach((input) => {
             expect(input).toBeRequired();
         });
     });
 
-    it('inputs are not required by default', () => {
+    it('nothing is required by default', () => {
         render(
             <RadioGroup>
                 <RadioGroup.Item value="a">A</RadioGroup.Item>
             </RadioGroup>,
         );
+        expect(screen.getByRole('radiogroup')).not.toHaveAttribute('aria-required');
         expect(screen.getByRole('radio')).not.toBeRequired();
+    });
+
+    // ── Focus ──
+
+    it('reports focus and blur of the group as a whole, not of each radio', () => {
+        const onFocus = vi.fn();
+        const onBlur = vi.fn();
+        const { container } = render(
+            <>
+                <RadioGroup onBlur={onBlur} onFocus={onFocus}>
+                    <RadioGroup.Item value="a">A</RadioGroup.Item>
+                    <RadioGroup.Item value="b">B</RadioGroup.Item>
+                </RadioGroup>
+                <button type="button">Next</button>
+            </>,
+        );
+        act(() => getRadioByValue(container, 'a').focus());
+        act(() => getRadioByValue(container, 'b').focus());
+        expect(onFocus).toHaveBeenCalledTimes(1);
+        expect(onBlur).not.toHaveBeenCalled();
+
+        act(() => screen.getByRole('button').focus());
+        expect(onFocus).toHaveBeenCalledTimes(1);
+        expect(onBlur).toHaveBeenCalledTimes(1);
     });
 
     // ── Ref forwarding ──
@@ -350,44 +420,6 @@ describe('RadioGroup', () => {
         );
         expect(getRadioByValue(container, 'a')).not.toBeChecked();
         expect(getRadioByValue(container, 'b')).toBeChecked();
-    });
-
-    // ── DOM class composition (Geist production parity) ──
-
-    it('Item composes both radio-module and radio-group-module classes', () => {
-        const { container } = render(
-            <RadioGroup>
-                <RadioGroup.Item value="a">A</RadioGroup.Item>
-            </RadioGroup>,
-        );
-        const check = container.querySelector('.radio-check') as HTMLElement;
-        expect(check.className).toContain('check');
-        expect(check.className).toContain('radio-check');
-
-        const input = container.querySelector(
-            'input[type="radio"]',
-        ) as HTMLInputElement;
-        expect(input.className).toContain('input');
-        expect(input.className).toContain('radio-input');
-        expect(input.className).toContain('oxobz-sr-only');
-
-        const icon = container.querySelector(
-            '[aria-hidden="true"]',
-        ) as HTMLElement;
-        expect(icon.className).toContain('icon');
-        expect(icon.className).toContain('radio-icon');
-    });
-
-    it('disabled Item adds the radio-module disabled class to the check span', () => {
-        const { container } = render(
-            <RadioGroup>
-                <RadioGroup.Item value="a" disabled>
-                    A
-                </RadioGroup.Item>
-            </RadioGroup>,
-        );
-        const check = container.querySelector('.radio-check') as HTMLElement;
-        expect(check.className).toContain('disabled');
     });
 
     // ── Headless useRadio ──
@@ -447,8 +479,33 @@ describe('RadioGroup', () => {
         }
         const { container } = render(<Harness />);
         expect(container.querySelector('.text')).toBeNull();
-        const check = container.querySelector('.radio-check') as HTMLElement;
-        expect(check.textContent).not.toContain('​');
+        expect(container.querySelector('[data-slot="radio"]')?.textContent).toBe('');
+    });
+
+    it('useRadio called inside a group also tells its state and selects', () => {
+        const onChange = vi.fn();
+        function Option({ value }: { value: string }) {
+            const { component, checked, name, required, disabled, setSelected } = useRadio({ value });
+            return (
+                <label>
+                    {[value, checked, name, required, disabled].join(' ')}
+                    {component}
+                    <button type="button" onClick={() => setSelected?.(value)}>
+                        Select {value}
+                    </button>
+                </label>
+            );
+        }
+        render(
+            <RadioGroup name="plan" onChange={onChange} required value="one">
+                <Option value="one" />
+                <Option value="two" />
+            </RadioGroup>,
+        );
+        expect(screen.getByText('one true plan true false')).toBeInTheDocument();
+        expect(screen.getByText('two false plan true false')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Select two' }));
+        expect(onChange).toHaveBeenCalledWith('two');
     });
 
     // ── Display names ──

@@ -2,8 +2,11 @@ import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { createRef } from 'react';
 import { Button } from '../Button';
+import { Checkbox } from '../Checkbox';
+import { ChoiceboxGroup } from '../ChoiceboxGroup';
 import { Combobox, ComboboxInput } from '../Combobox';
 import { Input } from '../Input';
+import { Radio, RadioGroup } from '../Radio';
 import { SearchInput } from '../SearchInput';
 import { Select } from '../Select';
 import { Slider } from '../Slider';
@@ -235,10 +238,18 @@ describe('Fieldset', () => {
     const controls = (
         <>
             <Button typeName="button">Save</Button>
+            <Checkbox>Remember me</Checkbox>
+            <ChoiceboxGroup label="Plan" onChange={() => {}} type="radio" value="pro">
+                <ChoiceboxGroup.Item title="Pro" value="pro" />
+            </ChoiceboxGroup>
             <Combobox aria-label="Team">
                 <ComboboxInput />
             </Combobox>
             <Input aria-label="Name" />
+            <Radio aria-label="Alone" />
+            <RadioGroup label="Region" onChange={() => {}} value="iad">
+                <RadioGroup.Item value="iad">Washington</RadioGroup.Item>
+            </RadioGroup>
             <SearchInput defaultValue="text to clear" />
             <Select aria-label="Region" />
             <Slider aria-label="Memory" showStartInput />
@@ -261,7 +272,7 @@ describe('Fieldset', () => {
         ['FieldsetFooter', <FieldsetFooter disabled>{controls}</FieldsetFooter>],
     ])('%s disabled disables every control inside', (_name, element) => {
         const { container } = render(element);
-        expect(fields(container).length).toBeGreaterThan(8);
+        expect(fields(container).length).toBeGreaterThan(12);
         expect(fields(container).filter((field) => !field.disabled)).toEqual([]);
         expect(screen.getByRole('slider')).toHaveAttribute('aria-disabled', 'true');
     });

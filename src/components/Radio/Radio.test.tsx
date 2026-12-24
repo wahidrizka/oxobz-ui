@@ -1,5 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
+import { DisabledContext } from '../../utils/disabled-context';
 import { Radio } from './Radio';
 
 describe('Radio', () => {
@@ -24,6 +25,14 @@ describe('Radio', () => {
         const wrapper = container.firstChild as HTMLElement;
         expect(wrapper.tagName).toBe('SPAN');
         expect(wrapper.className).toContain('check');
+        expect(wrapper).toHaveAttribute('data-slot', 'radio');
+    });
+
+    it('adds a zero-width space only with alignRadioToText', () => {
+        const { container, rerender } = render(<Radio />);
+        expect(container.textContent).toBe('');
+        rerender(<Radio alignRadioToText />);
+        expect(container.textContent).toBe('\u200B');
     });
 
     it('renders the visual icon span with aria-hidden="true"', () => {
@@ -71,6 +80,24 @@ describe('Radio', () => {
         expect(wrapper.className).not.toContain('disabled');
     });
 
+    it('is disabled by a disabled fieldset around it, whatever its own prop says', () => {
+        const { container } = render(
+            <DisabledContext.Provider value>
+                <Radio disabled={false} />
+            </DisabledContext.Provider>,
+        );
+        expect(screen.getByRole('radio')).toBeDisabled();
+        expect(container.firstChild).toHaveClass('disabled');
+    });
+
+    it('carries the literal "group" class its hover rule keys on, unless disabled', () => {
+        const { container, rerender } = render(<Radio />);
+        const wrapper = container.firstChild as HTMLElement;
+        expect(wrapper).toHaveClass('group');
+        rerender(<Radio disabled />);
+        expect(wrapper).not.toHaveClass('group');
+    });
+
     // ── className ──
 
     it('merges custom className onto the wrapper span', () => {
@@ -78,6 +105,16 @@ describe('Radio', () => {
         const wrapper = container.firstChild as HTMLElement;
         expect(wrapper.className).toContain('my-radio');
         expect(wrapper.className).toContain('check');
+    });
+
+    it('adds iconClassName to the drawn circle', () => {
+        const { container } = render(<Radio iconClassName="my-icon" />);
+        expect(container.querySelector('[aria-hidden="true"]')).toHaveClass('icon', 'my-icon');
+    });
+
+    it('adds inputClassName to the input', () => {
+        render(<Radio inputClassName="my-input" />);
+        expect(screen.getByRole('radio')).toHaveClass('input', 'my-input');
     });
 
     // ── Ref forwarding ──
