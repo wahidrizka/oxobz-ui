@@ -205,6 +205,22 @@ describe('ThemeSwitcher', () => {
         expect(root).toHaveAttribute('id', 'switcher-1');
         expect(root).toHaveAttribute('aria-hidden', 'true');
     });
+    // ── Icons ──
+
+    it('uses a separate set of glyphs for the small control', () => {
+        const paths = (small: boolean) => {
+            const { container, unmount } = renderSwitcher({ small });
+            const drawn = Array.from(container.querySelectorAll('svg path'), (p) => p.getAttribute('d'));
+            unmount();
+            return drawn;
+        };
+        const regular = paths(false);
+        const small = paths(true);
+        expect(regular).toHaveLength(3);
+        regular.forEach((d, i) => expect(small[i]).not.toBe(d));
+        // DeviceAlternate, not DeviceDesktop.
+        expect(regular[0]?.startsWith('M13.5 3.25')).toBe(true);
+    });
 
     // ── displayName ──
 

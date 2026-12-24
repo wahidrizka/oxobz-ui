@@ -110,3 +110,20 @@
     align-items: center;
     justify-content: center;
 }
+
+@media (forced-colors: active) {
+    .fieldset,
+    .input:checked + .label {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .input:focus-visible + .label {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
+
+    .input:disabled + .label {
+        color: GrayText;
+    }
+}

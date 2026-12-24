@@ -1,7 +1,14 @@
 'use client';
 
 import { forwardRef, useId, type HTMLAttributes } from 'react';
-import { DeviceDesktop, Moon, Sun } from '@oxobz/icons';
+import {
+    DeviceAlternate,
+    DeviceAlternateSmall,
+    Moon,
+    MoonSmall,
+    Sun,
+    SunSmall,
+} from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import { useTheme, type Theme } from '../../ThemeProvider';
 import styles from './ThemeSwitcher.module.css';
@@ -33,20 +40,16 @@ export interface ThemeSwitcherProps extends HTMLAttributes<HTMLFieldSetElement> 
 /*  Options                                                             */
 /* ------------------------------------------------------------------ */
 
-/**
- * Icon per option, verified against theme-switcher.html.
- *
- * The production snapshot swaps in visually-smaller glyph assets for the
- * `small` example (different path data for the sun/moon, still rendered in
- * a 16x16 box) — @oxobz/icons has no dedicated small variant of the
- * "system/monitor" glyph, so the same icon set is reused at both sizes;
- * only the surrounding button shrinks (32px -> 24px), matching the DOM's
- * icon wrapper (`size-4`, unchanged across both examples).
- */
-const OPTIONS: ReadonlyArray<{ value: Theme; label: string; Icon: typeof Sun }> = [
-    { value: 'system', label: 'system', Icon: DeviceDesktop },
-    { value: 'light', label: 'light', Icon: Sun },
-    { value: 'dark', label: 'dark', Icon: Moon },
+/** Production draws a separate set of glyphs for the small control. */
+const OPTIONS: ReadonlyArray<{
+    value: Theme;
+    label: string;
+    Icon: typeof Sun;
+    SmallIcon: typeof Sun;
+}> = [
+    { value: 'system', label: 'system', Icon: DeviceAlternate, SmallIcon: DeviceAlternateSmall },
+    { value: 'light', label: 'light', Icon: Sun, SmallIcon: SunSmall },
+    { value: 'dark', label: 'dark', Icon: Moon, SmallIcon: MoonSmall },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -104,7 +107,8 @@ const ThemeSwitcher = forwardRef<HTMLFieldSetElement, ThemeSwitcherProps>(
                 ref={ref}
             >
                 <legend className="oxobz-sr-only">Select a display theme:</legend>
-                {OPTIONS.map(({ value, label, Icon }) => {
+                {OPTIONS.map(({ value, label, Icon, SmallIcon }) => {
+                    const Glyph = small ? SmallIcon : Icon;
                     const optionId = `theme-switch-${value}-${groupId}`;
                     const checked = theme === value;
 
@@ -146,7 +150,7 @@ const ThemeSwitcher = forwardRef<HTMLFieldSetElement, ThemeSwitcherProps>(
                             >
                                 <span className="oxobz-sr-only">{label}</span>
                                 <span className={styles.iconWrapper}>
-                                    <Icon size={16} />
+                                    <Glyph size={16} />
                                 </span>
                             </label>
                         </span>
