@@ -241,9 +241,40 @@
     height: 100%;
 }
 
-/* ---- Page background ---- */
+/* ---- Page ----
+   Production stands it on its Stack, with the padding per breakpoint. */
 .page {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
     background: var(--ds-background-200);
+}
+
+.pagePadding {
+    padding: 16px 0;
+}
+
+@media (min-width: 601px) {
+    .pagePadding {
+        padding: 32px 0;
+    }
+}
+
+@media (min-width: 961px) {
+    .pagePadding {
+        padding: 90px 0;
+    }
+
+    /* The first page of a site leaves room for a banner instead. */
+    .page:first-child {
+        padding-top: var(--banner-min-height, 0);
+    }
+
+    .pageBanner:first-child {
+        padding-top: 0;
+    }
 }
 
 /* ---- Divider ---- */

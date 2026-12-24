@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
-import { Grid, GridSystem, GridCell } from './Grid';
+import { Grid, GridCell, GridCross, GridPage, GridSystem } from './Grid';
 
 /** Find a guide element inside a container by its --x / --y CSS variables. */
 function findGuide(container: HTMLElement, x: number, y: number, scope?: HTMLElement): HTMLElement | undefined {
@@ -135,21 +135,25 @@ describe('Grid', () => {
             expect(cell.style.getPropertyValue('--sm-cell-rows')).toBe('2');
         });
 
-        /* Angka tunggal diteruskan apa adanya, seperti produksi: sel dengan
-           column={1} di halaman live menghasilkan `--sm-grid-column: 1`. */
-        it('placement angka tunggal diteruskan apa adanya', () => {
+        it('takes a number for a line, from the end below 0, and text as it is', () => {
             const { container } = render(
                 <Grid.System>
                     <Grid columns={3} rows={2}>
-                        <Grid.Cell column={2} row={1}>
+                        <Grid.Cell column={2} row={-1}>
                             x
+                        </Grid.Cell>
+                        <Grid.Cell column="2" row="1/3">
+                            y
                         </Grid.Cell>
                     </Grid>
                 </Grid.System>,
             );
-            const cell = container.querySelector('[data-grid-cell]') as HTMLElement;
-            expect(cell.style.getPropertyValue('--sm-grid-column')).toBe('2');
-            expect(cell.style.getPropertyValue('--sm-cell-columns')).toBe('1');
+            const [first, second] = container.querySelectorAll<HTMLElement>('[data-grid-cell]');
+            expect(first.style.getPropertyValue('--sm-grid-column')).toBe('2 / span 1');
+            expect(first.style.getPropertyValue('--sm-grid-row')).toBe('span 1 / -1');
+            expect(first.style.getPropertyValue('--sm-cell-columns')).toBe('1');
+            expect(second.style.getPropertyValue('--sm-grid-column')).toBe('2');
+            expect(second.style.getPropertyValue('--sm-grid-row')).toBe('1/3');
         });
     });
 
@@ -302,6 +306,16 @@ describe('Grid', () => {
         });
     });
 
+    it('clips the guides behind a solid cell that is counted from the end', () => {
+        const { container } = render(
+            <Grid columns={3} rows={3}>
+                <GridCell column={-1} row="1/3" solid />
+            </Grid>,
+        );
+        expect(findGuide(container, 3, 1)?.style.borderBottomStyle).toBe('none');
+        expect(findGuide(container, 3, 2)?.style.borderBottomStyle).toBe('');
+    });
+
     // ---- responsive guides ----
     describe('responsive guides', () => {
         it('render 5 guide container (satu per breakpoint) untuk columns/rows object', () => {
@@ -372,6 +386,27 @@ describe('Grid', () => {
             // smd is 2x3, cell spans columns 1..2 row 3 -> guide (1,3) right border removed
             expect(findGuide(container, 1, 3, smdContainer)!.style.borderRightStyle).toBe('none');
         });
+    });
+
+    it('draws the guides once when they are the same at every width', () => {
+        const { container } = render(
+            <Grid columns={{ sm: 3, lg: 3 }} rows={2}>
+                <GridCell column={{ sm: '1/3', md: '1/3' }} row={1} solid />
+            </Grid>,
+        );
+        expect(container.querySelectorAll('[data-grid-guides]')).toHaveLength(1);
+        expect(findGuide(container, 1, 1)?.style.borderRightStyle).toBe('none');
+    });
+
+    it('draws them per width when only a solid cell differs', () => {
+        const { container } = render(
+            <Grid columns={3} rows={2}>
+                <GridCell column={{ sm: '1/2', lg: '1/3' }} row={1} solid />
+            </Grid>,
+        );
+        const sets = container.querySelectorAll<HTMLElement>('[data-grid-guides]');
+        const line = (set: HTMLElement) => findGuide(container, 1, 1, set)?.style.borderRightStyle;
+        expect(Array.from(sets, line)).toEqual(['', '', '', '', 'none']);
     });
 
     // ---- Debug mode ----
@@ -731,6 +766,36 @@ describe('Grid', () => {
 
         it('Grid.Cell === GridCell', () => {
             expect(Grid.Cell).toBe(GridCell);
+        });
+    });
+
+    describe('GridCross and GridPage', () => {
+        it('puts a cross on two lines, others per width if need be', () => {
+            const { container } = render(
+                <Grid columns={2} rows={1}>
+                    <GridCross className="mine" column={1} row={1} style={{ opacity: 0.5 }} />
+                    <GridCross column={{ sm: 1, lg: -1 }} row={2} />
+                </Grid>,
+            );
+            const [first, second] = container.querySelectorAll<HTMLElement>('[data-grid-cross]');
+            expect(first).toHaveClass('cross', 'mine');
+            expect(first.style.cssText).toBe('opacity: 0.5; --cross-row: 1; --cross-column: 1;');
+            expect(second.style.cssText).toBe('--cross-row: 2; --sm-cross-column: 1; --lg-cross-column: -1;');
+            expect(first.querySelectorAll('.crossLine')).toHaveLength(2);
+        });
+
+        it('wraps a page, with a banner before it and without its spaces', () => {
+            const { container, rerender } = render(<GridPage className="mine">Page</GridPage>);
+            expect(container.firstChild).toHaveClass('page', 'pagePadding', 'mine');
+            rerender(
+                <GridPage banner={<b>News</b>} removeBottomMargin removePaddingY>
+                    Page
+                </GridPage>,
+            );
+            expect(container.firstChild).toHaveClass('page', 'pageBanner');
+            expect(container.firstChild).not.toHaveClass('pagePadding');
+            expect(container.firstChild).toHaveStyle({ marginBottom: '-1px' });
+            expect(container).toHaveTextContent('NewsPage');
         });
     });
 });

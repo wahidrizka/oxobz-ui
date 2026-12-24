@@ -9,33 +9,8 @@ import {
 import { cn } from '../../utils/cn';
 import styles from './Grid.module.css';
 
-// ---- Types ----
-
-/*
- * CATATAN penanda data (30 Agu 2026)
- *
- * Grid TIDAK memakai penanda `data-oxobz-*`, berbeda dari komponen lain.
- * Terukur di halaman live: elemen grid produksi hanya membawa `data-grid`
- * dan `data-grid-cell` tanpa awalan apa pun, dan pembungkus System-nya tidak
- * membawa penanda sama sekali. Menambah penanda sendiri di sini membuat
- * atributnya berlebih dibanding referensi.
- */
-
-/** Responsive value: single value or per-breakpoint. Public API uses { sm, md, lg }. */
+/** One value, or one for each width of the window: `sm` from 0, `smd` from 601, `md` from 769 and `lg` from 961px on. */
 type ResponsiveValue<T> = T | { sm?: T; smd?: T; md?: T; lg?: T };
-
-type ResolvedResponsive<T> = { sm?: T; smd?: T; md?: T; lg?: T };
-
-/** Height mode for the grid */
-type GridHeight = 'fit-content' | 'preserve-aspect-ratio';
-
-/** Which guide lines to hide */
-/*
- * `true` is production's own value (read from its bundle): the guides element
- * is not rendered at all. 'row' / 'column' keep the element and only drop the
- * bottom / right lines. 'both' drops both kinds of line but keeps the element.
- */
-type HideGuides = boolean | 'row' | 'column' | 'both';
 
 export interface GridSystemProps extends HTMLAttributes<HTMLDivElement> {
     /** Content to render inside the grid system */
@@ -76,24 +51,27 @@ export interface GridProps extends HTMLAttributes<HTMLElement> {
     columns?: ResponsiveValue<number>;
     /** Number of rows (responsive: { sm, md, lg }) */
     rows?: ResponsiveValue<number>;
-    /** Height mode */
-    height?: GridHeight;
-    /** Hide specific guide lines */
-    hideGuides?: HideGuides;
+    /** As high as its content, or with square cells. @default 'fit-content' */
+    height?: 'fit-content' | 'preserve-aspect-ratio';
+    /** Leaves out all guides, or only those below the rows or beside the columns. */
+    hideGuides?: boolean | 'row' | 'column';
     /** Lay this grid out by the width of its container instead of the viewport. */
     useContainer?: boolean;
-    /**
-     * Crosshair (+) markers at grid line intersections. Each `{ row, column }`
-     * is 1-based; negative values count from the end (e.g. `column: -1` = last
-     * line). Mirrors Geist's `data-grid-cross` elements.
-     */
-    crosses?: GridCross[];
 }
 
-/** A crosshair marker position within a Grid. */
-export interface GridCross {
-    row: number;
-    column: number;
+export interface GridCrossProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
+    /** Line of the grid it stands on, counted from 1, or from the end below 0. */
+    row: ResponsiveValue<number>;
+    column: ResponsiveValue<number>;
+}
+
+export interface GridPageProps extends HTMLAttributes<HTMLDivElement> {
+    /** Goes before the children and takes the place of the space above them on wide screens. */
+    banner?: ReactNode;
+    /** No space above and below. */
+    removePaddingY?: boolean;
+    /** Pulls the next element one pixel up, over the last line of the grid. */
+    removeBottomMargin?: boolean;
 }
 
 export interface GridCellProps extends HTMLAttributes<HTMLDivElement> {
@@ -107,294 +85,119 @@ export interface GridCellProps extends HTMLAttributes<HTMLDivElement> {
     solid?: boolean;
 }
 
-// ---- Breakpoints ----
+type Placement = string | number;
 
-/** Internal breakpoints, ordered smallest → largest, mirroring the CSS media/container queries. */
-const GUIDE_BREAKPOINTS = ['xs', 'sm', 'smd', 'md', 'lg'] as const;
-type Breakpoint = (typeof GUIDE_BREAKPOINTS)[number];
+const isPerWidth = <T,>(value: ResponsiveValue<T>): value is { sm?: T; smd?: T; md?: T; lg?: T } =>
+    typeof value === 'object' && value !== null;
 
-const GUIDE_BREAKPOINT_CLASS: Record<Breakpoint, string> = {
-    xs: styles.xsGuide,
-    sm: styles.smGuide,
-    smd: styles.smdGuide,
-    md: styles.mdGuide,
-    lg: styles.lgGuide,
-};
-
-// ---- Helpers ----
-
-function resolveResponsive<T>(value: ResponsiveValue<T> | undefined): ResolvedResponsive<T> {
-    if (value === undefined) return {};
-    if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-        return value as ResolvedResponsive<T>;
-    }
-    return { sm: value as T };
-}
-
-/**
- * Resolve a responsive value at a specific breakpoint, mirroring the CSS custom-property
- * fallback chains (e.g. `--md-* , var(--smd-*, var(--sm-*))`).
- */
-function resolveAtBreakpoint<T>(resolved: ResolvedResponsive<T>, bp: Breakpoint): T | undefined {
-    switch (bp) {
-        case 'xs':
-            return resolved.sm;
-        case 'sm':
-            return resolved.sm;
-        case 'smd':
-            return resolved.smd ?? resolved.md ?? resolved.sm;
-        case 'md':
-            return resolved.md ?? resolved.smd ?? resolved.sm;
-        case 'lg':
-            return resolved.lg ?? resolved.md ?? resolved.smd ?? resolved.sm;
-    }
-}
-
-/**
- * Format a placement value for `--*-grid-column` / `--*-grid-row`.
- *
- * Angka tunggal diteruskan APA ADANYA, bukan diubah jadi "N / span 1".
- * Terukur di halaman live 30 Agu 2026: sel produksi dengan `column={1}`
- * menghasilkan `--sm-grid-column: 1`, dan `grid-column-end`-nya `auto`.
- * Menuliskannya "1 / span 1" membuat grid-column-end jadi `span 1`, dan itu
- * terbaca beda di setiap sel halaman.
- */
-function formatPlacement(value: string | number): string {
-    const s = String(value).trim();
-    if (s === 'auto') return 'auto';
-    return s; // "1", "1/3", "1/-1" — semuanya apa adanya
-}
-
-/** Derive the `--*-cell-columns` / `--*-cell-rows` span count from a placement value. */
-function deriveSpanCount(value: string | number): number | string {
-    const s = String(value).trim();
-    if (s === 'auto') return 'auto';
-    if (s.includes('/')) {
-        const [aStr, bStr] = s.split('/');
-        const a = Number.parseInt(aStr.trim(), 10);
-        const b = Number.parseInt(bStr.trim(), 10);
-        if (Number.isNaN(a) || Number.isNaN(b)) return 'auto';
-        return b - a; // "1/3" → 2, "1/-1" → -2
-    }
-    return 1;
-}
-
-/**
- * Parse a placement value into the inclusive grid-track range [start, end] it covers,
- * resolving negative line numbers against the total track count.
- * Returns null when the value cannot be resolved (e.g. "auto").
- */
-function parseCoveredTracks(
-    value: string | number | undefined,
-    total: number,
-): [number, number] | null {
-    if (value === undefined) return null;
-    const s = String(value).trim();
-    if (s === '' || s === 'auto') return null;
-
-    const resolveLine = (n: number): number => (n < 0 ? total + 2 + n : n);
-
-    if (s.includes('/')) {
-        const [aStr, bStr] = s.split('/');
-        const aRaw = Number.parseInt(aStr.trim(), 10);
-        const bRaw = Number.parseInt(bStr.trim(), 10);
-        if (Number.isNaN(aRaw) || Number.isNaN(bRaw)) return null;
-        const start = resolveLine(aRaw);
-        const end = resolveLine(bRaw);
-        return [start, end - 1]; // grid line `end` covers tracks up to end - 1
-    }
-
-    const line = Number.parseInt(s, 10);
-    if (Number.isNaN(line)) return null;
-    const resolved = resolveLine(line);
-    return [resolved, resolved];
-}
-
-function buildGridVars(
-    columns: ResponsiveValue<number> | undefined,
-    rows: ResponsiveValue<number> | undefined,
-    height: GridHeight | undefined,
+/** `--name` for one value, `--sm-name` and so on for one per width: the stylesheet falls back to the next smaller one. */
+function toVars<T extends Placement>(
+    name: string,
+    value: ResponsiveValue<T> | undefined,
+    write: (value: T) => Placement = (given) => given,
 ): CSSProperties {
-    const cols = resolveResponsive(columns);
-    const rs = resolveResponsive(rows);
-    const vars: Record<string, string | number> = {};
-
-    // Non-responsive: use --grid-columns / --grid-rows directly.
-    if (typeof columns === 'number') {
-        vars['--grid-columns'] = columns;
-    } else if (typeof columns === 'object' && columns !== null) {
-        if (cols.sm !== undefined) vars['--sm-grid-columns'] = cols.sm;
-        if (cols.smd !== undefined) vars['--smd-grid-columns'] = cols.smd;
-        if (cols.md !== undefined) vars['--md-grid-columns'] = cols.md;
-        if (cols.lg !== undefined) vars['--lg-grid-columns'] = cols.lg;
+    const vars: Record<string, Placement> = {};
+    if (value === undefined) return vars;
+    if (!isPerWidth(value)) return { [`--${name}`]: write(value) } as CSSProperties;
+    for (const width of ['sm', 'smd', 'md', 'lg'] as const) {
+        const given = value[width];
+        if (given !== undefined) vars[`--${width}-${name}`] = write(given);
     }
-
-    if (typeof rows === 'number') {
-        vars['--grid-rows'] = rows;
-    } else if (typeof rows === 'object' && rows !== null) {
-        if (rs.sm !== undefined) vars['--sm-grid-rows'] = rs.sm;
-        if (rs.smd !== undefined) vars['--smd-grid-rows'] = rs.smd;
-        if (rs.md !== undefined) vars['--md-grid-rows'] = rs.md;
-        if (rs.lg !== undefined) vars['--lg-grid-rows'] = rs.lg;
-    }
-
-    // Height
-    if (height === 'fit-content') {
-        vars['--sm-height'] = 'fit-content';
-    } else if (height === 'preserve-aspect-ratio') {
-        vars['--sm-height'] = 'calc(var(--width) / var(--grid-columns) * var(--grid-rows))';
-    }
-
-    return vars as CSSProperties;
+    return vars;
 }
 
-/** Emit `--*-grid-{axis}` placement vars for one axis (or `auto` when unset). */
-function emitPlacementVars(
-    value: ResponsiveValue<string | number> | undefined,
-    axis: 'grid-row' | 'grid-column',
-    vars: Record<string, string | number>,
-): void {
-    if (value === undefined) {
-        vars[`--sm-${axis}`] = 'auto';
-        return;
-    }
-    const resolved = resolveResponsive(value);
-    for (const bp of ['sm', 'smd', 'md', 'lg'] as const) {
-        const v = resolved[bp];
-        if (v !== undefined) vars[`--${bp}-${axis}`] = formatPlacement(v);
-    }
+/** A number is a line and covers one track; below 0 it is the line where it ends. Text goes through as it is. */
+function writePlacement(value: Placement): string {
+    if (typeof value === 'number') return value < 0 ? `span 1 / ${value}` : `${value} / span 1`;
+    return value.trim();
 }
 
-/** Emit `--*-cell-{axis}` span-count vars for one axis (or `auto` when unset). */
-function emitSpanCountVars(
-    value: ResponsiveValue<string | number> | undefined,
-    axis: 'cell-rows' | 'cell-columns',
-    vars: Record<string, string | number>,
-): void {
-    if (value === undefined) {
-        vars[`--sm-${axis}`] = 'auto';
-        return;
-    }
-    const resolved = resolveResponsive(value);
-    for (const bp of ['sm', 'smd', 'md', 'lg'] as const) {
-        const v = resolved[bp];
-        if (v !== undefined) vars[`--${bp}-${axis}`] = deriveSpanCount(v);
-    }
+/** How many tracks a placement covers: "1/3" are 2. */
+function countTracks(value: Placement): Placement {
+    if (value === 'auto') return value;
+    const [start, end] = String(value).split('/').map(Number);
+    if (end === undefined) return 1;
+    return Number.isNaN(end - start) ? 'auto' : end - start;
 }
 
-function buildCellVars(
-    column: ResponsiveValue<string | number> | undefined,
-    row: ResponsiveValue<string | number> | undefined,
-): CSSProperties {
-    const vars: Record<string, string | number> = {};
-    // Order mirrors Geist: grid-row → grid-column → cell-rows → cell-columns.
-    emitPlacementVars(row, 'grid-row', vars);
-    emitPlacementVars(column, 'grid-column', vars);
-    emitSpanCountVars(row, 'cell-rows', vars);
-    emitSpanCountVars(column, 'cell-columns', vars);
-    return vars as CSSProperties;
+/* ---- Guides ---- */
+
+const WIDTHS = ['xs', 'sm', 'smd', 'md', 'lg'] as const;
+type Width = (typeof WIDTHS)[number];
+
+/** What counts at a width, with the fallbacks of the stylesheet. */
+function at<T>(value: ResponsiveValue<T> | undefined, width: Width): T | undefined {
+    if (value === undefined || !isPerWidth(value)) return value;
+    const { sm, smd, md, lg } = value;
+    return { xs: sm, sm, smd: smd ?? md ?? sm, md: md ?? smd ?? sm, lg: lg ?? md ?? smd ?? sm }[width];
 }
 
-// ---- Guides ----
-
-interface SolidCellSpec {
-    column?: ResponsiveValue<string | number>;
-    row?: ResponsiveValue<string | number>;
+/** First and last track that a placement covers among `total`. `null` when only the browser knows. */
+function getTracks(value: Placement | undefined, total: number): [number, number] | null {
+    const lines = String(value)
+        .split('/')
+        .map((line) => Number.parseInt(line, 10))
+        .map((line) => (line < 0 ? total + 2 + line : line));
+    if (lines.some(Number.isNaN)) return null;
+    const [start, end = start + 1] = lines;
+    // See `writePlacement`. In production the guides run through such a cell.
+    if (typeof value === 'number' && value < 0) return [start - 1, start - 1];
+    return [start, end - 1];
 }
 
-interface SolidRegion {
-    /** first covered column track */
-    c1: number;
-    /** last covered column track */
-    c2: number;
-    /** first covered row track */
-    r1: number;
-    /** last covered row track */
-    r2: number;
+interface Area {
+    columns: [number, number];
+    rows: [number, number];
 }
 
-/** Resolve each solid cell into its covered track region at a given breakpoint. */
-function computeSolidRegions(
-    solidCells: SolidCellSpec[],
-    bp: Breakpoint,
-    columns: number,
-    rows: number,
-): SolidRegion[] {
-    const regions: SolidRegion[] = [];
-    for (const cell of solidCells) {
-        const colValue = resolveAtBreakpoint(resolveResponsive(cell.column), bp);
-        const rowValue = resolveAtBreakpoint(resolveResponsive(cell.row), bp);
-        const colTracks = parseCoveredTracks(colValue, columns);
-        const rowTracks = parseCoveredTracks(rowValue, rows);
-        if (colTracks && rowTracks) {
-            regions.push({ c1: colTracks[0], c2: colTracks[1], r1: rowTracks[0], r2: rowTracks[1] });
-        }
-    }
-    return regions;
+interface GuidesProps {
+    columns: number;
+    rows: number;
+    /** What the solid cells cover: no guide runs through there. */
+    areas: Area[];
 }
 
-/**
- * Generate one set of guide cells for a grid of `columns` × `rows`.
- * Interior borders of `solid` regions are removed so the cell occludes the guides behind it.
- */
-function generateGuideSet(
-    columns: number,
-    rows: number,
-    hideGuides: HideGuides | undefined,
-    solids: SolidRegion[],
-    bpClass?: string,
-): ReactNode[] {
-    const guides: ReactNode[] = [];
-
-    for (let y = 1; y <= rows; y++) {
-        for (let x = 1; x <= columns; x++) {
-            const guideStyle: CSSProperties & Record<string, string | number> = {
-                '--x': x,
-                '--y': y,
-            };
-
-            // Edges of the grid are drawn by the system border, not the guide.
-            let removeRight = x === columns;
-            let removeBottom = y === rows;
-
-            if (hideGuides === 'row' || hideGuides === 'both') removeBottom = true;
-            if (hideGuides === 'column' || hideGuides === 'both') removeRight = true;
-
-            // Clip interior guides overlapped by solid cells.
-            for (const s of solids) {
-                if (x >= s.c1 && x <= s.c2 - 1 && y >= s.r1 && y <= s.r2) removeRight = true;
-                if (y >= s.r1 && y <= s.r2 - 1 && x >= s.c1 && x <= s.c2) removeBottom = true;
-            }
-
-            if (removeRight) guideStyle.borderRight = 'none';
-            if (removeBottom) guideStyle.borderBottom = 'none';
-
-            guides.push(
-                <div
-                    key={`${x}-${y}`}
-                    aria-hidden="true"
-                    className={bpClass ? cn(styles.guide, bpClass) : styles.guide}
-                    style={guideStyle}
-                />,
-            );
-        }
-    }
-
-    return guides;
-}
-
-/** Collect the placement specs of all `solid` GridCell children. */
-function collectSolidCells(children: ReactNode): SolidCellSpec[] {
-    const solids: SolidCellSpec[] = [];
-    Children.forEach(children, (child) => {
-        if (!isValidElement<GridCellProps>(child)) return;
-        if (child.type !== GridCell) return;
-        const { solid, column, row } = child.props;
-        if (solid && column !== undefined && row !== undefined) {
-            solids.push({ column, row });
-        }
-    });
-    return solids;
+/** The lines of a grid, one element per cell with a line on its right and one below. */
+function Guides({
+    columns,
+    rows,
+    areas,
+    hideGuides,
+    className,
+}: GuidesProps & Pick<GridProps, 'hideGuides' | 'className'>) {
+    const covers = ([first, last]: [number, number], track: number) => track >= first && track <= last;
+    return (
+        <div aria-hidden="true" className={styles.guides} data-grid-guides="true">
+            {Array.from({ length: columns * rows }, (_, index) => {
+                const x = (index % columns) + 1;
+                const y = Math.floor(index / columns) + 1;
+                const hasNoneRight =
+                    // The frame of the system draws the last ones.
+                    x === columns ||
+                    hideGuides === 'column' ||
+                    areas.some((area) => covers(area.rows, y) && covers(area.columns, x) && covers(area.columns, x + 1));
+                const hasNoneBelow =
+                    y === rows ||
+                    hideGuides === 'row' ||
+                    areas.some((area) => covers(area.columns, x) && covers(area.rows, y) && covers(area.rows, y + 1));
+                return (
+                    <div
+                        key={index}
+                        aria-hidden="true"
+                        className={cn(styles.guide, className)}
+                        style={
+                            {
+                                '--x': x,
+                                '--y': y,
+                                borderRight: hasNoneRight ? 'none' : undefined,
+                                borderBottom: hasNoneBelow ? 'none' : undefined,
+                            } as CSSProperties
+                        }
+                    />
+                );
+            })}
+        </div>
+    );
 }
 
 // ---- Components ----
@@ -470,14 +273,21 @@ GridSystem.displayName = 'Grid.System';
  * Grid.Cell — A cell within the grid.
  */
 export const GridCell = forwardRef<HTMLDivElement, GridCellProps>(
-    ({ children, className, column, row, solid: _solid, style, ...props }, ref) => {
-        const cellVars = buildCellVars(column, row);
+    ({ children, className, column = 'auto', row = 'auto', solid: _solid, style, ...props }, ref) => {
+        const rows = isPerWidth(row) ? row : { sm: row };
+        const columns = isPerWidth(column) ? column : { sm: column };
 
         return (
             <div
                 ref={ref}
                 className={cn(styles.block, className)}
-                style={{ ...cellVars, ...style }}
+                style={{
+                    ...toVars('grid-row', rows, writePlacement),
+                    ...toVars('grid-column', columns, writePlacement),
+                    ...toVars('cell-rows', rows, countTracks),
+                    ...toVars('cell-columns', columns, countTracks),
+                    ...style,
+                }}
                 data-grid-cell=""
                 {...props}
             >
@@ -489,86 +299,108 @@ export const GridCell = forwardRef<HTMLDivElement, GridCellProps>(
 
 GridCell.displayName = 'Grid.Cell';
 
-/**
- * Grid — The grid section.
- */
+/** A crosshair (+) where two lines of the grid meet. Goes among the cells of a `Grid`. */
+export const GridCross = forwardRef<HTMLDivElement, GridCrossProps>(
+    ({ row, column, className, style, ...props }, ref) => (
+        <div
+            ref={ref}
+            className={cn(styles.cross, className)}
+            data-grid-cross=""
+            style={{ ...style, ...toVars('cross-row', row), ...toVars('cross-column', column) }}
+            {...props}
+        >
+            <div
+                className={styles.crossLine}
+                style={{
+                    width: 'var(--cross-half-size)',
+                    height: 'var(--cross-size)',
+                    borderRightWidth: 'var(--guide-width)',
+                }}
+            />
+            <div
+                className={styles.crossLine}
+                style={{
+                    width: 'var(--cross-size)',
+                    height: 'var(--cross-half-size)',
+                    borderBottomWidth: 'var(--guide-width)',
+                }}
+            />
+        </div>
+    ),
+);
+
+GridCross.displayName = 'Grid.Cross';
+
+/** The page around one or more grid systems: its background, and the space above and below. */
+export const GridPage = forwardRef<HTMLDivElement, GridPageProps>(
+    ({ children, banner, removePaddingY, removeBottomMargin, className, style, ...props }, ref) => (
+        <div
+            ref={ref}
+            className={cn(
+                styles.page,
+                !removePaddingY && styles.pagePadding,
+                Boolean(banner) && styles.pageBanner,
+                className,
+            )}
+            data-version="v1"
+            style={{ ...style, marginBottom: removeBottomMargin ? '-1px' : style?.marginBottom }}
+            {...props}
+        >
+            {banner}
+            {children}
+        </div>
+    ),
+);
+
+GridPage.displayName = 'Grid.Page';
+
+/** A grid with visible lines. Its children are `GridCell`s and `GridCross`es. */
 const GridRoot = forwardRef<HTMLElement, GridProps>(
-    ({ children, className, columns, rows, height = 'fit-content', hideGuides, useContainer, crosses, style, ...props }, ref) => {
-        const gridVars = buildGridVars(columns, rows, height);
-
-        // Crosshair (+) markers — mirrors Geist's `data-grid-cross` elements.
-        const crossNodes: ReactNode = crosses?.length
-            ? crosses.map((c, i) => (
-                  <div
-                      key={`cross-${i}`}
-                      className={styles.cross}
-                      data-grid-cross=""
-                      style={{ '--cross-row': c.row, '--cross-column': c.column } as CSSProperties}
-                  >
-                      <div
-                          className={styles.crossLine}
-                          style={{ width: 'var(--cross-half-size)', height: 'var(--cross-size)', borderRightWidth: 'var(--guide-width)' }}
-                      />
-                      <div
-                          className={styles.crossLine}
-                          style={{ width: 'var(--cross-size)', height: 'var(--cross-half-size)', borderBottomWidth: 'var(--guide-width)' }}
-                      />
-                  </div>
-              ))
-            : null;
-
-        const columnsIsResponsive = typeof columns === 'object' && columns !== null;
-        const rowsIsResponsive = typeof rows === 'object' && rows !== null;
-        const isResponsive = columnsIsResponsive || rowsIsResponsive;
-
-        const solidCells = collectSolidCells(children);
-
-        let guides: ReactNode = null;
-        if (hideGuides === true) {
-            /* No guides element at all, as production does for `hideGuides`. */
-        } else if (isResponsive) {
-            const colResolved = resolveResponsive(columns);
-            const rowResolved = resolveResponsive(rows);
-            guides = GUIDE_BREAKPOINTS.map((bp) => {
-                const colCount = resolveAtBreakpoint(colResolved, bp);
-                const rowCount = resolveAtBreakpoint(rowResolved, bp);
-                if (!colCount || !rowCount || colCount <= 0 || rowCount <= 0) return null;
-                const solids = computeSolidRegions(solidCells, bp, colCount, rowCount);
-                return (
-                    <div
-                        key={bp}
-                        aria-hidden="true"
-                        className={styles.guides}
-                        data-grid-guides="true"
-                    >
-                        {generateGuideSet(colCount, rowCount, hideGuides, solids, GUIDE_BREAKPOINT_CLASS[bp])}
-                    </div>
-                );
+    ({ children, className, columns, rows, height = 'fit-content', hideGuides, useContainer, style, ...props }, ref) => {
+        const solidCells = Children.toArray(children)
+            .filter((child) => isValidElement<GridCellProps>(child))
+            .map(({ props: cell }) => cell)
+            .filter(({ solid }) => solid);
+        const perWidth = WIDTHS.map((width): GuidesProps => {
+            const columnCount = at(columns, width) ?? 0;
+            const rowCount = at(rows, width) ?? 0;
+            const areas = solidCells.flatMap((cell) => {
+                const covered = getTracks(at(cell.column, width), columnCount);
+                const coveredRows = getTracks(at(cell.row, width), rowCount);
+                return covered && coveredRows ? [{ columns: covered, rows: coveredRows }] : [];
             });
-        } else {
-            const colCount = typeof columns === 'number' ? columns : 0;
-            const rowCount = typeof rows === 'number' ? rows : 0;
-            if (colCount > 0 && rowCount > 0) {
-                const solids = computeSolidRegions(solidCells, 'sm', colCount, rowCount);
-                guides = (
-                    <div aria-hidden="true" className={styles.guides} data-grid-guides="true">
-                        {generateGuideSet(colCount, rowCount, hideGuides, solids)}
-                    </div>
-                );
-            }
-        }
+            return { columns: columnCount, rows: rowCount, areas };
+        });
+        const isSameEverywhere = new Set(perWidth.map((guides) => JSON.stringify(guides))).size === 1;
 
         return (
             <section
                 ref={ref}
                 className={cn(styles.grid, useContainer && styles.useContainer, className)}
-                style={{ ...gridVars, ...style }}
+                style={
+                    {
+                        ...toVars('grid-columns', columns),
+                        ...toVars('grid-rows', rows),
+                        '--sm-height':
+                            height === 'fit-content'
+                                ? height
+                                : 'calc(var(--width) / var(--grid-columns) * var(--grid-rows))',
+                        ...style,
+                    } as CSSProperties
+                }
                 data-grid=""
                 {...props}
             >
                 {children}
-                {crossNodes}
-                {guides}
+                {hideGuides !== true &&
+                    (isSameEverywhere ? perWidth.slice(0, 1) : perWidth).map((guides, index) => (
+                        <Guides
+                            key={WIDTHS[index]}
+                            {...guides}
+                            className={isSameEverywhere ? undefined : styles[`${WIDTHS[index]}Guide`]}
+                            hideGuides={hideGuides}
+                        />
+                    ))}
             </section>
         );
     },
