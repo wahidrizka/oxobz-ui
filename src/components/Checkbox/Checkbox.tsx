@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
+import { useResetValue } from '../../utils/use-reset-value';
 import { useLayoutEffect } from '../../utils/use-layout-effect';
 import { Label } from '../Label';
 import styles from './Checkbox.module.css';
@@ -123,6 +124,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         // it on every click: put it back once React has handled the change.
         const inputRef = useRef<HTMLInputElement | null>(null);
         const indeterminateRef = useRef(indeterminate);
+        useResetValue(inputRef, rest.checked);
 
         useLayoutEffect(() => {
             indeterminateRef.current = indeterminate;

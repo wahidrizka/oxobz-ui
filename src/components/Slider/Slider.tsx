@@ -3,6 +3,7 @@
 import {
     forwardRef,
     useCallback,
+    useEffect,
     useRef,
     useState,
     type ChangeEvent,
@@ -11,7 +12,7 @@ import {
     type KeyboardEvent,
     type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { useObjectRef } from 'react-aria';
+import { mergeProps, useObjectRef } from 'react-aria';
 import { Input } from '../Input';
 import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
@@ -133,6 +134,8 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
             showStartInput = false,
             showEndInput = false,
             name,
+            'aria-label': ariaLabel,
+            'aria-labelledby': ariaLabelledBy,
             'data-version': dataVersion = 'v1',
             ...rest
         },
@@ -151,6 +154,15 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
 
         const isControlled = value !== undefined;
         const currentValues = value ?? internalValues;
+
+        // Like any other field, back to the first value when the form is reset.
+        useEffect(() => {
+            const form = rootRef.current?.closest('form');
+            if (!form || isControlled) return;
+            const reset = () => setInternalValues(defaultValue ?? [min]);
+            form.addEventListener('reset', reset);
+            return () => form.removeEventListener('reset', reset);
+        }, [rootRef, isControlled, defaultValue, min]);
 
         /* ---- value math ---- */
         const getPercent = useCallback(
@@ -302,6 +314,7 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
                 <div className={styles.sliderWrapper}>
                     {showStartInput && (
                         <Input
+                            aria-label={getThumbLabel(0, currentValues.length) ?? ariaLabel ?? 'Value'}
                             disabled={disabled}
                             onChange={handleInputChange(0)}
                             size="small"
@@ -310,7 +323,11 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
                     )}
 
                     <span
-                        {...rest}
+                        {...mergeProps(rest, {
+                            onPointerDown: handlePointerDown,
+                            onPointerMove: handlePointerMove,
+                            onPointerUp: handlePointerUp,
+                        })}
                         aria-disabled={disabled ? 'true' : 'false'}
                         className={cn(
                             styles.root,
@@ -321,9 +338,6 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
                         data-oxobz-slider=""
                         data-version={dataVersion}
                         dir="ltr"
-                        onPointerDown={handlePointerDown}
-                        onPointerMove={handlePointerMove}
-                        onPointerUp={handlePointerUp}
                         ref={rootRef}
                         {...disabledAttr}
                     >
@@ -357,10 +371,13 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
                                         aria-disabled={
                                             disabled ? 'true' : undefined
                                         }
-                                        aria-label={getThumbLabel(
-                                            index,
-                                            currentValues.length,
-                                        )}
+                                        aria-label={
+                                            getThumbLabel(index, currentValues.length) ??
+                                            ariaLabel
+                                        }
+                                        aria-labelledby={
+                                            currentValues.length > 1 ? undefined : ariaLabelledBy
+                                        }
                                         aria-orientation="horizontal"
                                         aria-valuemax={max}
                                         aria-valuemin={min}
@@ -384,6 +401,7 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
                                         {...disabledAttr}
                                     />
                                     <input
+                                        disabled={disabled}
                                         name={name}
                                         readOnly
                                         style={{ display: 'none' }}
@@ -396,6 +414,11 @@ const Slider = forwardRef<HTMLSpanElement, SliderProps>(
 
                     {showEndInput && (
                         <Input
+                            aria-label={
+                                getThumbLabel(currentValues.length - 1, currentValues.length) ??
+                                ariaLabel ??
+                                'Value'
+                            }
                             disabled={disabled}
                             onChange={handleInputChange(
                                 currentValues.length - 1,

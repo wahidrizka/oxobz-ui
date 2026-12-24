@@ -537,4 +537,18 @@ describe('ChoiceboxGroup — exports', () => {
     it('Item has displayName "ChoiceboxGroup.Item"', () => {
         expect(ChoiceboxGroup.Item.displayName).toBe('ChoiceboxGroup.Item');
     });
+
+    it('tells the group as well when an item has its own onChange', () => {
+        const onGroup = vi.fn();
+        const onItem = vi.fn();
+        render(
+            <ChoiceboxGroup label="Plan" onChange={onGroup} type="radio" value="a">
+                <ChoiceboxGroup.Item title="Pro" value="a" />
+                <ChoiceboxGroup.Item onChange={onItem} title="Team" value="b" />
+            </ChoiceboxGroup>,
+        );
+        fireEvent.click(screen.getByRole('radio', { name: 'Team' }));
+        expect(onItem).toHaveBeenCalledOnce();
+        expect(onGroup).toHaveBeenCalledWith('b');
+    });
 });

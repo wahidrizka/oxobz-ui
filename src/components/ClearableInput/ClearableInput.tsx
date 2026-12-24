@@ -9,7 +9,6 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { cn } from '../../utils/cn';
-import { useDisabled } from '../../utils/disabled-context';
 import { useLayoutEffect } from '../../utils/use-layout-effect';
 import { Input, type InputProps } from '../Input';
 import { Kbd } from '../Kbd';
@@ -82,7 +81,6 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
     ) => {
         const inputRef = useRef<HTMLInputElement>(null);
         useImperativeHandle(ref, () => inputRef.current!, []);
-        const isDisabled = useDisabled() || disabled;
 
         const [filled, setFilled] = useState(String(defaultValue ?? '') !== '');
         const isControlled = value != null;
@@ -93,6 +91,15 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
             () => setFilled(Boolean(inputRef.current?.value)),
             [isControlled, defaultValue],
         );
+
+        // Nor what a reset of the form puts back. The event comes before the browser does it.
+        useEffect(() => {
+            const form = inputRef.current?.form;
+            if (!form) return;
+            const reset = () => setTimeout(() => setFilled(Boolean(inputRef.current?.value)));
+            form.addEventListener('reset', reset);
+            return () => form.removeEventListener('reset', reset);
+        }, []);
 
         /*
          * The field, its label and its error message get the width that the field has
@@ -183,7 +190,7 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
                 <button
                     className={styles.clearButton}
                     onClick={clear}
-                    tabIndex={isDisabled ? -1 : undefined}
+                    tabIndex={-1}
                     type="button"
                 >
                     <Kbd className={styles.clearKbd} small>

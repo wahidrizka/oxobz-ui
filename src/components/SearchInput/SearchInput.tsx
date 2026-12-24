@@ -24,7 +24,7 @@ const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
         return (
             <Field
                 // Before the rest, so that the page can name it better; on Geist it can not.
-                aria-label="Search"
+                aria-label={rest.label ? undefined : 'Search'}
                 {...rest}
                 prefix={
                     loading ? (

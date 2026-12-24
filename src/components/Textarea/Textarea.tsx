@@ -104,6 +104,10 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
                 >
                     <textarea
                         {...rest}
+                        aria-describedby={
+                            cn(rest['aria-describedby'], error ? `${textareaId}-error` : undefined) || undefined
+                        }
+                        aria-invalid={error ? true : rest['aria-invalid']}
                         autoCapitalize={autoCapitalize}
                         autoComplete={autoComplete}
                         autoCorrect={autoCorrect}

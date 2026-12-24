@@ -29,13 +29,13 @@ describe('ClearableInput', () => {
         expect(suffix()).toBeNull();
     });
 
-    it('shows a clear button, reachable with Tab, while there is text', () => {
+    it('shows a clear button while there is text, for the mouse: the keyboard has Escape', () => {
         show({ defaultValue: 'Some text' });
         expect(wrapper().className).toContain('noSuffixStyle');
         expect(suffix()).toContainElement(clearButton());
         expect(clearButton()).toHaveTextContent('Esc');
         expect(clearButton()).toHaveAttribute('type', 'button');
-        expect(clearButton()).not.toHaveAttribute('tabindex');
+        expect(clearButton()).toHaveAttribute('tabindex', '-1');
         fireEvent.change(field(), { target: { value: '' } });
         expect(suffix()).toBeNull();
     });
@@ -58,11 +58,10 @@ describe('ClearableInput', () => {
         expect(field()).toHaveValue('');
     });
 
-    it('keeps the text of a disabled field, and its button out of the tab order', () => {
+    it('keeps the text of a disabled field', () => {
         const onClear = vi.fn();
         show({ defaultValue: 'Some text', disabled: true, onClear });
         expect(field()).toBeDisabled();
-        expect(clearButton()).toHaveAttribute('tabindex', '-1');
         fireEvent.click(clearButton());
         expect(field()).toHaveValue('Some text');
         expect(onClear).not.toHaveBeenCalled();

@@ -233,4 +233,16 @@ describe('Textarea', () => {
     it('has the correct displayName', () => {
         expect(Textarea.displayName).toBe('Textarea');
     });
+
+    it('ties the message to the field and keeps the description of the page', () => {
+        render(
+            <>
+                <Textarea aria-describedby="hint" aria-label="Message" error="Too short." />
+                <p id="hint">Three words or more.</p>
+            </>,
+        );
+        const field = screen.getByRole('textbox', { name: 'Message' });
+        expect(field).toBeInvalid();
+        expect(field).toHaveAccessibleDescription('Three words or more. Too short.');
+    });
 });

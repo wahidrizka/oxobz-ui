@@ -7,7 +7,9 @@ import {
     type ReactNode,
 } from 'react';
 import { cn } from '../../utils/cn';
+import { useObjectRef } from 'react-aria';
 import { useDisabled } from '../../utils/disabled-context';
+import { useResetValue } from '../../utils/use-reset-value';
 import styles from './Toggle.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -145,6 +147,8 @@ const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
         ref,
     ) => {
         const disabled = useDisabled() || disabledProp;
+        const inputRef = useObjectRef(ref);
+        useResetValue(inputRef, checked);
 
         // Color overrides are set inline (as CSS custom properties) exactly
         // like production; the user-provided style wins over them.
@@ -171,13 +175,13 @@ const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
             >
                 {children != null && <span>{children}</span>}
                 <input
+                    data-testid="toggle/input"
                     {...rest}
-                    ref={ref}
+                    ref={inputRef}
                     type="checkbox"
                     className={cn('oxobz-sr-only', styles.input)}
                     checked={checked}
                     disabled={disabled}
-                    data-testid="toggle/input"
                 />
                 <span
                     className={cn(

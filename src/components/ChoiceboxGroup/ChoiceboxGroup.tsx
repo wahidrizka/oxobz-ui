@@ -100,6 +100,7 @@ const ChoiceboxGroupItem = forwardRef<HTMLInputElement, ChoiceboxGroupItemProps>
             disabledReason,
             id,
             interactiveContent = false,
+            onChange,
             title,
             value,
             ...rest
@@ -122,8 +123,10 @@ const ChoiceboxGroupItem = forwardRef<HTMLInputElement, ChoiceboxGroupItemProps>
                 description === null ? titleId : `${titleId} ${descriptionId}`,
             className: styles.control,
             name: group.name,
-            onChange: (event: ChangeEvent<HTMLInputElement>) =>
-                group.changeSelection(value, event.currentTarget.checked),
+            onChange: (event: ChangeEvent<HTMLInputElement>) => {
+                onChange?.(event);
+                group.changeSelection(value, event.currentTarget.checked);
+            },
             ...rest,
             checked: isChecked,
             disabled: isDisabled,

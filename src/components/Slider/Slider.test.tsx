@@ -313,4 +313,32 @@ describe('Slider', () => {
     it('has the correct displayName', () => {
         expect(Slider.displayName).toBe('Slider');
     });
+
+    it('names the thumb and the number box after the slider', () => {
+        const { rerender } = render(<Slider aria-label="Volume" showEndInput value={[50]} />);
+        expect(screen.getByRole('slider', { name: 'Volume' })).toBeInTheDocument();
+        expect(screen.getByRole('textbox', { name: 'Volume' })).toBeInTheDocument();
+        rerender(<Slider aria-label="Price" showEndInput showStartInput value={[20, 50]} />);
+        expect(screen.getAllByRole('slider').map((thumb) => thumb.getAttribute('aria-label'))).toEqual([
+            'Minimum',
+            'Maximum',
+        ]);
+        expect(screen.getByRole('textbox', { name: 'Minimum' })).toBeInTheDocument();
+    });
+
+    it('goes back to its first value with the form, and sends nothing while disabled', () => {
+        const slider = (disabled: boolean) => (
+            <form data-testid="form">
+                <Slider aria-label="Volume" defaultValue={[30]} disabled={disabled} name="volume" />
+            </form>
+        );
+        const { rerender } = render(slider(false));
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        fireEvent.keyDown(screen.getByRole('slider'), { key: 'ArrowRight' });
+        expect(new FormData(form).get('volume')).toBe('31');
+        fireEvent.reset(form);
+        expect(new FormData(form).get('volume')).toBe('30');
+        rerender(slider(true));
+        expect(new FormData(form).has('volume')).toBe(false);
+    });
 });

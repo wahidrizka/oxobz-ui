@@ -368,4 +368,17 @@ describe('Toggle', () => {
     it('has the correct displayName', () => {
         expect(Toggle.displayName).toBe('Toggle');
     });
+
+    it('sends what it shows after a form was reset, as React 19 does after every action', () => {
+        const page = (checked: boolean) => (
+            <form data-testid="form">
+                <Toggle aria-label="News" checked={checked} name="news" onChange={() => {}} />
+            </form>
+        );
+        const { rerender } = render(page(false));
+        rerender(page(true));
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        form.reset();
+        expect(new FormData(form).get('news')).toBe('on');
+    });
 });

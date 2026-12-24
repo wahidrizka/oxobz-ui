@@ -2,7 +2,9 @@
 
 import { forwardRef, type InputHTMLAttributes } from 'react';
 import { cn } from '../../utils/cn';
+import { useObjectRef } from 'react-aria';
 import { useDisabled } from '../../utils/disabled-context';
+import { useResetValue } from '../../utils/use-reset-value';
 import styles from './Radio.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -45,6 +47,8 @@ const Radio = forwardRef<HTMLInputElement, RadioProps>(
         ref,
     ) => {
         const isDisabled = useDisabled() || disabled;
+        const inputRef = useObjectRef(ref);
+        useResetValue(inputRef, rest.checked);
 
         return (
             <span
@@ -60,7 +64,7 @@ const Radio = forwardRef<HTMLInputElement, RadioProps>(
                     {...rest}
                     className={cn(styles.input, 'oxobz-sr-only', inputClassName)}
                     disabled={isDisabled}
-                    ref={ref}
+                    ref={inputRef}
                     type="radio"
                 />
                 <span aria-hidden="true" className={cn(styles.icon, iconClassName)} />
