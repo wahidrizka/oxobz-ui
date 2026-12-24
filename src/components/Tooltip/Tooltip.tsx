@@ -18,7 +18,7 @@ import {
     type RefObject,
 } from 'react';
 import { Portal } from '@radix-ui/react-portal';
-import { useObjectRef } from 'react-aria';
+import { mergeProps, useObjectRef } from 'react-aria';
 import { cn } from '../../utils/cn';
 import styles from './Tooltip.module.css';
 
@@ -468,58 +468,63 @@ const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip({
             className={cn(styles.container, className)}
             data-testid="legacy/tooltip-trigger"
             data-version="v1"
-            onBlur={() => hide(FOCUS)}
-            onFocus={(event: FocusEvent<HTMLElement>) => {
-                if (hideOnClick) {
-                    hide(HOVER);
-                    event.target.blur();
-                }
-                if (event.target === triggerRef.current && sticky && !disableTriggers) {
-                    scheduleShow(FOCUS);
-                }
-            }}
-            onKeyDown={(event: ReactKeyboardEvent<HTMLElement>) => {
-                switch (event.key) {
-                    case 'Enter':
-                    case ' ':
-                        /* Space would scroll the page, which closes the box again. */
-                        if (rest.role === 'button' && event.target === event.currentTarget) {
-                            event.preventDefault();
+            // On Geist a handler of the page takes the place of ours, and the box never opens.
+            {...mergeProps(
+                {
+                    onBlur: () => hide(FOCUS),
+                    onFocus: (event: FocusEvent<HTMLElement>) => {
+                        if (hideOnClick) {
+                            hide(HOVER);
+                            event.target.blur();
                         }
-                        scheduleShow(HOVER);
-                        break;
-                    case 'Escape':
-                        hide(FOCUS);
-                        break;
-                    default:
-                }
-            }}
-            onPointerEnter={(event: ReactPointerEvent<HTMLElement>) => {
-                if (event.pointerType !== 'touch') {
-                    scheduleShow(HOVER);
-                    return;
-                }
-                if (desktopOnly) return;
-                const inner = triggerRef.current?.querySelector<
-                    HTMLAnchorElement | HTMLInputElement | HTMLButtonElement | HTMLSelectElement
-                >(INTERACTIVE);
-                const usable = inner && !('disabled' in inner && inner.disabled);
-                if (!usable && !touchStart.current) {
-                    touchStart.current = {
-                        onWindow: false,
-                        x: event.clientX,
-                        y: event.clientY,
-                    };
-                }
-            }}
-            onPointerLeave={(event: ReactPointerEvent<HTMLElement>) => {
-                if (event.pointerType !== 'touch') hideSoon(HOVER);
-            }}
+                        if (event.target === triggerRef.current && sticky && !disableTriggers) {
+                            scheduleShow(FOCUS);
+                        }
+                    },
+                    onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
+                        switch (event.key) {
+                            case 'Enter':
+                            case ' ':
+                                /* Space would scroll the page, which closes the box again. */
+                                if (rest.role === 'button' && event.target === event.currentTarget) {
+                                    event.preventDefault();
+                                }
+                                scheduleShow(HOVER);
+                                break;
+                            case 'Escape':
+                                hide(FOCUS);
+                                break;
+                            default:
+                        }
+                    },
+                    onPointerEnter: (event: ReactPointerEvent<HTMLElement>) => {
+                        if (event.pointerType !== 'touch') {
+                            scheduleShow(HOVER);
+                            return;
+                        }
+                        if (desktopOnly) return;
+                        const inner = triggerRef.current?.querySelector<
+                            HTMLAnchorElement | HTMLInputElement | HTMLButtonElement | HTMLSelectElement
+                        >(INTERACTIVE);
+                        const usable = inner && !('disabled' in inner && inner.disabled);
+                        if (!usable && !touchStart.current) {
+                            touchStart.current = {
+                                onWindow: false,
+                                x: event.clientX,
+                                y: event.clientY,
+                            };
+                        }
+                    },
+                    onPointerLeave: (event: ReactPointerEvent<HTMLElement>) => {
+                        if (event.pointerType !== 'touch') hideSoon(HOVER);
+                    },
+                },
+                rest,
+            )}
             ref={triggerRef}
             style={{ cursor, ...style }}
             tabIndex={tabIndex !== null ? tabIndex : undefined}
             type={htmlType}
-            {...rest}
         >
             {shownBits > 0 && !forceHide ? (
                 <Portal container={containerRef?.current}>

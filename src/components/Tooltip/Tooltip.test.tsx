@@ -681,4 +681,19 @@ describe('Tooltip', () => {
     it('has the correct displayName', () => {
         expect(Tooltip.displayName).toBe('Tooltip');
     });
+
+    it('still opens when the page has handlers of its own', () => {
+        vi.useFakeTimers();
+        const onPointerEnter = vi.fn();
+        render(
+            <Tooltip delay={false} onPointerEnter={onPointerEnter} text="More">
+                Here
+            </Tooltip>,
+        );
+        fireEvent.pointerEnter(screen.getByText('Here'));
+        act(() => vi.advanceTimersByTime(1000));
+        expect(onPointerEnter).toHaveBeenCalledOnce();
+        expect(screen.getByText('More')).toBeInTheDocument();
+        vi.useRealTimers();
+    });
 });
