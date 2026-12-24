@@ -2,146 +2,144 @@
 
 import {
     forwardRef,
+    type ChangeEvent,
     type CSSProperties,
+    type FocusEventHandler,
     type InputHTMLAttributes,
+    type KeyboardEvent,
+    type KeyboardEventHandler,
+    type LabelHTMLAttributes,
+    type MouseEventHandler,
     type ReactNode,
 } from 'react';
-import { cn } from '../../utils/cn';
 import { useObjectRef } from 'react-aria';
+import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
 import { useResetValue } from '../../utils/use-reset-value';
 import styles from './Toggle.module.css';
 
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
-
-/**
- * Toggle size. Default is `small` (14x28 track) — matching Geist
- * production, where the bare `<Toggle />` renders the smallest track and
- * `medium` / `large` are explicit opt-ins.
- */
+/** Size of the track: 28 x 14, 36 x 20 or 40 x 24 pixels. */
 export type ToggleSize = 'small' | 'medium' | 'large';
 
 /**
- * Custom accent color for the track/thumb. Only `amber` and `red` have
- * verified production override values, so the union is limited to those.
+ * `amber`, `amber-track-only` (with a black icon) and `red` color the track
+ * while it is off, `amber-inverted` while it is on.
  */
-export type ToggleColor = 'amber' | 'red';
+export type ToggleColor = 'amber' | 'amber-inverted' | 'amber-track-only' | 'red';
 
-/**
- * Layout order of the label relative to the switch. `label-first` (default)
- * renders the label before the switch; `switch-first` reverses them.
- */
+/** Which of the two comes first. */
 export type ToggleDirection = 'label-first' | 'switch-first';
 
-/** Casing applied to the visible label. `title` (default) capitalizes it. */
+/** `title` starts every word of the label with a capital. */
 export type ToggleLabelCasing = 'title' | 'normal';
 
-/** Thumb icons rendered per state (Geist `icon` prop shape). */
+/** What the thumb shows in either state. */
 export interface ToggleIcon {
-    /** Icon shown while the toggle is on */
     checked: ReactNode;
-    /** Icon shown while the toggle is off */
     unchecked: ReactNode;
 }
 
+type HandledByToggle =
+    | 'checked'
+    | 'disabled'
+    | 'name'
+    | 'onBlur'
+    | 'onChange'
+    | 'onClick'
+    | 'onFocus'
+    | 'onKeyDown'
+    | 'type';
+
+/** What is not listed here goes to the `<label>` around the checkbox. */
 export interface ToggleProps
     extends Omit<
-        InputHTMLAttributes<HTMLInputElement>,
-        'size' | 'color' | 'children'
+        LabelHTMLAttributes<HTMLLabelElement>,
+        'color' | 'onBlur' | 'onChange' | 'onClick' | 'onFocus' | 'onKeyDown'
     > {
-    /**
-     * On/off state. Required and controlled — own the state and update it
-     * from `onChange` (Geist production behaviour).
-     */
+    /** On or off. The state is yours: change it from `onChange`. */
     checked: boolean;
 
-    /** Size of the toggle (default: small) */
+    /** Called with the new state. */
+    onChange?: (checked: boolean) => void;
+
+    onBlur?: FocusEventHandler<HTMLInputElement>;
+    onClick?: MouseEventHandler<HTMLInputElement>;
+    onFocus?: FocusEventHandler<HTMLInputElement>;
+    onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
+
+    /** Keeps the change, and the Enter key that made it, from the elements around the toggle. */
+    stopPropagation?: boolean;
+
+    disabled?: boolean;
+
+    /** Name of the checkbox in a form. */
+    name?: string;
+
+    /** Id of the label. The checkbox gets the same one with `-input` behind it. */
+    id?: string;
+
+    /** @default 'small' */
     size?: ToggleSize;
 
-    /** Custom accent color applied via CSS variable overrides */
     color?: ToggleColor;
 
-    /** Icons rendered inside the thumb, switched on `checked` */
     icon?: ToggleIcon;
 
-    /** Order of the label relative to the switch (default: label-first) */
+    /** @default 'label-first' */
     direction?: ToggleDirection;
 
-    /** Casing of the visible label (default: title) */
+    /** @default 'title' */
     labelCasing?: ToggleLabelCasing;
 
-    /** Visible label rendered next to the switch */
-    children?: ReactNode;
+    /** Takes away a margin the page gives to every `<span>`. */
+    noMargin?: boolean;
 
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
+    /** Anything else for the checkbox itself. */
+    inputProps?: Omit<InputHTMLAttributes<HTMLInputElement>, HandledByToggle>;
+
+    /** Test id of the label. The checkbox gets the same one with `/input` behind it. */
+    'data-testid'?: string;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Custom color overrides                                             */
-/* ------------------------------------------------------------------ */
+const overrides = (off: string, on: string, icon: string, iconInLight: string): CSSProperties & Record<`--${string}`, string> => ({
+    '--unchecked-bg-color-override': `var(--ds-${off})`,
+    '--checked-bg-color-override': `var(--ds-${on})`,
+    '--thumb-fg-color-override': `var(--ds-${icon})`,
+    '--thumb-light-fg-color-override': `var(--ds-${iconInLight})`,
+});
 
-/**
- * CSS variable presets per custom color, verified against toggle.html.
- * The unchecked step differs between colors (amber-700 vs red-600), so the
- * values are stored per color rather than derived from a single formula.
- */
-const COLOR_OVERRIDES: Record<ToggleColor, Record<string, string>> = {
-    amber: {
-        '--unchecked-bg-color-override': 'var(--ds-amber-700)',
-        '--checked-bg-color-override': 'var(--ds-gray-100)',
-        '--thumb-fg-color-override': 'var(--ds-amber-100)',
-        '--thumb-light-fg-color-override': 'var(--ds-amber-1000)',
-    },
-    red: {
-        '--unchecked-bg-color-override': 'var(--ds-red-600)',
-        '--checked-bg-color-override': 'var(--ds-gray-100)',
-        '--thumb-fg-color-override': 'var(--ds-red-100)',
-        '--thumb-light-fg-color-override': 'var(--ds-red-1000)',
-    },
+const COLORS: Record<ToggleColor, CSSProperties> = {
+    amber: overrides('amber-700', 'gray-100', 'amber-100', 'amber-1000'),
+    'amber-inverted': overrides('gray-100', 'amber-700', 'gray-100', 'amber-1000'),
+    'amber-track-only': overrides('amber-700', 'gray-100', 'black', 'black'),
+    red: overrides('red-600', 'gray-100', 'red-100', 'red-1000'),
 };
 
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
-
-/**
- * Displays a boolean value. Unlike `Switch` (a segmented, radio-based control
- * for mutually exclusive options), Toggle is a single controlled checkbox
- * where ON takes effect immediately.
- *
- * Rendered DOM (Geist production structure):
- * ```html
- * <label class="wrapper titleCasing" data-oxobz-toggle="" data-version="v1"
- *        aria-label="Enable Firewall">
- *   <span>{children}</span>            <!-- only when a label is provided -->
- *   <input class="oxobz-sr-only input" type="checkbox" data-testid="toggle/input" />
- *   <span class="track [checked] [disabled]">
- *     <div class="thumb [checked] [disabled]">
- *       <div class="thumbIcon" aria-hidden="true">…icon…</div>  <!-- when icon -->
- *     </div>
- *   </span>
- * </label>
- * ```
- */
+/** A single setting that is on or off at once. For a choice between a few views use `Switch`. */
 const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
     (
         {
             checked,
-            disabled: disabledProp = false,
-            size = 'small',
-            color,
-            icon,
-            direction = 'label-first',
-            labelCasing = 'title',
             children,
             className,
+            color,
+            direction = 'label-first',
+            disabled: disabledProp,
+            icon,
+            id,
+            inputProps,
+            labelCasing = 'title',
+            name,
+            noMargin,
+            onBlur,
+            onChange,
+            onClick,
+            onFocus,
+            onKeyDown,
+            size = 'small',
+            stopPropagation,
             style,
-            'aria-label': ariaLabel,
-            'aria-labelledby': ariaLabelledby,
-            'data-version': dataVersion = 'v1',
+            'data-testid': testId,
             ...rest
         },
         ref,
@@ -150,58 +148,67 @@ const Toggle = forwardRef<HTMLInputElement, ToggleProps>(
         const inputRef = useObjectRef(ref);
         useResetValue(inputRef, checked);
 
-        // Color overrides are set inline (as CSS custom properties) exactly
-        // like production; the user-provided style wins over them.
-        const wrapperStyle: CSSProperties & Record<string, string | number> = {
-            ...(color != null ? COLOR_OVERRIDES[color] : {}),
-            ...style,
+        const toggle = (event: ChangeEvent<HTMLInputElement> | KeyboardEvent<HTMLInputElement>) => {
+            if (disabled || !onChange) return;
+            if (stopPropagation) event.stopPropagation();
+            onChange(!checked);
         };
 
         return (
             <label
+                data-testid={testId}
+                data-version="v1"
+                id={id}
+                {...rest}
                 className={cn(
                     styles.wrapper,
                     labelCasing === 'title' && styles.titleCasing,
                     direction === 'switch-first' && styles.switchFirst,
-                    size === 'medium' && styles.medium,
-                    size === 'large' && styles.large,
+                    size !== 'small' && styles[size],
+                    color && styles.colored,
                     className,
                 )}
-                style={wrapperStyle}
-                data-oxobz-toggle=""
-                data-version={dataVersion}
-                aria-label={ariaLabel}
-                aria-labelledby={ariaLabelledby}
+                // On Geist a `style` replaces the colors of `color` as a whole.
+                style={{ ...(color && COLORS[color]), ...style }}
             >
-                {children != null && <span>{children}</span>}
+                {children || children === 0 ? <span>{children}</span> : null}
                 <input
-                    data-testid="toggle/input"
-                    {...rest}
+                    data-testid={`${testId ?? 'toggle'}/input`}
+                    {...inputProps}
+                    checked={checked}
+                    className={cn('oxobz-sr-only', styles.input, inputProps?.className)}
+                    disabled={disabled}
+                    id={inputProps?.id ?? (id === undefined ? undefined : `${id}-input`)}
+                    name={name}
+                    onBlur={onBlur}
+                    onChange={toggle}
+                    onClick={onClick}
+                    onFocus={onFocus}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                            // On Geist the same key sends the form around it.
+                            if (onChange) event.preventDefault();
+                            toggle(event);
+                        }
+                        onKeyDown?.(event);
+                    }}
                     ref={inputRef}
                     type="checkbox"
-                    className={cn('oxobz-sr-only', styles.input)}
-                    checked={checked}
-                    disabled={disabled}
                 />
                 <span
                     className={cn(
                         styles.track,
+                        noMargin && styles.noMargin,
                         checked && styles.checked,
                         disabled && styles.disabled,
                     )}
                 >
-                    <div
-                        className={cn(
-                            styles.thumb,
-                            checked && styles.checked,
-                            disabled && styles.disabled,
-                        )}
-                    >
-                        {icon != null && (
+                    <div className={cn(styles.thumb, checked && styles.checked, disabled && styles.disabled)}>
+                        {icon ? (
                             <div aria-hidden="true" className={styles.thumbIcon}>
                                 {checked ? icon.checked : icon.unchecked}
                             </div>
-                        )}
+                        ) : null}
                     </div>
                 </span>
             </label>

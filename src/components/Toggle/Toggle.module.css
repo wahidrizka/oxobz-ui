@@ -1,29 +1,8 @@
 /**
- * Toggle — CSS Module (single boolean control)
- *
- * Production sources:
- * - _nextstatic/chunks/d2f6d4dcdb88e56d.css
- *   Module: toggle-module__fUrgQa — .wrapper, .toggle (→ .track here),
- *   .thumb, .thumbIcon, .input, .checked, .disabled, .medium, .large,
- *   .switchFirst, .titleCasing. Source of the medium/large checked thumb
- *   travel (--left: 16px) which the snapshot does not show.
- * - _nextstatic/component-inspect-element/toggle.html
- *   Current production DOM is the geistcn build (Tailwind arbitrary-value
- *   classes). Where the snapshot and the (older) chunk module disagree, the
- *   snapshot values win: thumb sizes 11/17/21px (was 12/18/22), unchecked
- *   track bg --ds-gray-400 (was --ds-gray-100), track border-width 0 with
- *   --ds-gray-alpha-300 (was 1px --ds-gray-alpha-400), thumb bg default
- *   --ds-background-100 (was --ds-background-200), thumb shadow / disabled
- *   colors, and the .dark-theme thumb border + bg overrides.
- *
- * Class-name mapping: production `.toggle` (the track span) is `.track` here
- * to avoid colliding with the component name.
- *
- * Var mapping: --geist-space-gap-half → --oxobz-space-gap-half,
- * --geist-secondary → --oxobz-secondary, --geist-success → --oxobz-success.
+ * Toggle. Rules read off module 456641 of Geist's live bundle (24 Dec 2026), where they are Tailwind utilities.
+ * Renamed: --geist-space-gap-half, --geist-secondary and --geist-success start with --oxobz- here.
  */
 
-/* ---- Root label (toggle-module __wrapper) ---- */
 .wrapper {
     display: inline-flex;
     position: relative;
@@ -40,29 +19,24 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-.wrapper.titleCasing {
+.titleCasing {
     text-transform: capitalize;
 }
 
-.wrapper.switchFirst {
+.switchFirst {
     flex-direction: row-reverse;
 }
 
-/* ---- Hidden checkbox (toggle-module __input) ---- */
-.input:focus-visible + .track {
-    box-shadow: var(--ds-focus-ring);
-}
+/* ---- Track ---- */
 
-/* ---- Track (toggle-module __toggle) ---- */
 .track {
     display: inline-block;
     position: relative;
-    box-sizing: border-box;
     width: 28px;
     height: 14px;
-    border-radius: 14px;
     border: 0 solid var(--ds-gray-alpha-300);
-    background: var(--unchecked-bg-color-override, var(--ds-gray-400));
+    border-radius: 14px;
+    background-color: var(--unchecked-bg-color-override, var(--ds-gray-400));
     background-clip: padding-box;
     cursor: pointer;
     transition-property: background, border-color;
@@ -70,26 +44,10 @@
     transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 }
 
-.track.checked {
-    background: var(--checked-bg-color-override, var(--oxobz-success));
-    background-clip: border-box;
+.track.noMargin {
+    margin: 0;
 }
 
-/* ---- Disabled track (toggle-module __disabled) ---- */
-.track.disabled {
-    cursor: not-allowed;
-    background: var(--ds-gray-200);
-    border-color: var(--ds-gray-200);
-    background-clip: padding-box;
-}
-
-.track.disabled.checked {
-    background: var(--ds-gray-500);
-    border-color: var(--ds-gray-500);
-    background-clip: border-box;
-}
-
-/* ---- Track sizes (toggle-module __medium / __large) ---- */
 .medium .track {
     width: 36px;
     height: 20px;
@@ -100,34 +58,53 @@
     height: 24px;
 }
 
-/* ---- Thumb (toggle-module __thumb) ---- */
+.track.checked,
+.colored .track {
+    background-clip: border-box;
+}
+
+.track.checked {
+    background-color: var(--checked-bg-color-override, var(--oxobz-success));
+}
+
+.track.disabled {
+    border-color: var(--ds-gray-200);
+    background-color: var(--ds-gray-200);
+    cursor: not-allowed;
+}
+
+.track.disabled.checked {
+    border-color: var(--ds-gray-500);
+    background-color: var(--ds-gray-500);
+}
+
+/* Geist means to show this ring, but writes it as the color of another one. That is no valid
+   shadow, and the keyboard focus cannot be seen there. */
+.input:focus-visible + .track {
+    box-shadow: var(--ds-focus-ring);
+}
+
+/* ---- Thumb ---- */
+
 .thumb {
     position: absolute;
     top: 50%;
     left: 1.5px;
-    box-sizing: border-box;
     width: 11px;
     height: 11px;
     border-radius: 50%;
-    border: 0 solid transparent;
-    background: var(--thumb-unchecked-bg-color-override, var(--ds-background-100));
-    box-shadow: 0 0 3px -1px rgba(0, 0, 0, 0.24), 0 0 0.5px rgba(0, 0, 0, 0.16),
+    background-color: var(--thumb-unchecked-bg-color-override, var(--ds-background-100));
+    box-shadow:
+        0 0 3px -1px rgba(0, 0, 0, 0.24),
+        0 0 0.5px rgba(0, 0, 0, 0.16),
         -0.5px 2px 3px -2px rgba(0, 0, 0, 0.36);
     cursor: pointer;
-    transform: translate(var(--thumb-x, 0px), -50%);
-    transition-property: transform;
+    translate: 0 -50%;
+    transition-property: transform, translate, scale, rotate;
     transition-duration: 150ms;
-    /* Terukur di halaman live Toggle: cubic-bezier(0.4, 0, 0.2, 1), yaitu nilai
-       kelas Tailwind `ease-in-out`, bukan kata kunci CSS bernama sama. */
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.thumb.checked {
-    --thumb-x: 14px;
-    background: var(--ds-background-100);
-}
-
-/* ---- Thumb sizes (toggle-module __medium / __large + __thumb) ---- */
 .medium .thumb {
     width: 17px;
     height: 17px;
@@ -138,24 +115,27 @@
     height: 21px;
 }
 
-/* Medium and large share the same checked travel (chunk: --left: 16px). */
-.medium .thumb.checked,
-.large .thumb.checked {
-    --thumb-x: 16px;
+.thumb.checked {
+    background-color: var(--ds-background-100);
+    translate: 14px -50%;
 }
 
-/* ---- Disabled thumb (toggle-module __disabled + __thumb) ---- */
+.medium .thumb.checked,
+.large .thumb.checked {
+    translate: 16px -50%;
+}
+
 .thumb.disabled {
-    box-shadow: none;
     border-color: transparent;
-    background: var(--thumb-unchecked-bg-color-override, var(--ds-background-200));
+    background-color: var(--thumb-unchecked-bg-color-override, var(--ds-background-200));
+    box-shadow: none;
+    cursor: not-allowed;
 }
 
 .thumb.disabled.checked {
-    background: var(--ds-gray-100);
+    background-color: var(--ds-gray-100);
 }
 
-/* ---- Thumb icon (toggle-module __thumbIcon) ---- */
 .thumbIcon {
     display: flex;
     justify-content: center;
@@ -165,38 +145,60 @@
     color: var(--thumb-light-fg-color-override, var(--ds-gray-900));
 }
 
-/* ---- Dark theme overrides (snapshot: dark-theme:* variants) ---- */
-:global(.dark-theme) .track.disabled.checked {
-    background: var(--ds-gray-400);
+.disabled .thumbIcon {
+    color: var(--ds-gray-700);
+}
+
+/* ---- Dark ---- */
+
+:is(:global(.dark-theme), :global(.dark), :global(.invert-theme)) .track.disabled.checked {
     border-color: var(--ds-gray-alpha-100);
+    background-color: var(--ds-gray-400);
 }
 
-:global(.dark-theme) .thumb {
+:is(:global(.dark-theme), :global(.dark), :global(.invert-theme)) .thumb {
     border: 1px solid var(--ds-gray-alpha-600);
-    background: var(--thumb-unchecked-bg-color-override, hsla(var(--ds-gray-1000-value), 0.84));
+    background-color: var(--thumb-unchecked-bg-color-override, hsla(var(--ds-gray-1000-value), 0.84));
 }
 
-:global(.dark-theme) .thumb.checked {
-    background: hsla(var(--ds-gray-1000-value), 0.84);
+:is(:global(.dark-theme), :global(.dark), :global(.invert-theme)) .thumb.checked {
+    background-color: hsla(var(--ds-gray-1000-value), 0.84);
 }
 
-:global(.dark-theme) .thumb.disabled {
+:is(:global(.dark-theme), :global(.dark), :global(.invert-theme)) .thumb.disabled {
     border-color: transparent;
-    background: var(--ds-gray-500);
+    background-color: var(--ds-gray-500);
 }
 
-:global(.dark-theme) .thumb.disabled.checked {
-    background: var(--ds-gray-600);
+:is(:global(.dark-theme), :global(.dark), :global(.invert-theme)) .thumb.disabled.checked {
+    background-color: var(--ds-gray-600);
 }
 
-:global(.dark-theme) .thumbIcon {
+:is(:global(.dark-theme), :global(.dark), :global(.invert-theme)) .thumbIcon {
     color: var(--thumb-fg-color-override, var(--ds-background-100));
 }
+
+:global(.dark-theme) .disabled .thumbIcon {
+    color: var(--ds-gray-200);
+}
+
+:global(.dark-theme) .disabled.checked .thumbIcon {
+    color: var(--ds-gray-500);
+}
+
+:is(:global(.dark), :global(.invert-theme)) .disabled .thumbIcon {
+    color: var(--ds-gray-900);
+}
+
+:is(:global(.dark), :global(.invert-theme)) .disabled.checked .thumbIcon {
+    color: var(--ds-gray-700);
+}
+
+/* ---- High contrast ---- */
 
 @media (forced-colors: active) {
     .track {
         outline: 1px solid CanvasText;
-        outline-offset: 0;
     }
 
     .input:disabled + .track {
