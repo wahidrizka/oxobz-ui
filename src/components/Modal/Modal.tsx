@@ -3,512 +3,592 @@
 import {
     createContext,
     forwardRef,
-    useCallback,
     useContext,
     useEffect,
     useId,
     useMemo,
     useRef,
     useState,
+    type CSSProperties,
+    type ElementType,
     type HTMLAttributes,
+    type KeyboardEvent as ReactKeyboardEvent,
     type ReactNode,
+    type RefObject,
 } from 'react';
-import { createPortal } from 'react-dom';
-import { useObjectRef } from 'react-aria';
+import { Drawer as BaseDrawer } from '@base-ui/react';
+import { Portal } from '@radix-ui/react-portal';
+import { mergeRefs } from 'react-aria';
 import { cn } from '../../utils/cn';
+import { useDialogContainer } from '../../utils/dialog-context';
+import { useSight } from '../../utils/phase';
 import { useScrollLock } from '../../utils/scroll-lock';
 import { useHydrating } from '../../utils/use-hydrating';
-import { Button, type ButtonProps, type ButtonVariant } from '../Button';
+import { useIsMobile } from '../../utils/use-is-mobile';
+import { useLayoutEffect } from '../../utils/use-layout-effect';
+import { Button, type ButtonProps } from '../Button';
+import { findWayBack, FocusTrap, rememberOpener } from './FocusTrap';
+import { InModalContext } from './in-modal-context';
+import { isOverModal, isUnderModal, pushModal } from './layers';
 import styles from './Modal.module.css';
 
-/* ------------------------------------------------------------------ */
-/*  Motion constants (from src/tokens/motion.css)                     */
-/* ------------------------------------------------------------------ */
-
-/** --ds-motion-overlay-duration — enter/exit transition length. */
-const OVERLAY_DURATION_MS = 300;
-/** --ds-motion-overlay-scale — closed-state scale for the dialog. */
-const OVERLAY_SCALE = 0.95;
-
-/* ------------------------------------------------------------------ */
-/*  Focus helpers                                                     */
-/* ------------------------------------------------------------------ */
-
-const FOCUSABLE_SELECTOR = [
-    'a[href]',
-    'button:not([disabled])',
-    'textarea:not([disabled])',
-    'input:not([disabled]):not([type="hidden"])',
-    'select:not([disabled])',
-    '[tabindex]:not([tabindex="-1"])',
-].join(',');
-
-/**
- * A field whose list is open. cmdk calls its field expanded at all times, so there the state of the
- * popover around it tells.
+/*
+ * Port of production's Modal, read from the live bundle of vercel.com/geist/modal on 24 Dec 2026
+ * (modules 43074, 979565, 37616, 720307, 967237, 126355 and 933013; the inset is in the page's
+ * own chunk).
  */
-const OPEN_LIST_SELECTOR =
-    '[role="combobox"][aria-expanded="true"]:not([cmdk-input]), [cmdk-input][data-state="open"]';
-
-/** The open modals, the last one on top. Only that one listens to the keyboard. */
-const openModals: (HTMLElement | null)[] = [];
-
-/** What had the focus when each modal opened. */
-const openers = new WeakMap<Element, HTMLElement | null>();
-
-/** Tab stops at the checked radio of a group and passes the others by. */
-const isOtherRadio = (el: HTMLElement) =>
-    el instanceof HTMLInputElement &&
-    el.type === 'radio' &&
-    !el.checked &&
-    Array.from(document.getElementsByName(el.name)).some(
-        (other) => other instanceof HTMLInputElement && other.checked && other.form === el.form,
-    );
-
-/** Ordered list of focusable elements inside `container`. */
-function getFocusable(container: HTMLElement | null): HTMLElement[] {
-    if (!container) return [];
-    return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-        (el) =>
-            !el.hasAttribute('disabled') &&
-            el.getAttribute('aria-hidden') !== 'true' &&
-            el.tabIndex >= 0 &&
-            !el.closest('[inert]') &&
-            el.checkVisibility?.() !== false &&
-            !isOtherRadio(el),
-    );
-}
-
-/** Keeps Tab / Shift+Tab cycling within `container` (focus trap). */
-function trapTabKey(event: KeyboardEvent, container: HTMLElement | null): void {
-    if (!container) return;
-    const focusable = getFocusable(container);
-    if (focusable.length === 0) {
-        event.preventDefault();
-        return;
-    }
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const active = document.activeElement;
-
-    if (event.shiftKey) {
-        if (active === first || !container.contains(active)) {
-            event.preventDefault();
-            last.focus();
-        }
-    } else if (active === last || !container.contains(active)) {
-        event.preventDefault();
-        first.focus();
-    }
-}
-
-/* ------------------------------------------------------------------ */
-/*  Context                                                           */
-/* ------------------------------------------------------------------ */
 
 interface ModalContextValue {
-    /** Shared id wiring `aria-labelledby` (dialog) to the ModalTitle. */
-    titleId: string;
-    /** Sticky header/footer mode. */
-    sticky: boolean;
-    /** Called by ModalTitle so the dialog can point `aria-labelledby` at it. */
-    registerTitle: () => void;
+    /** On a phone the Modal is a sheet at the bottom, which names itself after its title. */
+    isSheet: boolean;
+    setTitleId: (id: string | undefined) => void;
 }
 
 const ModalContext = createContext<ModalContextValue | null>(null);
 
-function useModalContext(): ModalContextValue | null {
-    return useContext(ModalContext);
-}
-
 /* ------------------------------------------------------------------ */
-/*  Modal (root)                                                      */
+/*  Modal                                                              */
 /* ------------------------------------------------------------------ */
 
-export interface ModalProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
-    /** Whether the modal is open. Controlled by the parent. */
+export interface ModalProps extends HTMLAttributes<HTMLDivElement> {
+    /** Whether the Modal is open. */
     active: boolean;
-    /**
-     * Called when the user dismisses the modal via a click outside the dialog
-     * or the Escape key. The parent is expected to flip `active` to false.
-     */
-    onClickOutside?: () => void;
-    /** Sticky header + footer while the body scrolls. */
+    /** The visitor wants to leave: a press beside the dialog, Escape, or a swipe down on a phone. */
+    onClickOutside?: (event: Event) => void;
+    /** Called once the Modal has disappeared. */
+    onAnimationDone?: () => void;
+    /** Enter was pressed while the dialog is open. Not on a phone. */
+    onEnterKeyPress?: (event: KeyboardEvent) => void;
+    /** Keeps the header and the actions in sight while the body scrolls. */
     sticky?: boolean;
-    /**
-     * Element focused when the modal opens. Defaults to the first focusable
-     * element inside the dialog. A `readonly current` shape is used so refs
-     * to any element subtype (button, input, …) are accepted.
-     */
-    initialFocusRef?: { readonly current: HTMLElement | null };
-    /** Dialog width. Numbers are treated as pixels. Default = 540. */
+    /** What gets the focus on opening. By default the first field or button that is not a `ModalAction`. */
+    initialFocusRef?: RefObject<HTMLElement | null>;
+    /** Leaves the focus to the content of the dialog. */
+    disableFocusTrap?: boolean;
+    /** Width of the dialog. A number is pixels. The sheet on a phone fills the screen. @default 540 */
     width?: number | string;
+    /** Style of the dialog. The sheet on a phone does not take it. */
+    style?: CSSProperties;
+    /** Lets content, for example a list, stick out of the dialog. */
+    allowOverflow?: boolean;
+    /** How long to wait before the dialog appears and before it leaves the page, in ms. */
+    activeRenderDelay?: number;
+    /** `false` keeps the dialog on a phone as well. @default true */
+    drawer?: boolean;
+    /** Height of the sheet on a phone: pixels, `expand` for nearly all of the screen, `max` for all of it. */
+    drawerHeight?: number | 'expand' | 'max';
+    /** `false` cuts off what does not fit in the sheet. @default true */
+    drawerVerticalScroll?: boolean;
+    /** Class for the sheet on a phone, next to `className`. */
+    drawerClassname?: string;
+    /** On a phone, a press beside the sheet leaves it open. */
+    enableSkip?: boolean;
+    /** Class for the layer that holds the dialog in the middle of the screen. */
+    overlayClassname?: string;
+    /** Class for the tint over the page. */
+    overlayBackdropClassname?: string;
+    /** Element to render the Modal into, instead of `<body>` or the modal Sheet around it. */
+    containerRef?: RefObject<HTMLElement | null>;
+    /** Element in which a press beside the dialog closes it, instead of the whole page. */
+    root?: HTMLElement;
     children?: ReactNode;
 }
 
+/** Fades in once the dialog is in the page, and stays there until it has faded out. */
+function usePresence(active: boolean, delay: number | undefined, onGone: (() => void) | undefined) {
+    const [mounted, setMounted] = useState(active);
+    const [visible, setVisible] = useState(false);
+    const openedAt = useRef<number | null>(null);
+    const latest = useRef({ delay, onGone });
+    useEffect(() => {
+        latest.current = { delay, onGone };
+    });
+
+    useEffect(() => {
+        const { delay: wait } = latest.current;
+        if (active) {
+            openedAt.current = Date.now();
+            setMounted(true);
+            const show = () => setVisible(true);
+            if (!wait && 'requestIdleCallback' in window) {
+                const idle = window.requestIdleCallback(show, { timeout: 100 });
+                return () => window.cancelIdleCallback(idle);
+            }
+            const timer = setTimeout(show, wait || 1);
+            return () => clearTimeout(timer);
+        }
+        if (openedAt.current === null) return undefined;
+        setVisible(false);
+        // Closed on its way in, it needs no longer to go than it had to come.
+        const wasOpen = Date.now() - openedAt.current;
+        const timer = setTimeout(
+            () => {
+                openedAt.current = null;
+                setMounted(false);
+                latest.current.onGone?.();
+            },
+            wait && wasOpen < wait ? 0 : Math.min(wasOpen, wait || 350),
+        );
+        return () => clearTimeout(timer);
+    }, [active]);
+
+    return { mounted, visible };
+}
+
+/** What has the focus when the Modal is asked to open. A field with `autoFocus` takes it before any effect runs. */
+function useOpener(active: boolean) {
+    const opener = useRef<Element | null>(null);
+    const wasActive = useRef(false);
+    if (active !== wasActive.current && typeof document !== 'undefined') {
+        wasActive.current = active;
+        if (active) opener.current = document.activeElement;
+    }
+    return opener;
+}
+
+/** Something that opens over the dialog and closes by itself: a press on it is not one beside the dialog. */
+const NOT_BESIDE = '[role="menu"], [role="listbox"], [role="dialog"], [data-oxobz-toast]';
 /**
- * Modal — a focus-trapping dialog rendered in a portal on document.body.
- *
- * DOM + styling sources:
- * - Overlay + backdrop: chunk 1c419a75d7e589ae.css (`.geist-overlay`,
- *   `.geist-overlay-backdrop`), renamed to `.overlay` / `.backdrop`.
- * - Dialog / body / header / title / subtitle / actions: geistcn snapshot
- *   `_nextstatic/component-inspect-element/modal.html` (Tailwind arbitrary
- *   values translated into the CSS module).
- * - Motion: `--ds-motion-overlay-*` tokens (opacity + scale, 300ms).
- *
- * API mirrors https://vercel.com/geist/modal.md verbatim: `active`,
- * `onClickOutside`, `sticky`, `initialFocusRef`.
+ * Production takes every expanded element, and beside an open Collapse Escape does nothing. The field of cmdk
+ * calls itself expanded at all times: there the state of the popover around it tells.
+ */
+const OPEN_TRIGGER = '[aria-expanded="true"]:is([aria-haspopup], [role="combobox"]):not([data-state="closed"])';
+
+/**
+ * A dialog that keeps the visitor until it is answered or dismissed. On a phone it is a sheet
+ * that comes up from the bottom and can be swiped away.
  */
 const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
     (
         {
             active,
             onClickOutside,
+            onAnimationDone,
+            onEnterKeyPress,
             sticky = false,
             initialFocusRef,
+            disableFocusTrap = false,
             width = 540,
+            allowOverflow = false,
+            activeRenderDelay,
+            drawer = true,
+            drawerHeight,
+            drawerVerticalScroll = true,
+            drawerClassname,
+            enableSkip,
+            overlayClassname,
+            overlayBackdropClassname,
+            containerRef,
+            root,
             className,
-            children,
             style,
+            children,
             ...rest
         },
         ref,
     ) => {
-        const titleId = useId();
-        const [hasTitle, setHasTitle] = useState(false);
-        const registerTitle = useCallback(() => setHasTitle(true), []);
-
-        // Presence in the DOM (`shouldRender`) is decoupled from the visual
-        // open state (`isVisible`) so the exit animation can play before unmount.
-        // An `active` modal waits until React has taken over a page from the server, which has
-        // no portal.
+        const isSheet = useIsMobile() && drawer;
         const isHydrating = useHydrating();
-        const [shouldRender, setShouldRender] = useState(active && !isHydrating);
-        const [isVisible, setIsVisible] = useState(false);
+        const container = useDialogContainer(active);
+        const dialogRef = useRef<HTMLDivElement | null>(null);
+        const opener = useOpener(active);
+        const setDialogRef = useMemo(
+            () =>
+                mergeRefs<HTMLDivElement>(ref, dialogRef, (element) => {
+                    if (element) rememberOpener(element, opener.current);
+                }),
+            [ref, opener],
+        );
+        const overlayRef = useRef<HTMLDivElement>(null);
+        const [titleId, setTitleId] = useState<string>();
+        const { mounted, visible } = usePresence(active, activeRenderDelay, isSheet ? undefined : onAnimationDone);
 
-        const dialogRef = useObjectRef(ref);
-        const wrapperRef = useRef<HTMLDivElement | null>(null);
-        // Read while rendering: once the dialog is on the page, a field with `autoFocus` has the focus.
-        const openerRef = useRef(typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null));
-
-        // Keep the latest close callback without re-running the mount effect.
-        const onClickOutsideRef = useRef(onClickOutside);
-        onClickOutsideRef.current = onClickOutside;
-
-        // Mount as soon as we are asked to open.
+        // Escape gives the focus back at once, everything else once the dialog has faded out.
+        const [isEscaping, setIsEscaping] = useState(false);
         useEffect(() => {
-            if (!active) return;
-            const focused = document.activeElement as HTMLElement | null;
-            if (!dialogRef.current?.contains(focused)) openerRef.current = focused;
-            setShouldRender(true);
-        }, [active]);
+            if (active) setIsEscaping(false);
+        }, [active, isEscaping]);
 
-        // Drive the enter / exit transition.
+        useScrollLock(isSheet ? active : mounted, false);
+
+        useLayoutEffect(() => (active ? pushModal(dialogRef) : undefined), [active]);
+
+        /*
+         * Looked up on the way down of a key: whatever is open in the dialog closes before the key
+         * comes back up, and would take the dialog with it. A Sheet around the dialog has already
+         * prevented the default by then, to stay open itself.
+         */
+        const before = useRef({ hasOpenLayer: false, isPrevented: false });
+        const isUsed = (event: Event) => event.defaultPrevented && !before.current.isPrevented;
+
+        /** `isOwn` is false for a key in something that was opened from the dialog. */
+        const handleKey = (event: KeyboardEvent | ReactKeyboardEvent, isOwn = true) => {
+            const native = 'nativeEvent' in event ? event.nativeEvent : event;
+            // 229: the key belongs to a word that is being put together, in Japanese for example.
+            if (!visible || native.keyCode === 229 || isUnderModal(dialogRef)) return;
+            const isAnswered = isUsed(native);
+            if (event.key === 'Enter' && isOwn && !isAnswered) onEnterKeyPress?.(native);
+            if (event.key !== 'Escape' || (!isAnswered && (!isOwn || before.current.hasOpenLayer))) return;
+            // A Drawer below would close as well, and take the dialog with it.
+            event.stopPropagation();
+            if (isAnswered) return;
+            setIsEscaping(true);
+            onClickOutside?.(native);
+        };
+
+        const latest = useRef({ onClickOutside, handleKey });
         useEffect(() => {
-            if (!shouldRender) return;
-            if (active) {
-                // Flip to the visible state on the next frame so the transition
-                // runs from the closed (opacity 0 / scaled) state.
-                const raf = requestAnimationFrame(() => setIsVisible(true));
-                return () => cancelAnimationFrame(raf);
-            }
-            setIsVisible(false);
-            const timer = window.setTimeout(() => setShouldRender(false), OVERLAY_DURATION_MS);
-            return () => window.clearTimeout(timer);
-        }, [active, shouldRender]);
+            latest.current = { onClickOutside, handleKey };
+        });
 
-        // Counted together with the Drawer and the CommandMenu: they seldom close in the order
-        // they opened in, and the page has to scroll again after the last one.
-        useScrollLock(shouldRender, true);
-
-        // Focus trap, Escape + Tab handling. Runs while mounted.
         useEffect(() => {
-            if (!shouldRender) return;
-            const dialog = dialogRef.current;
-            const focused = document.activeElement as HTMLElement | null;
-            const hasOwnFocus = dialog?.contains(focused);
-            const opener = hasOwnFocus ? openerRef.current : focused;
-            openModals.push(dialog);
-            if (dialog) openers.set(dialog, opener);
-
-            // Initial focus: explicit ref → what has it by `autoFocus` → first focusable → the
-            // wrapper, since the dialog itself takes no focus.
-            const focusTarget =
-                initialFocusRef?.current ??
-                (hasOwnFocus ? focused : getFocusable(dialog)[0]) ??
-                wrapperRef.current;
-            focusTarget?.focus();
-
-            const handleKeyDown = (event: KeyboardEvent) => {
-                // A menu, a calendar, a drawer or a second dialog that was opened from here has its
-                // own keys, and so have an alert and a list of somebody else's, next to this dialog.
-                const target = event.target instanceof Element ? event.target : null;
-                const layer = target?.closest(
-                    dialog?.contains(target)
-                        ? '[role="menu"], [role="dialog"]'
-                        : '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]:not([data-oxobz-toast])',
-                );
-                // Tab leaves our Menu, which stands at the end of the page: back into the dialog.
-                const leavesMenu = event.key === 'Tab' && layer?.hasAttribute('data-oxobz-menu');
-                if (openModals[openModals.length - 1] !== dialog) return;
-                if (layer && layer !== dialog && !leavesMenu) return;
-                if (event.key === 'Escape') {
-                    // An open list of a Combobox closes before the dialog does.
-                    if (target?.closest(OPEN_LIST_SELECTOR)) return;
-                    event.stopPropagation();
-                    onClickOutsideRef.current?.();
-                } else if (event.key === 'Tab') {
-                    trapTabKey(event, dialog);
-                }
+            if (!visible) return undefined;
+            const onPointerDown = (event: PointerEvent) => {
+                const dialog = dialogRef.current;
+                const target = event.target;
+                if (!dialog || !(target instanceof Element) || dialog.contains(target) || isUnderModal(dialogRef)) return;
+                // The tint of a Drawer or a Sheet over the dialog belongs to that one, which has the focus.
+                const isOther = target.closest(NOT_BESIDE) || isOverModal(document.activeElement, dialog);
+                if (isOther && !overlayRef.current?.contains(target)) return;
+                // Something else may lie over the dialog, such as the list of a password manager.
+                const box = dialog.getBoundingClientRect();
+                const isOver =
+                    box.width > 0 &&
+                    event.clientX >= box.left &&
+                    event.clientX <= box.right &&
+                    event.clientY >= box.top &&
+                    event.clientY <= box.bottom;
+                if (!isOver) latest.current.onClickOutside?.(event);
             };
-            document.addEventListener('keydown', handleKeyDown, true);
 
+            const onKeyDown = (event: KeyboardEvent) => {
+                const dialog = dialogRef.current;
+                const target = event.target;
+                if (!dialog || !(target instanceof Element)) return;
+                before.current = {
+                    hasOpenLayer: dialog.querySelector(OPEN_TRIGGER) !== null,
+                    isPrevented: event.defaultPrevented,
+                };
+                // From the page, where the focus lands when a button in the dialog goes away.
+                const isLost = !overlayRef.current?.contains(target) && !isOverModal(target, dialog);
+                if (isLost && !isSheet) latest.current.handleKey(event);
+            };
+
+            const area = root ?? document;
+            if (!isSheet) area.addEventListener('pointerdown', onPointerDown as EventListener);
+            document.addEventListener('keydown', onKeyDown, true);
             return () => {
-                document.removeEventListener('keydown', handleKeyDown, true);
-                openModals.splice(openModals.indexOf(dialog), 1);
-                // Back to what opened the modal, unless another dialog has the focus by now.
-                if (document.activeElement && document.activeElement !== document.body) return;
-                // One that took the place of another modal goes back to what opened that one.
-                let back: HTMLElement | null | undefined = opener;
-                while (back && !back.isConnected) {
-                    const gone: Element | null = back.closest('[data-oxobz-modal]');
-                    back = gone && openers.get(gone);
-                }
-                back?.focus();
+                area.removeEventListener('pointerdown', onPointerDown as EventListener);
+                document.removeEventListener('keydown', onKeyDown, true);
             };
-        }, [shouldRender, initialFocusRef]);
+        }, [visible, isSheet, root]);
 
-        const contextValue = useMemo<ModalContextValue>(
-            () => ({ titleId, sticky, registerTitle }),
-            [titleId, sticky, registerTitle],
+        // Again, for an element that came later or a dialog without the trap.
+        useEffect(() => {
+            if (visible && !isSheet) initialFocusRef?.current?.focus();
+        }, [visible, isSheet, initialFocusRef]);
+
+        const context = useMemo(() => ({ isSheet, setTitleId }), [isSheet]);
+        const content = (
+            <InModalContext.Provider value={true}>
+                <ModalContext.Provider value={context}>{children}</ModalContext.Provider>
+            </InModalContext.Provider>
         );
 
-        if (!shouldRender) return null;
+        if (isSheet) {
+            return (
+                <BaseDrawer.Root
+                    disablePointerDismissal={enableSkip}
+                    modal="trap-focus"
+                    onOpenChange={(open, { event, reason }) => {
+                        if (!open && !(reason === 'escape-key' && isUsed(event))) onClickOutside?.(event);
+                    }}
+                    onOpenChangeComplete={(open) => {
+                        if (!open) onAnimationDone?.();
+                    }}
+                    open={active}
+                >
+                    <BaseDrawer.Portal container={containerRef?.current ?? container}>
+                        {/* In another one Base UI leaves it out, and a tap beside this sheet closes both. */}
+                        <BaseDrawer.Backdrop
+                            className={cn(styles.sheetBackdrop, overlayBackdropClassname)}
+                            forceRender
+                        />
+                        <BaseDrawer.Viewport className={cn(styles.sheetViewport, overlayClassname)}>
+                            <BaseDrawer.Popup
+                                {...rest}
+                                ref={setDialogRef}
+                                className={cn(
+                                    styles.sheet,
+                                    !drawerVerticalScroll && styles.noScroll,
+                                    sticky && styles.sticky,
+                                    className,
+                                    drawerClassname,
+                                )}
+                                data-oxobz-modal=""
+                                finalFocus={() =>
+                                    findWayBack(dialogRef.current) ??
+                                    dialogRef.current?.contains(document.activeElement)
+                                }
+                                initialFocus={initialFocusRef ?? true}
+                                style={
+                                    drawerHeight === 'max'
+                                        ? { height: '100dvh', maxHeight: '100dvh' }
+                                        : { height: drawerHeight === 'expand' ? '90dvh' : drawerHeight }
+                                }
+                            >
+                                <div style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                                    <div className={sticky ? styles.hidden : styles.fade} />
+                                </div>
+                                {content}
+                            </BaseDrawer.Popup>
+                        </BaseDrawer.Viewport>
+                    </BaseDrawer.Portal>
+                </BaseDrawer.Root>
+            );
+        }
 
-        const handleOverlayClick = (event: React.MouseEvent<HTMLDivElement>) => {
-            // Dismiss only when the click lands on the overlay itself. Clicks in a Menu or a
-            // Calendar of the dialog arrive here too, through React's tree, from another place
-            // in the page.
-            const target = event.target as Node;
-            if (event.currentTarget.contains(target) && !dialogRef.current?.contains(target)) {
-                onClickOutsideRef.current?.();
-            }
-        };
+        if (!mounted) return null;
 
-        const dialogStyle: React.CSSProperties = {
-            width: typeof width === 'number' ? `${width}px` : width,
-            opacity: isVisible ? 1 : 0,
-            transform: `scale(${isVisible ? 1 : OVERLAY_SCALE})`,
-        };
+        const dialog = (
+            <div
+                /* Production leaves the dialog without a name. */
+                aria-labelledby={titleId}
+                {...rest}
+                ref={setDialogRef}
+                aria-modal="true"
+                className={cn(
+                    styles.modal,
+                    sticky && styles.sticky,
+                    allowOverflow && styles.allowOverflow,
+                    className,
+                )}
+                data-oxobz-modal=""
+                role="dialog"
+                style={{
+                    width,
+                    opacity: visible ? 1 : 0,
+                    transform: visible ? 'scale(1)' : 'scale(var(--ds-motion-overlay-scale))',
+                    ...style,
+                }}
+            >
+                {content}
+            </div>
+        );
 
-        return createPortal(
-            <ModalContext.Provider value={contextValue}>
-                <div className={cn(styles.backdrop, isVisible && styles.active)} aria-hidden="true" />
-                <div className={styles.overlay} onClick={handleOverlayClick}>
-                    {/* tabindex=-1 wrapper mirrors the Geist focus-lock container. */}
-                    <div className={styles.wrapper} tabIndex={-1} ref={wrapperRef}>
-                        <div
-                            {...rest}
-                            ref={dialogRef}
-                            role="dialog"
-                            aria-modal="true"
-                            aria-labelledby={hasTitle ? titleId : undefined}
-                            data-oxobz-modal=""
-                            data-version="v1"
-                            className={cn(styles.modal, sticky && styles.sticky, className)}
-                            style={{ ...dialogStyle, ...style }}
+        return (
+            /* Naming <body> puts an open Modal into the page at once, but a page from the server has no portal yet. */
+            <Portal container={containerRef?.current ?? container ?? (isHydrating ? undefined : document.body)}>
+                <div className={cn(styles.backdrop, visible && styles.active, overlayBackdropClassname)} />
+                <div
+                    ref={overlayRef}
+                    className={cn(styles.overlay, overlayClassname)}
+                    onKeyDown={(event) => handleKey(event, event.currentTarget.contains(event.target as Node))}
+                >
+                    {disableFocusTrap ? (
+                        dialog
+                    ) : (
+                        <FocusTrap
+                            dialogRef={dialogRef}
+                            initialFocusRef={initialFocusRef}
+                            isActive={active || !isEscaping}
                         >
-                            {children}
-                        </div>
-                    </div>
+                            {dialog}
+                        </FocusTrap>
+                    )}
                 </div>
-            </ModalContext.Provider>,
-            document.body,
+            </Portal>
         );
     },
 );
 ModalRoot.displayName = 'Modal';
 
 /* ------------------------------------------------------------------ */
-/*  ModalBody                                                         */
+/*  Body and inset                                                     */
 /* ------------------------------------------------------------------ */
 
 export interface ModalBodyProps extends HTMLAttributes<HTMLDivElement> {
+    /** Space around the content. A number is pixels; at the top it is always 20px, or none with `0`. @default 20 */
+    padding?: number | string;
     children?: ReactNode;
 }
 
-/**
- * ModalBody — scrollable content region:
- * `[data-oxobz-modal-body] > div(content) + 2 aria-hidden sentinels`.
- * The sentinels are inert DOM markers kept for parity with Geist's
- * sticky-shadow observer (the observer itself is not implemented).
- */
-export const ModalBody = forwardRef<HTMLDivElement, ModalBodyProps>(
-    ({ className, children, ...props }, ref) => (
-        <div
-            {...props}
-            ref={ref}
-            className={cn('text-copy-16', styles.body, className)}
-            data-oxobz-modal-body=""
-        >
-            <div>{children}</div>
-            <div aria-hidden="true" className={styles.sentinelTop} />
-            <div aria-hidden="true" className={styles.sentinelBottom} />
-        </div>
-    ),
+/** The content of the dialog, which scrolls when it is long. */
+const ModalBody = forwardRef<HTMLDivElement, ModalBodyProps>(
+    ({ padding = 20, className, style, children, ...rest }, ref) => {
+        const topRef = useRef<HTMLDivElement>(null);
+        const bottomRef = useRef<HTMLDivElement>(null);
+        const { phase: top } = useSight({ ref: topRef });
+        const { phase: bottom } = useSight({ ref: bottomRef });
+        // Not in the first frame, before anything has been measured.
+        const [isReady, setIsReady] = useState(false);
+        useEffect(() => setIsReady(true), []);
+
+        return (
+            <div
+                {...rest}
+                ref={ref}
+                className={cn(
+                    'text-copy-14',
+                    styles.body,
+                    padding && styles.padded,
+                    isReady && bottom !== 'visible' && styles.hasMoreBelow,
+                    isReady && top !== 'visible' && styles.hasMoreAbove,
+                    className,
+                )}
+                data-oxobz-modal-body=""
+                style={
+                    {
+                        '--modal-padding': typeof padding === 'number' ? `${padding}px` : padding,
+                        ...style,
+                    } as CSSProperties
+                }
+            >
+                <div>{children}</div>
+                <div ref={topRef} aria-hidden="true" className={styles.topEdge} />
+                <div ref={bottomRef} aria-hidden="true" className={styles.bottomEdge} />
+            </div>
+        );
+    },
 );
 ModalBody.displayName = 'ModalBody';
 
+export interface ModalInsetProps extends HTMLAttributes<HTMLDivElement> {
+    /** For an inset that ends the body: it reaches down to the actions. */
+    last?: boolean;
+    children?: ReactNode;
+}
+
+/** A grey band in the body, from edge to edge. */
+const ModalInset = forwardRef<HTMLDivElement, ModalInsetProps>(({ last, className, children, ...rest }, ref) => (
+    <div {...rest} ref={ref} className={cn(styles.inset, last && styles.last, className)} data-oxobz-modal-inset="">
+        {children}
+    </div>
+));
+ModalInset.displayName = 'ModalInset';
+
 /* ------------------------------------------------------------------ */
-/*  ModalHeader                                                       */
+/*  Header                                                             */
 /* ------------------------------------------------------------------ */
 
 export interface ModalHeaderProps extends HTMLAttributes<HTMLElement> {
     children?: ReactNode;
 }
 
-/** ModalHeader — `<header>` wrapping the title + subtitle. */
-export const ModalHeader = forwardRef<HTMLElement, ModalHeaderProps>(
-    ({ className, children, ...props }, ref) => (
-        <header {...props} ref={ref} className={cn(styles.header, className)} data-oxobz-modal-header="">
-            {children}
-        </header>
-    ),
-);
+/** Holds the title and the subtitle. */
+const ModalHeader = forwardRef<HTMLElement, ModalHeaderProps>(({ className, children, ...rest }, ref) => (
+    <header {...rest} ref={ref} className={cn(styles.header, className)} data-oxobz-modal-header="">
+        {children}
+    </header>
+));
 ModalHeader.displayName = 'ModalHeader';
 
-/* ------------------------------------------------------------------ */
-/*  ModalTitle                                                        */
-/* ------------------------------------------------------------------ */
-
 export interface ModalTitleProps extends HTMLAttributes<HTMLHeadingElement> {
+    /** Centers the text. */
+    center?: boolean;
     children?: ReactNode;
 }
 
-/**
- * ModalTitle — `<h3>` (text-heading-24). Registers itself with the Modal so
- * the dialog's `aria-labelledby` points at its id.
- */
-export const ModalTitle = forwardRef<HTMLHeadingElement, ModalTitleProps>(
-    ({ className, children, id: idProp, ...props }, ref) => {
-        const ctx = useModalContext();
+/** Names the action, for example "Create Token". */
+const ModalTitle = forwardRef<HTMLHeadingElement, ModalTitleProps>(
+    ({ center = false, id, className, children, ...rest }, ref) => {
+        const { isSheet, setTitleId } = useContext(ModalContext) ?? {};
+        const reactId = useId();
+        const titleId = id ?? reactId;
         useEffect(() => {
-            ctx?.registerTitle();
-        }, [ctx]);
-        return (
+            setTitleId?.(titleId);
+            return () => setTitleId?.(undefined);
+        }, [setTitleId, titleId]);
+
+        const heading = (
             <h3
-                {...props}
+                {...rest}
                 ref={ref}
-                id={idProp ?? ctx?.titleId}
-                className={cn('text-heading-24', styles.title, className)}
+                className={cn('text-heading-20', styles.title, center && styles.center, className)}
                 data-oxobz-modal-title=""
+                id={titleId}
             >
                 {children}
             </h3>
         );
+        return isSheet ? <BaseDrawer.Title id={titleId} render={heading} /> : heading;
     },
 );
 ModalTitle.displayName = 'ModalTitle';
-
-/* ------------------------------------------------------------------ */
-/*  ModalSubtitle                                                     */
-/* ------------------------------------------------------------------ */
 
 export interface ModalSubtitleProps extends HTMLAttributes<HTMLDivElement> {
     children?: ReactNode;
 }
 
-/** ModalSubtitle — supporting copy below the title (text-copy-16). */
-export const ModalSubtitle = forwardRef<HTMLDivElement, ModalSubtitleProps>(
-    ({ className, children, ...props }, ref) => (
+/** One sentence below the title that says what happens next. */
+const ModalSubtitle = forwardRef<HTMLDivElement, ModalSubtitleProps>(({ className, children, ...rest }, ref) => {
+    const isSheet = useContext(ModalContext)?.isSheet;
+    const text = (
         <div
-            {...props}
+            {...rest}
             ref={ref}
-            className={cn('text-copy-16', className)}
+            className={cn('text-copy-14', styles.subtitle, className)}
             data-oxobz-modal-subtitle=""
         >
             {children}
         </div>
-    ),
-);
+    );
+    return isSheet ? <BaseDrawer.Description id={rest.id} render={text} /> : text;
+});
 ModalSubtitle.displayName = 'ModalSubtitle';
 
 /* ------------------------------------------------------------------ */
-/*  ModalInset                                                        */
-/* ------------------------------------------------------------------ */
-
-export interface ModalInsetProps extends HTMLAttributes<HTMLDivElement> {
-    children?: ReactNode;
-}
-
-/**
- * ModalInset — full-bleed content band inside the body.
- *
- * Styling from the modal module in chunk 1c419a75d7e589ae.css
- * (`modal-module__inset`); no dedicated snapshot exists for this sub-component.
- */
-export const ModalInset = forwardRef<HTMLDivElement, ModalInsetProps>(
-    ({ className, children, ...props }, ref) => (
-        <div {...props} ref={ref} className={cn(styles.inset, className)} data-oxobz-modal-inset="">
-            {children}
-        </div>
-    ),
-);
-ModalInset.displayName = 'ModalInset';
-
-/* ------------------------------------------------------------------ */
-/*  ModalActions                                                      */
+/*  Actions                                                            */
 /* ------------------------------------------------------------------ */
 
 export interface ModalActionsProps extends HTMLAttributes<HTMLElement> {
+    /** @default 'footer' */
+    as?: ElementType;
     children?: ReactNode;
 }
 
-/** ModalActions — sticky `<footer>` holding the action buttons. */
-export const ModalActions = forwardRef<HTMLElement, ModalActionsProps>(
-    ({ className, children, ...props }, ref) => (
-        <footer {...props} ref={ref} className={cn(styles.actions, className)} data-oxobz-modal-actions="">
+/** The row of buttons at the bottom. Put two of them in a `<div>` to keep them together. */
+const ModalActions = forwardRef<HTMLElement, ModalActionsProps>(
+    ({ as: Tag = 'footer', className, children, ...rest }, ref) => (
+        <Tag {...rest} ref={ref} className={cn(styles.actions, className)} data-oxobz-modal-actions="">
             {children}
-        </footer>
+        </Tag>
     ),
 );
 ModalActions.displayName = 'ModalActions';
 
-/* ------------------------------------------------------------------ */
-/*  ModalAction                                                       */
-/* ------------------------------------------------------------------ */
-
 export interface ModalActionProps extends Omit<ButtonProps, 'typeName'> {
-    /** Button variant. Default = 'default' (secondary is used for Cancel). */
-    variant?: ButtonVariant;
-    /** Stretch the action to the full available width (single-button footer). */
+    /** Fills the row, for a Modal with a single button. */
     fullWidth?: boolean;
+    /** `submit` sends the form around it. @default 'button' */
+    buttonType?: ButtonProps['typeName'];
 }
 
-/**
- * ModalAction — footer button built on the shared Button component
- * (`type="button"`). Cancel uses `variant="secondary"`, the primary action
- * uses the default variant.
- */
-export const ModalAction = forwardRef<HTMLButtonElement, ModalActionProps>(
-    ({ className, variant = 'default', size = 'medium', fullWidth = false, ...props }, ref) => (
+/** A `Button` at the bottom of a Modal. */
+const ModalAction = forwardRef<HTMLButtonElement, ModalActionProps>(
+    (
+        {
+            fullWidth = false,
+            variant = fullWidth ? 'secondary' : 'default',
+            buttonType = 'button',
+            size = 'small',
+            className,
+            ...rest
+        },
+        ref,
+    ) => (
         <Button
-            {...props}
+            {...rest}
             ref={ref}
-            variant={variant}
-            size={size}
-            typeName="button"
-            className={cn(styles.action, fullWidth && styles.fullWidth, className)}
+            className={cn(fullWidth && styles.fullWidth, className)}
             data-oxobz-modal-action=""
+            size={size}
+            typeName={buttonType}
+            variant={variant}
         />
     ),
 );
 ModalAction.displayName = 'ModalAction';
-
-/* ------------------------------------------------------------------ */
-/*  Compound export                                                   */
-/* ------------------------------------------------------------------ */
 
 const Modal = Object.assign(ModalRoot, {
     Body: ModalBody,
@@ -520,7 +600,4 @@ const Modal = Object.assign(ModalRoot, {
     Action: ModalAction,
 });
 
-// Flat sub-components (ModalBody, ModalHeader, …) are already exported inline
-// via `export const`, matching the official docs names. `Modal` additionally
-// exposes them as compound members (Modal.Body, Modal.Header, …).
-export { Modal };
+export { Modal, ModalBody, ModalHeader, ModalTitle, ModalSubtitle, ModalInset, ModalActions, ModalAction };

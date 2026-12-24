@@ -1,118 +1,190 @@
 /**
- * Modal — CSS Module
- *
- * Sources:
- * - Overlay + backdrop: chunk 1c419a75d7e589ae.css
- *   (`.geist-overlay`, `.geist-overlay-backdrop`, `.geist-overlay-backdrop.active`).
- * - Dialog / body / header / title / actions: geistcn snapshot
- *   `_nextstatic/component-inspect-element/modal.html`
- *   (Tailwind arbitrary values translated to plain CSS).
- * - Inset: modal module in chunk 1c419a75d7e589ae.css (`modal-module__inset`).
- * - Motion: `--ds-motion-overlay-*` tokens (src/tokens/motion.css).
- *
- * Adaptations (documented, not fabricated):
- * - `--ds-overlay-backdrop-color` is not defined in @oxobz tokens; it resolves
- *   to `--ds-background-200` in production, so it is used as the fallback.
- * - Layer: 300 on the live page (24 Dec 2026), so a nested Drawer (301) opens above it.
- * - The scroll-driven sticky blur shadows (IntersectionObserver-toggled in
- *   Geist) are not implemented; the static sticky positioning + hairline is.
+ * Modal. Rules read off modules 43074, 979565, 37616, 720307 and 126355 of Geist's live bundle
+ * (24 Dec 2026), each with the utilities production writes beside it. The overlay and its
+ * backdrop are the global classes `geist-overlay` and `geist-overlay-backdrop`.
  */
 
-/* ---- Overlay (from `.geist-overlay`) ---- */
+/* ---- Overlay ---- */
 
 .overlay {
     position: fixed;
     top: 0;
     left: 0;
-    width: 100vw;
-    height: 100vh;
-    /* stylelint-disable-next-line value-no-vendor-prefix */
-    height: -webkit-fill-available;
     z-index: var(--ds-z-modal);
     display: flex;
     flex-direction: column;
     place-content: center;
     align-items: center;
+    width: 100vw;
+    height: 100vh;
+    /* stylelint-disable-next-line value-no-vendor-prefix */
+    height: -webkit-fill-available;
     overflow: auto;
 }
-
-/* Focus-lock wrapper (tabindex=-1) — hugs the dialog. */
-.wrapper {
-    max-width: 100%;
-    outline: none;
-}
-
-/* ---- Backdrop (from `.geist-overlay-backdrop`) ---- */
 
 .backdrop {
     position: fixed;
     top: 0;
     bottom: 0;
     left: 0;
+    z-index: var(--ds-z-modal);
     width: 100%;
     height: 100%;
-    z-index: var(--ds-z-modal);
+    background-color: var(--ds-overlay-backdrop-color);
     opacity: 0;
-    background-color: var(--ds-overlay-backdrop-color, var(--ds-background-200));
     pointer-events: none;
     transition: opacity var(--ds-motion-overlay-duration) var(--ds-motion-overlay-timing);
 }
 
-.backdrop.active {
+.active {
     opacity: var(--ds-overlay-backdrop-opacity);
     pointer-events: all;
 }
 
-/* ---- Dialog (from `[data-geist-modal]`) ---- */
+/* outline-none */
+.trap {
+    outline-style: none;
+}
 
+/* ---- Dialog ---- */
+
+/* [--modal-padding:24px] bg-[var(--ds-background-100)] rounded-xl shadow-[var(--ds-shadow-modal-elevated)]
+   text-[var(--ds-gray-1000)] flex flex-col max-w-full overflow-y-auto max-h-[min(800px,80vh)]
+   transition-[opacity,transform] duration-[time:var(--ds-motion-overlay-duration)]
+   ease-[easing-function:var(--ds-motion-overlay-timing)] */
 .modal {
     --modal-padding: 24px;
-    --modal-radius: 12px;
 
-    position: relative;
     display: flex;
     flex-direction: column;
     max-width: 100%;
     max-height: min(800px, 80vh);
-    color: var(--ds-gray-1000);
+    overflow-y: auto;
+    border-radius: 0.75rem;
     background-color: var(--ds-background-100);
-    border-radius: var(--modal-radius);
-    box-shadow: var(--ds-shadow-modal);
-    overflow-y: auto;
-    transition:
-        opacity var(--ds-motion-overlay-duration) var(--ds-motion-overlay-timing),
-        transform var(--ds-motion-overlay-duration) var(--ds-motion-overlay-timing);
+    box-shadow: var(--ds-shadow-modal-elevated);
+    color: var(--ds-gray-1000);
+    transition-property: opacity, transform;
+    transition-duration: var(--ds-motion-overlay-duration);
+    transition-timing-function: var(--ds-motion-overlay-timing);
 }
 
+/* [&>form]:rounded-xl [&>form]:overflow-x-hidden [&>form]:overflow-y-auto */
 .modal > form {
-    border-radius: var(--modal-radius);
-    overflow-x: hidden;
-    overflow-y: auto;
+    overflow: hidden auto;
+    border-radius: 0.75rem;
 }
 
-/* `sm:` starts at 401px in Geist, not at Tailwind's own 640px. */
-@media (min-width: 401px) {
-    .modal {
-        overflow: hidden;
-    }
-}
-
-/* Tailwind `max-[540px]:max-w-[calc(100vw-20px)]`. */
+/* max-[540px]:max-w-[calc(100vw-20px)] */
 @media (max-width: 540px) {
     .modal {
         max-width: calc(100vw - 20px);
     }
 }
 
-/* ---- Body (from `[data-geist-modal-body]`) ---- */
+/* sm:overflow-clip */
+@media (min-width: 401px) {
+    .modal {
+        overflow: clip;
+    }
+}
 
+/* overflow-visible sm:overflow-visible */
+.modal.allowOverflow {
+    overflow: visible;
+}
+
+.sticky {
+    position: sticky;
+}
+
+/* ---- Sheet, on a phone ---- */
+
+/* fixed inset-0 z-[var(--ds-z-modal)] bg-background-200/50 transition-opacity duration-300
+   ease-[cubic-bezier(0.32,0.72,0,1)] */
+.sheetBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--ds-z-modal);
+    background-color: color-mix(in oklab, var(--ds-background-200) 50%, transparent);
+    transition: opacity 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sheetBackdrop[data-starting-style],
+.sheetBackdrop[data-ending-style] {
+    opacity: 0;
+}
+
+/* Over another sheet it only catches the taps, and does not darken it. */
+.sheetBackdrop:has(+ .sheetViewport > [data-nested]) {
+    background-color: transparent;
+}
+
+/* fixed inset-0 z-[var(--ds-z-modal)] flex items-end pointer-events-none */
+.sheetViewport {
+    position: fixed;
+    inset: 0;
+    z-index: var(--ds-z-modal);
+    display: flex;
+    align-items: flex-end;
+    pointer-events: none;
+}
+
+/* pointer-events-auto w-full bg-background-100 rounded-t-xl outline-none max-h-[90dvh] border-t
+   border-gray-alpha-400 overflow-y-auto transition-transform duration-[400ms]
+   ease-[cubic-bezier(0.32,0.72,0,1)] translate-y-[var(--drawer-swipe-movement-y,0px)] */
+.sheet {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: 90dvh;
+    overflow-y: auto;
+    border: 0 solid var(--ds-gray-alpha-400);
+    border-top-width: 1px;
+    border-top-left-radius: 0.75rem;
+    border-top-right-radius: 0.75rem;
+    outline-style: none;
+    background-color: var(--ds-background-100);
+    pointer-events: auto;
+    translate: 0 var(--drawer-swipe-movement-y, 0px);
+    transition-property: transform, translate, scale, rotate;
+    transition-duration: 0.4s;
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] {
+    translate: 0 100%;
+}
+
+.noScroll {
+    overflow: hidden;
+}
+
+/* absolute top-0 left-0 w-full h-6 rounded-t-xl pointer-events-none
+   bg-[linear-gradient(180deg,var(--ds-background-100)_25%,rgba(255,255,255,0)_100%)] */
+.fade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 1.5rem;
+    border-top-left-radius: 0.75rem;
+    border-top-right-radius: 0.75rem;
+    background-image: linear-gradient(180deg, var(--ds-background-100) 25%, rgb(255 255 255 / 0%) 100%);
+    pointer-events: none;
+}
+
+.hidden {
+    display: none;
+}
+
+/* ---- Body ---- */
+
+/* text-gray-900 p-0 overflow-x-hidden relative sm:overflow-y-auto */
 .body {
     position: relative;
-    /* p-[var(--modal-padding)] (24px) then pt-5 (20px). */
-    padding: 20px var(--modal-padding) var(--modal-padding);
     overflow-x: hidden;
-    border-top-left-radius: var(--modal-radius);
-    border-top-right-radius: var(--modal-radius);
+    color: var(--ds-gray-900);
 }
 
 @media (min-width: 401px) {
@@ -121,30 +193,66 @@
     }
 }
 
-:global(.dark-theme) .body {
+/* p-[var(--modal-padding)] pt-5 dark-theme:bg-[var(--ds-background-200)]
+   :where() leaves room for a background of your own, as in production. */
+.padded {
+    padding: 1.25rem var(--modal-padding) var(--modal-padding);
+}
+
+:where(:global(.dark-theme)) .padded {
     background-color: var(--ds-background-200);
 }
 
-/* Sentinels for the (unimplemented) sticky-shadow observer. */
-.sentinelTop {
+/* [.sticky_&]:sm:!pt-0 */
+@media (min-width: 401px) {
+    .sticky .body {
+        padding-top: 0;
+    }
+}
+
+/* absolute top-0 left-0 h-[1px] w-full pointer-events-none */
+.topEdge {
     position: absolute;
     top: 0;
+    left: 0;
     width: 100%;
     height: 1px;
     pointer-events: none;
 }
 
-.sentinelBottom {
+.bottomEdge {
     width: 100%;
     height: 1px;
     pointer-events: none;
 }
 
-/* ---- Header (from `[data-geist-modal-header]`) ---- */
+/* mx-[calc(-1*var(--modal-padding))] my-0 border-y border-[var(--accents-2)] bg-[var(--accents-1)]
+   px-[var(--modal-padding)] py-[var(--geist-gap)] */
+.inset {
+    margin: 0 calc(-1 * var(--modal-padding));
+    padding: var(--oxobz-gap) var(--modal-padding);
+    border: 0 solid var(--accents-2);
+    border-block-width: 1px;
+    background-color: var(--accents-1);
+}
 
+/* last-of-type:border-b-0 */
+.inset:last-of-type,
+.last {
+    border-bottom-width: 0;
+}
+
+/* mb-[calc(-1*var(--modal-padding))] */
+.last {
+    margin-bottom: calc(-1 * var(--modal-padding));
+}
+
+/* ---- Header ---- */
+
+/* text-[var(--ds-gray-1000)] mb-5 last:mb-0 z-10 */
 .header {
     z-index: 10;
-    margin-bottom: 24px;
+    margin-bottom: 1.25rem;
     color: var(--ds-gray-1000);
 }
 
@@ -152,90 +260,169 @@
     margin-bottom: 0;
 }
 
-/* Sticky body: the sticky header pins flush at the top and supplies the top
-   padding via its own padding, so the body must not add a top gap. Geist's
-   modalBody sets `padding-top: 0 !important`; ours kept pt-5, leaving a 20px
-   band above the pinned header where scrolled content bled through. */
-.sticky .body {
-    padding-top: 0;
-}
-
-/* Sticky header — Tailwind `[.sticky_&]` variants (verified values only). */
+/* [.sticky_&]: sticky top-0 -ml-[calc(var(--modal-padding))] -mr-[calc(var(--modal-padding))]
+   max-sm:text-base py-4 px-6 flex justify-start items-center gap-2.5 */
 .sticky .header {
     position: sticky;
     top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.625rem;
     margin-right: calc(-1 * var(--modal-padding));
     margin-left: calc(-1 * var(--modal-padding));
-    padding: 16px 24px;
-    background-color: var(--ds-background-200);
-    box-shadow: 0 1px 0 0 var(--ds-gray-alpha-400);
+    padding: 1rem 1.5rem;
 }
 
-@media (min-width: 401px) {
+@media (width < 401px) {
     .sticky .header {
-        padding: 20px var(--modal-padding);
+        font-size: 1rem;
+        line-height: 1.5rem;
     }
 }
 
-:global(.dark-theme) .sticky .header {
+/* [.sticky_&]:sm:py-5 [.sticky_&]:sm:px-[var(--modal-padding)] */
+@media (min-width: 401px) {
+    .sticky .header {
+        padding: 1.25rem var(--modal-padding);
+    }
+}
+
+/* The shadow of the header, once the body has scrolled. [.sticky_&]:before: left-0 top-full
+   absolute opacity-0 w-full h-3 bg-black/[0.075] blur-[3px] -translate-y-3/4 -z-10
+   transition-opacity duration-200 */
+.sticky .header::before {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: -10;
+    width: 100%;
+    height: 0.75rem;
+    background-color: color-mix(in oklab, var(--ds-black) 7.5%, transparent);
+    filter: blur(3px);
+    opacity: 0;
+    translate: 0 -75%;
+    transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:global(.dark-theme) .sticky .header::before {
+    background-color: color-mix(in oklab, var(--ds-white) 10%, transparent);
+}
+
+/* group-[&]/sticky-top:[.sticky_&]:before:opacity-100 */
+.sticky .hasMoreAbove .header::before {
+    opacity: 1;
+}
+
+/* [.sticky_&]:after: absolute inset-0 bg-[var(--ds-background-200)]
+   shadow-[0_0_0_1px_var(--ds-gray-alpha-400)] -z-[1] */
+.sticky .header::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--ds-background-200);
+    box-shadow: 0 0 0 1px var(--ds-gray-alpha-400);
+}
+
+:global(.dark-theme) .sticky .header::after {
     background-color: var(--ds-background-100);
 }
 
-/* ---- Title (from `[data-geist-modal-title]`) ---- */
-
+/* text-gray-1000 text-left */
 .title {
-    padding-bottom: 4px;
+    color: var(--ds-gray-1000);
     text-align: left;
 }
 
-/* ---- Inset (from `modal-module__inset`) ---- */
-
-.inset {
-    margin: 0 calc(-1 * var(--modal-padding));
-    padding: var(--geist-gap, 16px) var(--modal-padding);
-    background: var(--accents-1);
-    border-top: 1px solid var(--accents-2);
-    border-bottom: 1px solid var(--accents-2);
+.center {
+    text-align: center;
 }
 
-.inset:last-of-type {
-    border-bottom: 0;
+/* [.sticky_&]:block [.sticky_&]:pb-0 [.sticky_&]:text-base [.sticky_&]:leading-6 */
+.sticky .title {
+    display: block;
+    padding-bottom: 0;
+    font-size: 1rem;
+    line-height: 1.5rem;
 }
 
-/* ---- Actions / footer (from `[data-geist-modal-actions]`) ---- */
-
-.actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    display: flex;
-    flex-shrink: 0;
-    justify-content: space-between;
-    padding: 16px;
-    background-color: var(--ds-background-200);
-    box-shadow: 0 -1px 0 0 var(--ds-gray-alpha-400);
-    border-bottom-right-radius: 0;
-    border-bottom-left-radius: 0;
-}
-
-/* Grouped buttons: `[&>div]:flex [&>div]:gap-4`. */
-.actions > div {
-    display: flex;
-    gap: 16px;
-}
-
+/* [.sticky_&]:sm:!text-xl */
 @media (min-width: 401px) {
-    .actions {
-        border-bottom-right-radius: var(--modal-radius);
-        border-bottom-left-radius: var(--modal-radius);
+    .sticky .title {
+        font-size: 1.25rem;
     }
 }
 
-/* ---- Action button ---- */
+/* mt-2 mb-1 text-gray-900 */
+.subtitle {
+    margin-top: 0.5rem;
+    margin-bottom: 0.25rem;
+    color: var(--ds-gray-900);
+}
 
-.action {
-    /* Base marker; styling comes from the shared Button component. */
-    display: inline-flex;
+/* ---- Actions ---- */
+
+/* sticky bottom-0 p-3 flex shrink-0 justify-between */
+.actions {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-shrink: 0;
+    justify-content: space-between;
+    padding: 0.75rem;
+}
+
+/* [&>div]:flex [&>div]:gap-4 */
+.actions > div {
+    display: flex;
+    gap: 1rem;
+}
+
+/* The shadow of the footer, as long as there is more below. before: left-0 bottom-full absolute
+   w-full h-3 bg-black/[0.075] blur-[3px] translate-y-[275%] -z-10 transition-transform duration-200 */
+.actions::before {
+    content: '';
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    z-index: -10;
+    width: 100%;
+    height: 0.75rem;
+    background-color: color-mix(in oklab, var(--ds-black) 7.5%, transparent);
+    filter: blur(3px);
+    translate: 0 275%;
+    transition-property: transform, translate, scale, rotate;
+    transition-duration: 0.2s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:global(.dark-theme) .actions::before {
+    background-color: color-mix(in oklab, var(--ds-white) 10%, transparent);
+}
+
+/* peer-[&]/sticky-bottom:before:translate-y-[75%] */
+.hasMoreBelow ~ .actions::before {
+    translate: 0 75%;
+}
+
+/* after: absolute inset-0 bg-[var(--ds-background-200)] shadow-[0_-1px_0_0_var(--ds-gray-alpha-400)]
+   -z-10 rounded-none sm:rounded-b-xl */
+.actions::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -10;
+    background-color: var(--ds-background-200);
+    box-shadow: 0 -1px 0 0 var(--ds-gray-alpha-400);
+}
+
+@media (min-width: 401px) {
+    .actions::after {
+        border-bottom-right-radius: 0.75rem;
+        border-bottom-left-radius: 0.75rem;
+    }
 }
 
 .fullWidth {
