@@ -7,33 +7,23 @@ import styles from './Label.module.css';
 /* ------------------------------------------------------------------ */
 
 export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> {
-    /**
-     * The text content of the label. Mirrors the Geist `value` prop from the
-     * official Label docs (`<Label id="test-input" value="This is a label" />`).
-     */
+    /** The text of the label. */
     value?: ReactNode;
 
-    /**
-     * Fallback content. Prefer `value`; `children` is only rendered when
-     * `value` is omitted, kept for backward compatibility during migration.
-     */
+    /** The control that the label wraps, rendered below the text. */
     children?: ReactNode;
 
-    /**
-     * Applies `cursor: text`, used when the label is associated with a text
-     * input. Mirrors the Geist `withInput` prop.
-     */
+    /** The id of the control, rendered as `for`. `htmlFor` does the same and wins. */
+    id?: string;
+
+    /** Shows the text cursor over the text (default: true). */
     withInput?: boolean;
 
-    /**
-     * Opts out of the default `text-transform: capitalize` styling. Casing is
-     * applied by default; pass `bypassCasing` to disable it. Mirrors the Geist
-     * `bypassCasing` prop (opt-out — inverse polarity of a `capitalize` flag).
-     */
+    /** Shows `value` as written instead of capitalizing every word (default: false). */
     bypassCasing?: boolean;
 
-    /** `data-version` attribute matching Geist production output. */
-    'data-version'?: string;
+    /** Class for the <label> itself; `className` goes to the text. */
+    wrapperClassName?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -43,55 +33,45 @@ export interface LabelProps extends LabelHTMLAttributes<HTMLLabelElement> {
 /**
  * An accessible text label for form controls.
  *
- * Text is provided via the `value` prop (per the Geist API); casing is
- * capitalized by default and can be disabled with `bypassCasing`.
- *
  * @example
- * <Label id="email" value="Email address" withInput />
+ * <Label id="email" value="Email address" />
+ * <Label value="Region"><Combobox … /></Label>
  */
 const Label = forwardRef<HTMLLabelElement, LabelProps>(
     (
         {
-            value,
+            bypassCasing = false,
             children,
             className,
-            withInput = false,
-            bypassCasing = false,
-            id,
             htmlFor,
-            'data-version': dataVersion = 'v1',
+            id,
+            value,
+            withInput = true,
+            wrapperClassName,
             ...rest
         },
         ref,
-    ) => {
-        /*
-         * Elemen <label>-nya POLOS; seluruh gayanya ada di <div> di dalamnya.
-         *
-         * Terukur di halaman live Label + Calendar: produksi
-         * menulis <label data-version="v1" for="..."><div class="block
-         * text-[13px] max-w-full text-gray-900 mb-2 cursor-text[ capitalize]">
-         * teks</div></label>. Label luarnya tanpa kelas + tanpa id.
-         *
-         * API Geist: prop `id` = id kontrol yang ditautkan, DIRENDER sebagai
-         * `for` (htmlFor), BUKAN id milik label (live: `<Label id="test-input"/>`
-         * -> `<label for="test-input">`). `htmlFor` eksplisit tetap didukung dan
-         * menang bila keduanya diberikan.
-         */
-        return (
-            <label {...rest} htmlFor={htmlFor ?? id} data-version={dataVersion} ref={ref}>
-                <div
-                    className={cn(
-                        styles.label,
-                        withInput && styles.input,
-                        !bypassCasing && styles.capitalize,
-                        className,
-                    )}
-                >
-                    {value ?? children}
-                </div>
-            </label>
-        );
-    },
+    ) => (
+        <label
+            {...rest}
+            className={wrapperClassName}
+            data-version="v1"
+            htmlFor={htmlFor ?? id}
+            ref={ref}
+        >
+            <div
+                className={cn(
+                    styles.label,
+                    withInput && styles.input,
+                    !bypassCasing && styles.capitalize,
+                    className,
+                )}
+            >
+                {value}
+            </div>
+            {children}
+        </label>
+    ),
 );
 
 Label.displayName = 'Label';

@@ -1,4 +1,4 @@
-import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, isValidElement, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { ExternalSmall, Stop } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import styles from './Error.module.css';
@@ -9,6 +9,16 @@ import styles from './Error.module.css';
 
 /** Controls font-size/line-height and the icon's vertical offset. */
 export type ErrorSize = 'small' | 'medium' | 'large';
+
+/**
+ * What went wrong: a text, an element, or a `message` with a `link` to an
+ * `action` ("Learn More" without one). The `error` prop of Input and Textarea
+ * takes the same.
+ */
+export type ErrorContent =
+    | string
+    | ReactElement
+    | { message: ReactNode; action?: ReactNode; link?: string };
 
 export interface ErrorProps extends HTMLAttributes<HTMLDivElement> {
     /**
@@ -22,12 +32,8 @@ export interface ErrorProps extends HTMLAttributes<HTMLDivElement> {
     /** Size of the message text and icon offset. Default `'medium'`. */
     size?: ErrorSize;
 
-    /**
-     * Structured error: renders `message`, then `action` as an external
-     * link to `link` (underlined, external icon — Geist's
-     * "With an error property" example). When set, `children` is ignored.
-     */
-    error?: { message: ReactNode; action?: ReactNode; link?: string };
+    /** The error, when there are no `children`. */
+    error?: ErrorContent;
 
     /** The error message content. */
     children?: ReactNode;
@@ -117,29 +123,30 @@ const ErrorRoot = forwardRef<HTMLDivElement, ErrorProps>(
                     {label != null && label !== false && (
                         <b className={styles.label}>{label}:</b>
                     )}
-                    {error ? (
-                        <>
-                            {error.message}
-                            {error.action != null && error.link != null && (
-                                <>
-                                    {' '}
-                                    <span className={styles['action-link']}>
-                                        <a
-                                            className={styles.errorLink}
-                                            href={error.link}
-                                            rel="noopener"
-                                            target="_blank"
-                                        >
-                                            {error.action}
-                                            <ExternalSmall size={16} />
-                                        </a>
-                                    </span>
-                                </>
-                            )}
-                        </>
-                    ) : (
-                        children
-                    )}
+                    {children ||
+                        (typeof error !== 'object' || isValidElement(error) ? (
+                            error
+                        ) : (
+                            <>
+                                {error.message}
+                                {error.link && (
+                                    <>
+                                        {' '}
+                                        <span className={styles['action-link']}>
+                                            <a
+                                                className={styles.errorLink}
+                                                href={error.link}
+                                                rel="noopener"
+                                                target="_blank"
+                                            >
+                                                {error.action ?? 'Learn More'}
+                                                <ExternalSmall size={16} />
+                                            </a>
+                                        </span>
+                                    </>
+                                )}
+                            </>
+                        ))}
                 </div>
             </div>
         );

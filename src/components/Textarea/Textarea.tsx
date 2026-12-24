@@ -1,12 +1,11 @@
 'use client';
 
-import {
-    forwardRef,
-    useId,
-    type TextareaHTMLAttributes,
-} from 'react';
-import { Stop } from '@oxobz/icons';
+import { forwardRef, useId, type CSSProperties, type TextareaHTMLAttributes } from 'react';
 import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
+import { Error as ErrorMessage, type ErrorContent } from '../Error';
+import frame from '../Input/Input.module.css';
+import { Label } from '../Label';
 import styles from './Textarea.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -15,19 +14,33 @@ import styles from './Textarea.module.css';
 
 export type TextareaSize = 'small' | 'medium' | 'large';
 
-export interface TextareaProps
-    extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
     /** Visual size of the field (default: 'medium') */
     size?: TextareaSize;
+
+    /** Width of the text field and of its error message */
+    width?: number | string;
+
+    /** Lets the visitor resize the field (default: 'none') */
+    resize?: CSSProperties['resize'];
 
     /**
      * Error message rendered below the field. When set, the outline turns
      * red and the message is announced via role="alert".
      */
-    error?: string;
+    error?: ErrorContent;
 
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
+    /** Label text rendered above the field */
+    label?: string;
+
+    /** Shows `label` as written instead of capitalizing every word. */
+    bypassLabelCasing?: boolean;
+
+    /** Pill shape (fully rounded corners) */
+    rounded?: boolean;
+
+    /** Class for the <label> around the field; `className` goes to the <textarea>. */
+    wrapperClassName?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -40,45 +53,49 @@ export interface TextareaProps
  * Rendered DOM (Geist production structure):
  * ```html
  * <label data-version="v1">
- *   <div class="wrapper [small|large] [error]" data-oxobz-textarea-wrapper="">
+ *   <!-- with label: the text comes first -->
+ *   <div class="container wrapper" data-oxobz-textarea-wrapper="">
  *     <textarea class="textarea" id="textarea-:id:" spellcheck="false"
  *       autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
  *   </div>
- *   <!-- only with error -->
- *   <div aria-atomic="true" class="errorMessage" data-oxobz-error=""
- *     data-version="v1" id="textarea-:id:-error" role="alert">
- *     <div aria-hidden="true" class="errorIcon">…stop icon…</div>
- *     <div class="errorText">There has been an error.</div>
- *   </div>
+ *   <!-- with error, our Error with the id textarea-:id:-error -->
  * </label>
  * ```
  */
 const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     (
         {
+            bypassLabelCasing = false,
             className,
             disabled,
             error,
-            id: idProp,
+            id,
+            label,
+            resize,
+            rounded = false,
             size = 'medium',
-            'data-version': dataVersion = 'v1',
+            style,
+            width,
+            wrapperClassName,
             ...rest
         },
         ref,
     ) => {
         const autoId = useId();
-        const textareaId = idProp ?? `textarea-${autoId}`;
-        const errorId = `${textareaId}-error`;
-        const hasError = error != null && error !== '';
+        const textareaId = id ?? `textarea-${autoId}`;
+        const isDisabled = useDisabled() || disabled;
 
-        return (
-            <label data-version={dataVersion}>
+        const field = (
+            <>
                 <div
                     className={cn(
+                        frame.container,
+                        size === 'large' && frame.large,
+                        rounded && frame.rounded,
+                        Boolean(error) && frame.error,
                         styles.wrapper,
-                        size !== 'medium' && styles[size],
-                        hasError && styles.error,
                     )}
+                    data-disabled={isDisabled ? '' : undefined}
                     data-oxobz-textarea-wrapper=""
                 >
                     <textarea
@@ -88,30 +105,30 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
                         spellCheck={false}
                         {...rest}
                         className={cn(styles.textarea, className)}
-                        disabled={disabled}
+                        disabled={isDisabled}
                         id={textareaId}
                         ref={ref}
+                        style={{ resize, width, ...style }}
                     />
                 </div>
-                {hasError && (
-                    <div
-                        aria-atomic="true"
-                        className={cn(
-                            styles.errorMessage,
-                            size === 'large' && styles.errorMessageLarge,
-                        )}
-                        data-oxobz-error=""
-                        data-version="v1"
-                        id={errorId}
-                        role="alert"
-                        style={{ marginTop: 'var(--oxobz-gap-quarter)' }}
-                    >
-                        <div aria-hidden="true" className={styles.errorIcon}>
-                            <Stop color="red-900" size={16} />
-                        </div>
-                        <div className={styles.errorText}>{error}</div>
-                    </div>
+                {error && (
+                    <ErrorMessage
+                        error={error}
+                        id={`${textareaId}-error`}
+                        size={size === 'large' ? 'large' : 'small'}
+                        style={{ width, marginTop: 'var(--oxobz-gap-quarter)' }}
+                    />
                 )}
+            </>
+        );
+
+        return label ? (
+            <Label bypassCasing={bypassLabelCasing} value={label} wrapperClassName={wrapperClassName}>
+                {field}
+            </Label>
+        ) : (
+            <label className={wrapperClassName} data-version="v1">
+                {field}
             </label>
         );
     },

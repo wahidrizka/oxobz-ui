@@ -1,66 +1,30 @@
 /* ==========================================================================
  * Input.module.css
  *
- * Production sources:
- * - _nextstatic/chunks/b4b9d0dd5348b0c3.css
- *   Modules: input-module__q7zwrG (container / input / prefix / suffix /
- *   noPrefixStyle / noSuffixStyle / small / large / rounded / error)
- *   + error-module__ZeCa4G (error / text) for the error message block.
- * - _nextstatic/component-inspect-element/input.html
- *   Current production DOM styles the component with Tailwind v4 utilities
- *   (div[data-geist-input-wrapper] > input + label[data-geist-input-prefix]
- *   / label[data-geist-input-suffix], error block sibling of the wrapper).
- *   Where the (older) chunk module and the snapshot disagree, the snapshot
- *   wins - same precedent as Switch/Textarea:
- *   - wrapper: overflow hidden + transition-all 150ms (was box-shadow .15s),
- *     no align-items:center (affixes stretch and center themselves)
- *   - affix divider lives on the affix (border-r / border-l), not on the
- *     input (chunk put border-left/right on the input)
- *   - affix keeps 14px font and no fixed width/height at every size (chunk
- *     sized large affixes to a 48px square)
- *   - input padding stays 12px at every size (chunk: var(--geist-gap-half))
- *   - disabled -webkit-text-fill-color: var(--accents-3) (was gray-700)
- *   - unstyled prefix: margin-left 1px (ml-px, not in chunk); unstyled
- *     suffix: no negative margin (chunk had margin-left: -12px)
- *   - error message: 13px / 20px at every size (error-module scaled it)
- *
- * Token translation: --geist-foreground -> --oxobz-foreground,
- * --geist-form-*-height -> --ds-form-*-height,
- * --geist-gap-half (12px) -> literal 12px (px-3 in the snapshot),
- * --geist-gap-quarter (8px) -> --oxobz-gap-quarter (inline style on error),
- * geist-themed/geist-error --themed-fg -> var(--oxobz-error).
+ * Source: the class lists of `inputVariants` in the live bundle (module 542820,
+ * read on 24 Dec 2026). Production draws the frame of the Textarea with the
+ * same variants, so Textarea.tsx uses `.container` and its modifiers as well.
  * ========================================================================== */
 
-/* ---- Wrapper (div[data-geist-input-wrapper]) ------------------------------
- * Snapshot: flex max-w-full transition-all duration-150
- * shadow-[0_0_0_1px_var(--ds-gray-alpha-400)] overflow-hidden font-normal
- * rounded-md text-sm
- * ------------------------------------------------------------------------ */
+/* ---- Frame ---------------------------------------------------------------- */
 .container {
     display: flex;
     max-width: 100%;
     overflow: hidden;
     font-weight: 400;
-    /* text-sm (Tailwind v4): 14px / 20px */
     font-size: 14px;
     line-height: 20px;
-    /* rounded-md (Tailwind v4): 6px */
     border-radius: 6px;
     box-shadow: 0 0 0 1px var(--ds-gray-alpha-400);
-    /* transition-all duration-150 (Tailwind v4 defaults) */
-    transition-property: all;
+    transition-property: box-shadow;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     transition-duration: 0.15s;
 }
 
-/* ---- Sizes -----------------------------------------------------------------
- * small : [&>input]:h-8 text-sm rounded-md
- * medium: [&>input]:h-(--ds-size-medium) text-sm rounded-md (base, no class)
- * large : [&>input]:h-(--ds-size-large) [&>input]:text-base rounded-lg
- *         (wrapper font stays text-sm, so affixes keep 14px)
- * ------------------------------------------------------------------------ */
+/* The other two sizes carry text-sm; this one follows the text around it. */
 .large {
-    /* rounded-lg (Tailwind v4): 8px */
+    font-size: inherit;
+    line-height: inherit;
     border-radius: 8px;
 }
 
@@ -71,69 +35,79 @@
 .large .input {
     height: var(--ds-form-large-height);
     font-size: 16px;
-    line-height: 24px; /* live: text-base → 1.5 (was inheriting 20px) */
-    border-radius: 8px;
+    line-height: 24px;
 }
 
-/* ---- Hover (Tailwind v4 hover variant is gated on hover-capable input) -- */
+.container.rounded {
+    margin-top: 12px;
+    border-radius: calc(infinity * 1px);
+}
+
+.container.rounded .input {
+    border-radius: calc(infinity * 1px);
+}
+
+/* ---- Hover (Tailwind v4 gates it on a device that can hover) --------------- */
 @media (hover: hover) {
     .container:not(.error):hover {
         box-shadow: 0 0 0 1px var(--ds-gray-alpha-500);
     }
 
-    /* hover:[&:has(input:disabled)] - hovering a disabled field keeps the
-       resting shadow */
-    .container:not(.error):hover:has(input:disabled) {
+    .container:not(.error):hover[data-disabled] {
         box-shadow: 0 0 0 1px var(--ds-gray-alpha-400);
     }
 
-    /* error: hover:shadow-[0_0_0_1px_var(--ds-red-900),0_0_0_4px_var(--ds-red-500)] */
+    .container.suffix:hover:not([data-disabled]) > [data-oxobz-input-suffix] {
+        color: var(--ds-gray-1000);
+    }
+
     .container.error:hover {
         box-shadow: 0 0 0 1px var(--ds-red-900), 0 0 0 4px var(--ds-red-500);
     }
 }
 
-/* ---- Focus (has-[:focus]:!shadow-..., !important in production) --------- */
+/* ---- Focus (important in production too, so it wins over hover) ------------ */
 .container:focus-within:not(.error) {
     box-shadow: 0 0 0 1px var(--ds-gray-alpha-600),
         0px 0px 0px 4px rgba(0, 0, 0, 0.16) !important;
 }
 
-/* dark-theme:has-[:focus]:!shadow-... */
 :global(.dark-theme) .container:focus-within:not(.error) {
     box-shadow: 0 0 0 1px var(--ds-gray-alpha-600),
         0px 0px 0px 4px rgba(255, 255, 255, 0.24) !important;
 }
 
-/* ---- Error state -----------------------------------------------------------
- * Snapshot replaces the gray shadows entirely:
- * shadow-[0_0_0_1px_var(--ds-red-900),0_0_0_4px_var(--ds-red-300)]
- * has-[:focus]:shadow-[...var(--ds-red-300)] (no !important, no dark override)
- * ------------------------------------------------------------------------ */
-.container.error,
-.container.error:focus-within {
+/* ---- Error (focus keeps this same ring) ------------------------------------ */
+.container.error {
     box-shadow: 0 0 0 1px var(--ds-red-900), 0 0 0 4px var(--ds-red-300);
 }
 
-/* ---- Rounded (chunk and snapshot agree: 9999px + 12px top margin) ------- */
-.container.rounded {
-    border-radius: 9999px;
-    /* mt-3 in the snapshot, margin-top:12px in the chunk */
-    margin-top: 12px;
-}
-
-.container.rounded .input {
-    border-radius: 9999px;
-}
-
-/* ---- Input element ---------------------------------------------------------
- * Snapshot: inline-flex appearance-none min-w-0 w-full border-none
- * bg-background-100 text-[var(--geist-foreground)] order-1 outline-none
- * focus:outline-none [&>input]:px-3 (from the wrapper)
- * Chunk extras kept (not contradicted by the snapshot):
- * -webkit-tap-highlight-color, border-radius 6px, placeholder gray-700,
- * readOnly background-200.
+/* ---- High contrast mode ---------------------------------------------------
+ * Shadows are not painted there, so production draws the edge with an outline:
+ * geist-contrast-edge at rest, geist-contrast-focus on focus-within, dashed
+ * for an error.
  * ------------------------------------------------------------------------ */
+@media (forced-colors: active) {
+    .container {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .container[data-disabled] {
+        outline-color: GrayText;
+    }
+
+    .container:focus-within {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
+
+    .container.error {
+        outline-style: dashed !important;
+    }
+}
+
+/* ---- Input element -------------------------------------------------------- */
 .input {
     /* Tailwind preflight equivalents (production relies on the global reset) */
     margin: 0;
@@ -147,90 +121,41 @@
     min-width: 0;
     height: var(--ds-form-medium-height);
     padding: 0 12px;
-    /* Lebar 0, warnanya gray-200 seperti produksi (tanpa ini ikut currentColor). */
+    /* Without a width, but with the gray-200 production leaves on it. */
     border: none;
     border-color: var(--ds-gray-200);
-    /*
-     * Sudutnya 0, bukan 6px. Sudut membulat itu milik PEMBUNGKUS. Terukur di
-     * halaman Input produksi: 22 dari 22 elemen <input> ber-radius 0.
-     */
     border-radius: 0;
     background: var(--ds-background-100);
     /*
-     * Warna teks memakai warna sistem `fieldtext`, bukan warna token.
-     *
-     * Produksi mematikan preflight Tailwind, sehingga input-nya memakai warna
-     * bawaan peramban: terukur hitam murni di tema terang dan putih murni di
-     * tema gelap (mengikuti color-scheme). Situs kita MENGAKTIFKAN preflight,
-     * dan preflight menyetel `color: inherit` pada input sehingga warnanya
-     * jatuh ke gray-1000. Menuliskan `fieldtext` mengembalikan nilai yang sama
-     * dengan produksi tanpa harus mematikan preflight.
+     * The system colour, not a token: production has Tailwind's preflight off,
+     * so the text keeps the browser's own black (light) or white (dark). Our
+     * site has it on, and its `color: inherit` would make this gray-1000.
      */
     color: fieldtext;
-    -webkit-tap-highlight-color: transparent;
-    outline: none !important;
+    outline-style: none !important;
 }
 
-.input:focus {
-    outline: none;
-}
-
-/*
- * Placeholder = gray-700 (normal), accents-3 (disabled).
- *
- * RE-UKUR 10 Sep 2026 (Playwright getComputedStyle ::placeholder) di DUA
- * halaman live: Clearable Input DAN Label sama-sama rgb(143,143,143) =
- * gray-700. Catatan 30 Agu ("bawaan peramban oklab(0 0 0 / .5)") kini USANG:
- * Geist mengubahnya (atau ukurannya dulu kurang lengkap). Tanpa aturan ini
- * ::placeholder kita jatuh ke default peramban (oklab 0 0 0 / .5) dan beda
- * dari live di SEMUA input.
- */
 .input::placeholder {
     color: var(--ds-gray-700);
 }
 
-.input:disabled::placeholder {
-    color: var(--accents-3);
-}
-
-.input[readonly] {
-    background: var(--ds-background-200);
-    cursor: not-allowed;
-}
-
-/* July-2026 capture additions: number-input chrome is stripped
-   ([appearance:textfield] + webkit spin buttons appearance-none).
-
-   TAPI nilai akhirnya `none`, bukan `textfield`. Daftar kelas produksi memang
-   memuat DUA-DUANYA (`appearance-none` dan `[appearance:textfield]`), dan yang
-   menang di urutan CSS-nya adalah `appearance-none`. Terukur di halaman live
-   Clearable Input 30 Agu 2026: kelima input-nya ber-appearance `none`.
-   Tombol putar-angka tetap hilang lewat aturan ::-webkit-*-spin-button di
-   bawah, jadi tujuan aslinya tidak berubah. */
-.input {
-    -moz-appearance: textfield;
-    appearance: none;
+.input[type='number'] {
+    appearance: textfield;
 }
 
 .input::-webkit-inner-spin-button,
 .input::-webkit-outer-spin-button {
-    -webkit-appearance: none;
     appearance: none;
+    margin: 0;
 }
 
-/* Hide the native search decorations (chunk .input[type=search]::-webkit-*) */
-.input[type='search']::-webkit-search-decoration,
-.input[type='search']::-webkit-search-cancel-button,
-.input[type='search']::-webkit-search-results-button,
-.input[type='search']::-webkit-search-results-decoration {
+.input::-webkit-search-decoration,
+.input::-webkit-search-cancel-button,
+.input::-webkit-search-results-button,
+.input::-webkit-search-results-decoration {
     -webkit-appearance: none;
 }
 
-/* ---- Disabled ---------------------------------------------------------------
- * disabled:bg-[var(--ds-gray-100)] disabled:text-[var(--ds-gray-700)]
- * disabled:[-webkit-text-fill-color:var(--accents-3)] disabled:opacity-100
- * disabled:cursor-not-allowed disabled:placeholder:text-[var(--accents-3)]
- * ------------------------------------------------------------------------ */
 .input:disabled {
     background: var(--ds-gray-100);
     color: var(--ds-gray-700);
@@ -240,62 +165,41 @@
 }
 
 .input:disabled::placeholder {
-    opacity: 1;
     color: var(--accents-3);
-    -webkit-text-fill-color: var(--accents-3);
 }
 
-/* Chunk: .geist-error > .input[disabled] - themed error colors win */
-.container.error .input:disabled {
-    background: var(--ds-background-100);
-    color: var(--ds-red-900);
-    -webkit-text-fill-color: var(--ds-red-900);
-}
-
-/* ---- Prefix / suffix --------------------------------------------------------
- * DOM order is input first, then the affix labels; flex `order` produces the
- * visual order (prefix 0, input 1, suffix 2). The wrapper styles the affix
- * positionally: prefix = 2nd child, suffix = last child - so a bare suffix
- * node (suffixContainer=false) is styled exactly like the wrapped one.
- * Snapshot (styled): border-r/border-l border-[var(--ds-gray-alpha-400)]
- * shrink-0 relative text-[var(--ds-gray-700)] px-3 py-0 flex items-center
- * order-0/order-2 bg-[var(--ds-background-200)]
+/* ---- Prefix and suffix -----------------------------------------------------
+ * In the DOM the input comes first; `order` puts the prefix before it. They are
+ * styled by position, so a bare suffix (suffixContainer={false}) looks like a
+ * wrapped one. The border colour goes to all four sides, the width to one.
  * ------------------------------------------------------------------------ */
-.container.prefix > :nth-child(2) {
+.container.prefix > :nth-child(2),
+.container.suffix > :last-child {
     position: relative;
-    order: 0;
     display: flex;
     align-items: center;
     flex-shrink: 0;
     padding: 0 12px;
     color: var(--ds-gray-700);
     background: var(--ds-background-200);
-    /*
-     * Produksi menulis `border-[var(--ds-gray-alpha-400)]`: warnanya kena
-     * KEEMPAT sisi, lalu hanya satu sisi yang diberi lebar. Kalau ditulis
-     * sebagai `border-right: 1px solid ...`, tiga sisi lain tetap memakai
-     * warna bawaan dan terbaca sebagai empat nilai berbeda. Terukur di
-     * halaman live Clearable Input.
-     */
     border: 0 solid var(--ds-gray-alpha-400);
+}
+
+.container.prefix > :nth-child(2) {
+    order: 0;
     border-right-width: 1px;
 }
 
 .container.suffix > :last-child {
-    position: relative;
     order: 2;
-    display: flex;
-    align-items: center;
-    flex-shrink: 0;
-    padding: 0 12px;
-    color: var(--ds-gray-700);
-    background: var(--ds-background-200);
-    /* Sama seperti prefix di atas: warna kena keempat sisi, lebar hanya satu. */
-    border: 0 solid var(--ds-gray-alpha-400);
     border-left-width: 1px;
 }
 
-/* [&>input]:rounded-tl-none [&>input]:rounded-bl-none (and tr/br for suffix) */
+.container.small.prefix > :nth-child(2),
+.container.small.suffix > :last-child {
+    padding: 0 8px;
+}
+
 .container.prefix .input {
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
@@ -307,27 +211,10 @@
 }
 
 /*
- * Themed text colour on affixed inputs.
- *
- *   prefix: [&>:first-child:not([disabled])]:text-[var(--themed-fg)]
- *   suffix: [&>:last-child:not([disabled])]:text-[var(--themed-fg)]
- *
- * The first child is always the input, the last child is the suffix. So a
- * prefix recolours the INPUT and a suffix recolours the SUFFIX itself; a
- * suffix alone leaves the input on the browser default black.
- *
- * Without an error --themed-fg is undefined, the declaration is invalid at
- * computed-value time and, `color` being inherited, the element takes its
- * parent's colour (gray-1000). With an error the wrapper carries
- * `geist-themed geist-error`, which sets --themed-fg to var(--geist-error).
- *
- * Measured on the live Input page, 10 Nov 2026 (light / dark):
- *   prefix          input 23,23,23      prefix 143,143,143
- *   suffix          input 0,0,0         suffix 23,23,23
- *   both            input 23,23,23      suffix 23,23,23
- *   error + prefix  input #e00 / red
- *   error + suffix  input unchanged     suffix #e00 / red
- * Until Sep 2026 production used the first-child rule for suffixes too.
+ * A prefix recolours the INPUT and a suffix recolours the SUFFIX itself; a
+ * suffix alone leaves the input on the browser's own colour. Without an error
+ * --themed-fg is undefined, which makes the element inherit its parent's colour
+ * (gray-1000); with one production sets it to the error colour.
  */
 .container.prefix > .input:first-child:not(:disabled),
 .container.suffix > :last-child:not([disabled]) {
@@ -339,91 +226,25 @@
     color: var(--oxobz-error);
 }
 
-/* ---- prefixStyling={false} / suffixStyling={false} --------------------------
- * Snapshot: [&>:nth-child(2)]:bg-[var(--ds-background-100)]
- * [&>:nth-child(2)]:border-r-0 [&>:nth-child(2)]:ml-px
- * [&>:nth-child(2)]:-mr-3 [&:has(input:disabled)>:nth-child(2)]:bg-gray-100
- * [&:has(input:disabled)>:nth-child(2)]:cursor-not-allowed
- * (suffix mirror: bg-background-100 border-l-0 + disabled, no margins)
- * ------------------------------------------------------------------------ */
+/* ---- prefixStyling={false} / suffixStyling={false} ------------------------- */
 .container.prefix.noPrefixStyle > :nth-child(2) {
-    background: var(--ds-background-100);
-    border-right: 0;
-    margin-left: 1px;
     margin-right: -12px;
-}
-
-.container.prefix.noPrefixStyle:has(input:disabled) > :nth-child(2) {
-    background: var(--ds-gray-100);
-    cursor: not-allowed;
+    border-right-width: 0;
+    background: var(--ds-background-100);
 }
 
 .container.suffix.noSuffixStyle > :last-child {
+    border-left-width: 0;
     background: var(--ds-background-100);
-    border-left: 0;
 }
 
-.container.suffix.noSuffixStyle:has(input:disabled) > :last-child {
+.container.prefix.noPrefixStyle[data-disabled] > :nth-child(2),
+.container.suffix.noSuffixStyle[data-disabled] > :last-child {
     background: var(--ds-gray-100);
     cursor: not-allowed;
-}
-
-/* ---- Affix content (label[data-geist-input-prefix/-suffix]) ----------------
- * Chunk lama: [data-geist-input-suffix],[data-geist-input-prefix]
- * { justify-content:center; display:flex } - TAPI `justify-content: center`
- * sudah TIDAK berlaku lagi di produksi. Diukur di halaman live Clearable
- * Input (30 Agu 2026): label sufiksnya ber-justify-content `normal`. Chunk
- * lokal memang tidak bisa dipercaya untuk nilai, jadi yang dipakai hasil
- * ukur halaman hidup.
- * Snapshot class: [&>svg]:size-(--ds-control-decoration-size) - the token is
- * not defined in the reference chunks, so (exactly like production) the rule
- * is inert and the icon keeps its intrinsic 16px size.
- * ------------------------------------------------------------------------ */
-.affix {
-    display: flex;
 }
 
 .affix > svg {
     width: var(--ds-control-decoration-size);
     height: var(--ds-control-decoration-size);
-}
-
-/* ---- Label text (div inside label[data-version]) ----------------------------
- * Snapshot: block text-[13px] max-w-full text-gray-900 mb-2 cursor-text
- * capitalize
- * ------------------------------------------------------------------------ */
-.labelText {
-    display: block;
-    max-width: 100%;
-    margin-bottom: 8px;
-    font-size: 13px;
-    color: var(--ds-gray-900);
-    cursor: text;
-    text-transform: capitalize;
-}
-
-/* ---- Error message (sibling of the wrapper) ---------------------------------
- * Snapshot: text-[var(--ds-red-900)] flex items-start text-[13px] leading-5
- * at every size; inline style margin-top: var(--geist-gap-quarter) stays
- * inline in the component to match production.
- * ------------------------------------------------------------------------ */
-.errorMessage {
-    display: flex;
-    align-items: flex-start;
-    color: var(--ds-red-900);
-    font-size: 13px;
-    line-height: 20px;
-}
-
-/* Icon holder: flex items-center mr-2 mt-0.5 */
-.errorIcon {
-    display: flex;
-    align-items: center;
-    margin-right: 8px;
-    margin-top: 2px;
-}
-
-/* break-words */
-.errorText {
-    overflow-wrap: break-word;
 }

@@ -1,20 +1,16 @@
-/**
- * Label — form field label component
+/*
+ * Label — CSS Module
  *
- * 1:1 translation from production CSS (label-module__CX73KW)
- * Source: _nextstatic/chunks/d2f6d4dcdb88e56d.css  L23
- *
- * Rename: --geist-space-2x → --oxobz-space-2x
+ * Source: live bundle, module 81980 (24 Dec 2026):
+ * block text-[13px] max-w-full text-gray-900 mb-2 [cursor-text] [capitalize]
  */
 
 .label {
-    color: var(--ds-gray-900);
-    /* Produksi menulis `cursor-text` pada div ini. */
-    cursor: text;
-    margin-bottom: var(--oxobz-space-2x);
-    max-width: 100%;
-    font-size: 13px;
     display: block;
+    max-width: 100%;
+    margin-bottom: 8px;
+    color: var(--ds-gray-900);
+    font-size: 13px;
 }
 
 .input {

@@ -19,16 +19,6 @@ describe('Textarea', () => {
         expect(textarea?.className).toContain('textarea');
     });
 
-    it('allows custom data-version', () => {
-        const { container } = render(
-            <Textarea aria-label="Default" data-version="v2" />,
-        );
-        expect(container.querySelector('label')).toHaveAttribute(
-            'data-version',
-            'v2',
-        );
-    });
-
     it('applies production default attributes to the textarea', () => {
         render(<Textarea aria-label="Default" />);
         const textarea = screen.getByRole('textbox');
@@ -71,14 +61,6 @@ describe('Textarea', () => {
         const wrapper = container.querySelector('[data-oxobz-textarea-wrapper]');
         expect(wrapper?.className).not.toContain('small');
         expect(wrapper?.className).not.toContain('large');
-    });
-
-    it('applies the small class on the wrapper', () => {
-        const { container } = render(
-            <Textarea aria-label="Textarea" size="small" />,
-        );
-        const wrapper = container.querySelector('[data-oxobz-textarea-wrapper]');
-        expect(wrapper?.className).toContain('small');
     });
 
     it('applies the large class on the wrapper', () => {
@@ -125,19 +107,11 @@ describe('Textarea', () => {
         expect(icon?.parentElement).toHaveAttribute('aria-hidden', 'true');
     });
 
-    it('applies the large error message class only for size="large"', () => {
-        const { rerender } = render(
-            <Textarea aria-label="With error" error="Oops." size="medium" />,
-        );
-        expect(screen.getByRole('alert').className).not.toContain(
-            'errorMessageLarge',
-        );
-        rerender(
-            <Textarea aria-label="With error" error="Oops." size="large" />,
-        );
-        expect(screen.getByRole('alert').className).toContain(
-            'errorMessageLarge',
-        );
+    it('enlarges the error message only for size="large"', () => {
+        const { rerender } = render(<Textarea aria-label="With error" error="Oops." size="medium" />);
+        expect(screen.getByRole('alert').className).toContain('small');
+        rerender(<Textarea aria-label="With error" error="Oops." size="large" />);
+        expect(screen.getByRole('alert').className).toContain('large');
     });
 
     it('renders no alert without an error', () => {
@@ -157,6 +131,38 @@ describe('Textarea', () => {
     it('supports disabled', () => {
         render(<Textarea aria-label="Disabled" disabled />);
         expect(screen.getByRole('textbox')).toBeDisabled();
+    });
+    it('marks the wrapper with data-disabled only while disabled', () => {
+        const { container, rerender } = render(<Textarea aria-label="Field" />);
+        const wrapper = container.querySelector('[data-oxobz-textarea-wrapper]');
+        expect(wrapper).not.toHaveAttribute('data-disabled');
+        rerender(<Textarea aria-label="Field" disabled />);
+        expect(wrapper).toHaveAttribute('data-disabled', '');
+    });
+
+    // ── Label, width, resize ──
+
+    it('shows a label above the field, in Title Case unless told otherwise', () => {
+        const { container, rerender } = render(
+            <Textarea label="Release notes" wrapperClassName="outer" />,
+        );
+        const text = () => container.querySelector('label.outer > div:first-child');
+        expect(text()).toHaveTextContent('Release notes');
+        expect(text()?.className).toContain('capitalize');
+        expect(screen.getByLabelText('Release notes')).toBe(screen.getByRole('textbox'));
+        rerender(<Textarea bypassLabelCasing label="Release notes" wrapperClassName="outer" />);
+        expect(text()?.className).not.toContain('capitalize');
+        rerender(<Textarea aria-label="Notes" wrapperClassName="outer" />);
+        expect(container.querySelector('label')).toHaveClass('outer');
+    });
+
+    it('takes resize, width and rounded', () => {
+        const { container } = render(
+            <Textarea aria-label="Notes" error="Oops." resize="vertical" rounded width={300} />,
+        );
+        expect(screen.getByRole('textbox')).toHaveStyle({ resize: 'vertical', width: '300px' });
+        expect(screen.getByRole('alert')).toHaveStyle({ width: '300px' });
+        expect(container.querySelector('[data-oxobz-textarea-wrapper]')?.className).toContain('rounded');
     });
 
     it('supports readOnly (Read Only docs example)', () => {

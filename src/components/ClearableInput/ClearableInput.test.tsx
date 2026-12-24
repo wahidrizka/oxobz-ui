@@ -1,258 +1,205 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
-import { ClearableInput } from './ClearableInput';
+import { ClearableInput, type ClearableInputProps } from './ClearableInput';
+
+const field = () => screen.getByRole<HTMLInputElement>('textbox');
+const wrapper = () => field().parentElement!;
+const suffix = () => document.querySelector('[data-oxobz-input-suffix]');
+const clearButton = () => document.querySelector('button')!;
+const show = (props: ClearableInputProps = {}) =>
+    render(<ClearableInput aria-label="Demo clearable input" {...props} />);
+/** Presses Escape and returns the event, to see whether the browser's own action was stopped. */
+const escape = () => {
+    const event = createEvent.keyDown(field(), { key: 'Escape' });
+    fireEvent(field(), event);
+    return event;
+};
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('ClearableInput', () => {
-    // ── Rendering (Default docs example) ──
+    // ── Clear button ──
 
-    it('renders the same wrapper/input DOM as Input', () => {
-        const { container } = render(
-            <ClearableInput aria-label="Demo clearable input" />,
-        );
-        const wrapper = container.querySelector('[data-oxobz-input-wrapper]');
-        expect(wrapper).toBeInTheDocument();
-        expect(wrapper).toHaveAttribute('data-version', 'v1');
-        const input = wrapper?.querySelector('input');
-        expect(input).toBeInTheDocument();
-        expect(input).toHaveAttribute('data-oxobz-input');
-        /* TANPA penanda kedua: input produksi cuma membawa `data-geist-input`,
-           tidak ada penanda khusus varian clearable (terukur 30 Agu 2026). */
-        expect(input).not.toHaveAttribute('data-oxobz-clearable-input');
+    it('has no suffix while the field is empty', () => {
+        show();
+        expect(wrapper()).toHaveAttribute('data-version', 'v1');
+        expect(wrapper().className).not.toContain('suffix');
+        expect(suffix()).toBeNull();
     });
 
-    it('renders no suffix at all while the field is empty', () => {
-        const { container } = render(
-            <ClearableInput aria-label="Demo clearable input" />,
-        );
-        const wrapper = container.querySelector('[data-oxobz-input-wrapper]');
-        expect(wrapper?.className).not.toContain('suffix');
-        expect(
-            container.querySelector('[data-oxobz-input-suffix]'),
-        ).not.toBeInTheDocument();
+    it('shows a clear button, reachable with Tab, while there is text', () => {
+        show({ defaultValue: 'Some text' });
+        expect(wrapper().className).toContain('noSuffixStyle');
+        expect(suffix()).toContainElement(clearButton());
+        expect(clearButton()).toHaveTextContent('Esc');
+        expect(clearButton()).toHaveAttribute('type', 'button');
+        expect(clearButton()).not.toHaveAttribute('tabindex');
+        fireEvent.change(field(), { target: { value: '' } });
+        expect(suffix()).toBeNull();
     });
 
-    // ── With Label docs example ──
-
-    it('wraps the field in a <label> when label is set', () => {
-        const { container } = render(
-            <ClearableInput label="Email" placeholder="Enter your email..." />,
-        );
-        const label = container.querySelector('label[data-version]');
-        expect(label).toBeInTheDocument();
-        expect(label?.querySelector('div')?.textContent).toBe('Email');
-        expect(
-            label?.querySelector('[data-oxobz-input-wrapper]'),
-        ).toBeInTheDocument();
+    it('shows it for text that the browser restored before React took over', () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        const spy = vi
+            .spyOn(HTMLInputElement.prototype, 'value', 'get')
+            .mockReturnValue('restored');
+        render(<ClearableInput aria-label="Demo" />, { container: host });
+        spy.mockRestore();
+        expect(clearButton()).toBeInTheDocument();
     });
 
-    // ── Filled field: clear button suffix (Disabled docs example shape) ──
-
-    it('renders the clear button suffix once the field has a value', () => {
-        const { container } = render(
-            <ClearableInput aria-label="Clearable" defaultValue="Some text" />,
-        );
-        const wrapper = container.querySelector('[data-oxobz-input-wrapper]');
-        expect(wrapper?.className).toContain('suffix');
-        const suffix = container.querySelector('[data-oxobz-input-suffix]');
-        expect(suffix).toBeInTheDocument();
-        const button = suffix?.querySelector('button');
-        expect(button).toBeInTheDocument();
-        expect(button).toHaveAttribute('type', 'button');
-        expect(button).toHaveAttribute('tabindex', '-1');
-        expect(button?.querySelector('[data-oxobz-kbd]')?.textContent).toBe(
-            'Esc',
-        );
+    it('can leave the clear button out', () => {
+        show({ defaultValue: 'Some text', showClearButton: false });
+        expect(suffix()).toBeNull();
+        escape();
+        expect(field()).toHaveValue('');
     });
 
-    it('does not render the clear suffix on a disabled empty field, but does on a disabled filled field', () => {
-        const empty = render(<ClearableInput aria-label="A" disabled />);
-        expect(
-            empty.container.querySelector('[data-oxobz-input-suffix]'),
-        ).not.toBeInTheDocument();
-
-        const filled = render(
-            <ClearableInput aria-label="B" defaultValue="Some text" disabled />,
-        );
-        expect(
-            filled.container.querySelector('[data-oxobz-input-suffix]'),
-        ).toBeInTheDocument();
-        expect(filled.container.querySelector('input')).toBeDisabled();
-    });
-
-    // ── Clearing behaviour ──
-
-    it('clears an uncontrolled value when the clear button is clicked', () => {
-        const { container } = render(
-            <ClearableInput aria-label="Clearable" defaultValue="hello" />,
-        );
-        const input = container.querySelector('input') as HTMLInputElement;
-        expect(input.value).toBe('hello');
-        const button = container.querySelector('button') as HTMLButtonElement;
-        fireEvent.click(button);
-        expect(input.value).toBe('');
-    });
-
-    it('calls onClear when cleared via the button', () => {
+    it('keeps the text of a disabled field, and its button out of the tab order', () => {
         const onClear = vi.fn();
-        const { container } = render(
-            <ClearableInput
-                aria-label="Clearable"
-                defaultValue="hello"
-                onClear={onClear}
-            />,
-        );
-        const button = container.querySelector('button') as HTMLButtonElement;
-        fireEvent.click(button);
-        expect(onClear).toHaveBeenCalledTimes(1);
-    });
-
-    it('clears the value when Escape is pressed', () => {
-        const onClear = vi.fn();
-        const { container } = render(
-            <ClearableInput
-                aria-label="Clearable"
-                defaultValue="hello"
-                onClear={onClear}
-            />,
-        );
-        const input = container.querySelector('input') as HTMLInputElement;
-        fireEvent.keyDown(input, { key: 'Escape' });
-        expect(input.value).toBe('');
-        expect(onClear).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not clear on Escape when the field is empty', () => {
-        const onClear = vi.fn();
-        render(<ClearableInput aria-label="Clearable" onClear={onClear} />);
-        const input = screen.getByRole('textbox') as HTMLInputElement;
-        fireEvent.keyDown(input, { key: 'Escape' });
+        show({ defaultValue: 'Some text', disabled: true, onClear });
+        expect(field()).toBeDisabled();
+        expect(clearButton()).toHaveAttribute('tabindex', '-1');
+        fireEvent.click(clearButton());
+        expect(field()).toHaveValue('Some text');
         expect(onClear).not.toHaveBeenCalled();
     });
 
-    it('still calls a user-provided onKeyDown on Escape', () => {
-        const onKeyDown = vi.fn();
-        const { container } = render(
-            <ClearableInput
-                aria-label="Clearable"
-                defaultValue="hello"
-                onKeyDown={onKeyDown}
-            />,
-        );
-        const input = container.querySelector('input') as HTMLInputElement;
-        fireEvent.keyDown(input, { key: 'Escape' });
-        expect(onKeyDown).toHaveBeenCalledTimes(1);
-        expect(input.value).toBe('');
+    it('puts a suffix of its own in front of the clear button', () => {
+        show({ defaultValue: 'Some text', suffix: '.com' });
+        const group = suffix()?.querySelector('[data-suffix-group]');
+        expect(group).toHaveTextContent('.comEsc');
+        expect(group).toContainElement(clearButton());
     });
 
-    it('supports a controlled value (With Clear Callback docs example)', () => {
+    // ── Clearing ──
+
+    it.each([
+        ['the button', () => fireEvent.click(clearButton())],
+        ['Escape', escape],
+    ])('clears with %s, tells the page and focuses the field', (_name, clear) => {
+        const calls: string[] = [];
+        show({
+            defaultValue: 'hello',
+            onChange: (event) => calls.push(`onChange "${event.target.value}"`),
+            onClear: () => calls.push('onClear'),
+        });
+        const focus = vi.spyOn(field(), 'focus');
+        clear();
+        expect(field()).toHaveValue('');
+        expect(calls).toEqual(['onChange ""', 'onClear']);
+        expect(focus).toHaveBeenCalledWith({ preventScroll: false });
+    });
+
+    it('clears a controlled value (With Clear Callback docs example)', () => {
         const onChange = vi.fn();
         const onClear = vi.fn();
-        const { container, rerender } = render(
-            <ClearableInput
-                aria-label="Clearable input with callback"
-                onChange={onChange}
-                onClear={onClear}
-                value="hello"
-            />,
-        );
-        const input = container.querySelector('input') as HTMLInputElement;
-        expect(input.value).toBe('hello');
-        fireEvent.keyDown(input, { key: 'Escape' });
-        expect(onClear).toHaveBeenCalledTimes(1);
+        const { rerender } = show({ onChange, onClear, value: 'hello' });
+        escape();
         expect(onChange).toHaveBeenCalledTimes(1);
-        // Controlled: the DOM value only updates once the parent re-renders.
-        rerender(
-            <ClearableInput
-                aria-label="Clearable input with callback"
-                onChange={onChange}
-                onClear={onClear}
-                value=""
-            />,
-        );
-        expect(input.value).toBe('');
+        expect(onClear).toHaveBeenCalledTimes(1);
+        rerender(<ClearableInput aria-label="Demo" onChange={onChange} value="" />);
+        expect(field()).toHaveValue('');
+        expect(suffix()).toBeNull();
     });
 
-    // ── cmdk variant (With Cmdk docs example) ──
-
-    it('renders the cmdk shortcut hint instead of the clear button', () => {
-        const { container } = render(
-            <ClearableInput aria-label="Search with cmdk" cmdk />,
-        );
-        const suffix = container.querySelector('[data-oxobz-input-suffix]');
-        expect(suffix).toBeInTheDocument();
-        expect(container.querySelector('button')).not.toBeInTheDocument();
-        const kbds = suffix?.querySelectorAll('[data-oxobz-kbd]');
-        expect(kbds).toHaveLength(2);
-        expect(suffix?.textContent).toContain('Esc');
-        expect(suffix?.textContent).toContain('⌘');
-        expect(suffix?.textContent).toContain('K');
+    it('does not scroll the field into view with scrollOnClear={false}', () => {
+        show({ defaultValue: 'hello', scrollOnClear: false });
+        const focus = vi.spyOn(field(), 'focus');
+        escape();
+        expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     });
 
-    it('renders the cmdk hint even while the field is empty', () => {
-        const { container } = render(
-            <ClearableInput aria-label="Search with cmdk" cmdk value="" />,
-        );
-        expect(
-            container.querySelector('[data-oxobz-input-suffix]'),
-        ).toBeInTheDocument();
+    it('keeps Escape for itself in an empty field too, but clears nothing', () => {
+        const onChange = vi.fn();
+        const onClear = vi.fn();
+        show({ onChange, onClear });
+        expect(escape().defaultPrevented).toBe(true);
+        expect(onChange).not.toHaveBeenCalled();
+        expect(onClear).not.toHaveBeenCalled();
+        expect(field()).toHaveFocus();
     });
 
-    /*
-     * data-animate mengikuti ISI, bukan fokus.
-     *
-     * Diukur bertahap di halaman live (30 Agu 2026): diam "false"; difokuskan
-     * tapi masih kosong tetap "false"; begitu diketik jadi "true"; kehilangan
-     * fokus tapi isinya masih ada tetap "true". Versi lama test ini mengunci
-     * perilaku fokus/blur yang ternyata keliru.
-     */
-    it('sets data-animate on the cmdk hint only while the field has a value', () => {
-        const { container } = render(
-            <ClearableInput aria-label="Search with cmdk" cmdk />,
+    it('leaves Escape alone when the page has handled it', () => {
+        show({ defaultValue: 'hello', onKeyDown: (event) => event.preventDefault() });
+        escape();
+        expect(field()).toHaveValue('hello');
+    });
+
+    // ── Label ──
+
+    it('takes its name from aria-label, then the label, then the title', () => {
+        const { rerender } = render(<ClearableInput label="Email" title="Your email" />);
+        expect(field()).toHaveAttribute('aria-label', 'Email');
+        expect(field().closest('label')).toHaveTextContent('Email');
+        rerender(<ClearableInput aria-label="Address" label="Email" />);
+        expect(field()).toHaveAttribute('aria-label', 'Address');
+        rerender(<ClearableInput title="Your email" />);
+        expect(field()).toHaveAttribute('aria-label', 'Your email');
+    });
+
+    // ── Width ──
+
+    it('gives the label the width of the field, also after the window grew again', () => {
+        let resize = () => {};
+        const observe = vi.fn();
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(callback: () => void) {
+                    resize = callback;
+                }
+                observe = observe;
+                disconnect = vi.fn();
+            },
         );
-        const hint = container.querySelector(
-            '[aria-label="Press Cmd + K to open the Command Menu"]',
-        ) as HTMLElement;
+        const { container, rerender } = render(<ClearableInput label="Email" />);
+        expect(observe).toHaveBeenCalledWith(container);
+
+        let room = 300;
+        // As in a browser: a width of its own keeps the field from growing.
+        vi.spyOn(wrapper(), 'getBoundingClientRect').mockImplementation(
+            () => ({ width: Math.min(room, parseFloat(wrapper().style.width) || room) }) as DOMRect,
+        );
+        act(() => resize());
+        expect(field().closest('label')).toHaveStyle({ width: '300px' });
+        room = 800;
+        act(() => resize());
+        expect(field().closest('label')).toHaveStyle({ width: '800px' });
+
+        rerender(<ClearableInput label="Email" width={200} />);
+        expect(field().closest('label')).toHaveStyle({ width: '200px' });
+        expect(wrapper()).toHaveStyle({ width: '200px' });
+    });
+
+    // ── cmdk (With Cmdk docs example) ──
+
+    it('shows the ⌘ K hint in place of the button, turning into Esc with text', () => {
+        show({ cmdk: true });
+        const hint = suffix()?.firstElementChild;
+        expect(clearButton()).toBeNull();
+        expect(hint?.querySelectorAll('[data-oxobz-kbd]')).toHaveLength(2);
+        expect(hint).toHaveAttribute('aria-label', 'Press Cmd + K to open the Command Menu');
         expect(hint).toHaveAttribute('data-animate', 'false');
 
-        const input = container.querySelector('input') as HTMLInputElement;
-        fireEvent.focus(input);
+        fireEvent.focus(field());
         expect(hint).toHaveAttribute('data-animate', 'false');
 
-        fireEvent.change(input, { target: { value: 'cari' } });
+        fireEvent.change(field(), { target: { value: 'cari' } });
+        expect(hint).toHaveAttribute('aria-label', 'Press Esc to clear');
         expect(hint).toHaveAttribute('data-animate', 'true');
-
-        fireEvent.blur(input);
-        expect(hint).toHaveAttribute('data-animate', 'true');
-
-        fireEvent.change(input, { target: { value: '' } });
-        expect(hint).toHaveAttribute('data-animate', 'false');
     });
 
-    // ── Custom className ──
+    // ── className, ref, displayName ──
 
-    it('appends a custom className on the input element', () => {
-        const { container } = render(
-            <ClearableInput
-                aria-label="Clearable"
-                className="custom-clearable"
-            />,
-        );
-        const input = container.querySelector('input');
-        expect(input?.className).toContain('input');
-        expect(input?.className).toContain('custom-clearable');
-    });
-
-    // ── Ref forwarding ──
-
-    it('forwards ref to the input element', () => {
+    it('passes className to the frame and ref to the input', () => {
         const ref = createRef<HTMLInputElement>();
-        render(<ClearableInput aria-label="Clearable" ref={ref} />);
-        expect(ref.current).toBeInstanceOf(HTMLInputElement);
-        expect(ref.current).toHaveAttribute('data-oxobz-input');
+        show({ className: 'custom', ref });
+        expect(wrapper().className).toContain('custom');
+        expect(ref.current).toBe(field());
     });
-
-    // ── displayName ──
 
     it('has the correct displayName', () => {
         expect(ClearableInput.displayName).toBe('ClearableInput');

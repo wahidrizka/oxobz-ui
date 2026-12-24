@@ -23,15 +23,6 @@ describe('Input', () => {
         expect(container.querySelector('label')).not.toBeInTheDocument();
     });
 
-    it('allows custom data-version', () => {
-        const { container } = render(
-            <Input aria-labelledby="Demo input" data-version="v2" />,
-        );
-        expect(
-            container.querySelector('[data-oxobz-input-wrapper]'),
-        ).toHaveAttribute('data-version', 'v2');
-    });
-
     it('applies production default attributes to the input', () => {
         render(<Input aria-labelledby="Demo input" />);
         const input = screen.getByRole('textbox');
@@ -51,6 +42,15 @@ describe('Input', () => {
         // aria-labelledby to the bare id intentionally dangles.
         rerender(<Input aria-labelledby="Demo input" id="my-domain" />);
         expect(screen.getByRole('textbox').id).toMatch(/^my-domain-/);
+        rerender(<Input aria-labelledby="Demo input" explicitId="my-domain" />);
+        expect(screen.getByRole('textbox').id).toBe('my-domain');
+    });
+
+    it('takes its name from aria-label, then from the title', () => {
+        const { rerender } = render(<Input title="Your domain" />);
+        expect(screen.getByRole('textbox')).toHaveAttribute('aria-label', 'Your domain');
+        rerender(<Input aria-label="Domain" title="Your domain" />);
+        expect(screen.getByRole('textbox')).toHaveAttribute('aria-label', 'Domain');
     });
 
     it('forwards placeholder and native props (Default docs example)', () => {
@@ -131,6 +131,14 @@ describe('Input', () => {
         expect(screen.getByRole('textbox')).toBeDisabled();
     });
 
+    it('marks the wrapper data-disabled only while disabled', () => {
+        const { container, rerender } = render(<Input aria-labelledby="Demo" disabled />);
+        const wrapper = () => container.querySelector('[data-oxobz-input-wrapper]');
+        expect(wrapper()).toHaveAttribute('data-disabled', '');
+        rerender(<Input aria-labelledby="Demo" />);
+        expect(wrapper()).not.toHaveAttribute('data-disabled');
+    });
+
     // ── Error ──
 
     it('renders the error message with role="alert" wired via aria-describedby', () => {
@@ -155,18 +163,31 @@ describe('Input', () => {
         expect(alert.querySelector('svg')).toBeInTheDocument();
     });
 
-    it('renders no error block and keeps aria-describedby pass-through without error', () => {
-        render(<Input aria-describedby="hint" aria-labelledby="Demo input" />);
+    it('keeps the description of the page, next to that of an error', () => {
+        const { rerender } = render(<Input aria-describedby="hint" aria-labelledby="Demo input" />);
+        const input = screen.getByRole('textbox');
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-        expect(screen.getByRole('textbox')).toHaveAttribute(
-            'aria-describedby',
-            'hint',
-        );
+        expect(input).toHaveAttribute('aria-describedby', 'hint');
+        rerender(<Input aria-describedby="hint" aria-labelledby="Demo input" error="Required." />);
+        expect(input).toHaveAttribute('aria-describedby', `hint ${screen.getByRole('alert').id}`);
+    });
+
+    it('leaves the message out with showErrorMessage={false}, but stays invalid', () => {
+        render(<Input aria-labelledby="Demo input" error="Required." showErrorMessage={false} />);
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(screen.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
+        expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+    });
+
+    it('takes an error with a link', () => {
+        render(<Input aria-labelledby="Demo" error={{ message: 'Name taken.', link: '/names' }} />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Name taken. Learn More');
+        expect(screen.getByRole('link')).toHaveAttribute('href', '/names');
     });
 
     // ── Label ──
 
-    it('wraps the field in a <label> with labelText when label is set', () => {
+    it('wraps the field in a Label when label is set', () => {
         const { container } = render(
             <Input
                 aria-labelledby="Demo input"
@@ -180,12 +201,28 @@ describe('Input', () => {
         const input = screen.getByRole('textbox');
         expect(label).toHaveAttribute('for', input.id);
         const text = label?.querySelector('div');
-        expect(text?.className).toContain('labelText');
+        expect(text?.className).toContain('capitalize');
         expect(text?.textContent).toBe('Label');
         // wrapper lives inside the label
         expect(
             label?.querySelector('[data-oxobz-input-wrapper]'),
         ).toBeInTheDocument();
+    });
+
+    it('passes bypassCasing, wrapperClassName and width to the label', () => {
+        const { container } = render(
+            <Input bypassCasing error="Required." label="Your name" width={240} wrapperClassName="outer" />,
+        );
+        const label = container.querySelector('label');
+        expect(label).toHaveClass('outer');
+        expect(label?.querySelector('div')?.className).not.toContain('capitalize');
+        for (const element of [
+            label,
+            container.querySelector('[data-oxobz-input-wrapper]'),
+            screen.getByRole('alert'),
+        ]) {
+            expect(element).toHaveStyle({ width: '240px' });
+        }
     });
 
     // ── Prefix / suffix ──
@@ -333,13 +370,11 @@ describe('Input', () => {
 
     // ── Custom className ──
 
-    it('appends custom className on the input element', () => {
+    it('puts className and innerWrapperClassName on the frame', () => {
         const { container } = render(
-            <Input aria-labelledby="Demo input" className="custom-input" />,
+            <Input aria-labelledby="Demo input" className="custom" innerWrapperClassName="inner" />,
         );
-        const input = container.querySelector('input');
-        expect(input?.className).toContain('input');
-        expect(input?.className).toContain('custom-input');
+        expect(container.querySelector('[data-oxobz-input-wrapper]')).toHaveClass('custom', 'inner');
     });
 
     // ── Ref forwarding ──
@@ -349,43 +384,6 @@ describe('Input', () => {
         render(<Input aria-labelledby="Demo input" ref={ref} />);
         expect(ref.current).toBeInstanceOf(HTMLInputElement);
         expect(ref.current).toHaveAttribute('data-oxobz-input');
-    });
-
-    // ── Search: Escape-to-clear (Geist behaviour) ──
-
-    it('clears a search input when Escape is pressed', () => {
-        const { container } = render(
-            <Input aria-label="Search" defaultValue="hello" type="search" />,
-        );
-        const input = container.querySelector('input') as HTMLInputElement;
-        expect(input.value).toBe('hello');
-        fireEvent.keyDown(input, { key: 'Escape' });
-        expect(input.value).toBe('');
-    });
-
-    it('does NOT clear a non-search input on Escape', () => {
-        const { container } = render(
-            <Input aria-label="Text" defaultValue="keep" type="text" />,
-        );
-        const input = container.querySelector('input') as HTMLInputElement;
-        fireEvent.keyDown(input, { key: 'Escape' });
-        expect(input.value).toBe('keep');
-    });
-
-    it('still calls a user-provided onKeyDown on search Escape', () => {
-        const onKeyDown = vi.fn();
-        const { container } = render(
-            <Input
-                aria-label="Search"
-                defaultValue="x"
-                onKeyDown={onKeyDown}
-                type="search"
-            />,
-        );
-        const input = container.querySelector('input') as HTMLInputElement;
-        fireEvent.keyDown(input, { key: 'Escape' });
-        expect(onKeyDown).toHaveBeenCalledTimes(1);
-        expect(input.value).toBe('');
     });
 
     // ── displayName ──

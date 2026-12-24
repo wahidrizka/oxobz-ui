@@ -1,16 +1,9 @@
 'use client';
 
-import {
-    forwardRef,
-    useEffect,
-    useRef,
-    useState,
-    type ChangeEventHandler,
-    type KeyboardEventHandler,
-    type MouseEventHandler,
-    type MutableRefObject,
-    type Ref,
-} from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
 import { Input, type InputProps } from '../Input';
 import { Kbd } from '../Kbd';
 import styles from './ClearableInput.module.css';
@@ -19,48 +12,22 @@ import styles from './ClearableInput.module.css';
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-export interface ClearableInputProps
-    extends Omit<InputProps, 'suffix' | 'suffixContainer' | 'suffixStyling'> {
+export interface ClearableInputProps extends Omit<InputProps, 'suffixStyling'> {
     /**
-     * Renders the "Press Cmd + K to open the Command Menu" shortcut hint
-     * (an animated Esc/⌘ swap + a sliding "K" kbd) instead of the plain
-     * clear button (Geist "With Cmdk" example). The hint is purely visual —
-     * @oxobz/ui ships no Command Menu to wire ⌘K up to; the animation runs
-     * whenever the field holds a value (measured on the live page: focusing
-     * an empty field leaves data-animate="false").
+     * Shows a "⌘ K" hint instead of the clear button, which turns into "Esc"
+     * while there is text. Only a hint: opening the Command Menu with that
+     * shortcut is up to the page.
      */
     cmdk?: boolean;
 
     /** Called after the value is cleared, via the clear button or Escape. */
     onClear?: () => void;
-}
 
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
+    /** Scrolls the field into view when it is focused after clearing (default: true). */
+    scrollOnClear?: boolean;
 
-/** Assigns a value to a forwarded ref of either shape (function or object). */
-function assignRef<T>(ref: Ref<T> | undefined, value: T | null): void {
-    if (typeof ref === 'function') {
-        ref(value);
-    } else if (ref != null) {
-        (ref as MutableRefObject<T | null>).current = value;
-    }
-}
-
-/**
- * Sets a native input's value via the prototype setter and dispatches a real
- * `input` event, so React's onChange fires for both controlled and
- * uncontrolled consumers — the exact trick Input.tsx already uses for its
- * own search-type Escape-to-clear behaviour.
- */
-function clearNativeInput(input: HTMLInputElement): void {
-    const setter = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        'value',
-    )?.set;
-    setter?.call(input, '');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+    /** Shows the clear button while there is text (default: true). */
+    showClearButton?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -68,131 +35,84 @@ function clearNativeInput(input: HTMLInputElement): void {
 /* ------------------------------------------------------------------ */
 
 /**
- * Text input with a clear (Esc) button that resets the value on click or on
- * Escape — a standalone Geist component (`@vercel/geistcn/components`), not
- * a prop of Input. It wraps Input and only supplies its own suffix.
- *
- * Rendered DOM (Geist production structure, non-cmdk / has a value):
- * ```html
- * <div data-oxobz-input-wrapper="" data-version="v1" class="container suffix">
- *   <input data-oxobz-input="" data-oxobz-clearable-input="" .../>
- *   <label aria-hidden="true" data-oxobz-input-suffix="" for="input-:id:">
- *     <button type="button" tabindex="-1">
- *       <kbd data-oxobz-kbd="">Esc</kbd>
- *     </button>
- *   </label>
- * </div>
- * ```
- * The suffix is only rendered while the field has a value — an empty field
- * renders no suffix at all (Geist "Default" example).
- *
- * With `cmdk`, the suffix is instead an always-visible shortcut hint with two
- * kbds (an animated Esc/⌘ swap + a sliding "K"). The swap is driven by
- * `data-animate`, which production sets while the field holds a value.
+ * Input with a clear button, which resets the value on click and on Escape.
+ * There is no suffix at all while the field is empty, unless `cmdk` is set.
  */
 const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
     (
         {
             'aria-label': ariaLabel,
-            className,
             cmdk = false,
             defaultValue,
             disabled,
+            innerWrapperClassName,
             label,
             onChange,
             onClear,
             onKeyDown,
+            scrollOnClear = true,
+            showClearButton = true,
+            suffix,
+            title,
             value,
+            width,
             ...rest
         },
-        forwardedRef,
+        ref,
     ) => {
-        const inputRef = useRef<HTMLInputElement | null>(null);
+        const inputRef = useRef<HTMLInputElement>(null);
+        useImperativeHandle(ref, () => inputRef.current!, []);
+        const isDisabled = useDisabled() || disabled;
+
+        const [filled, setFilled] = useState(String(defaultValue ?? '') !== '');
+        const hasValue = value === undefined ? filled : String(value) !== '';
+        // The browser may have put the previous text back before React took over.
+        useEffect(() => setFilled(Boolean(inputRef.current?.value)), []);
 
         /*
-         * Lebar <label> dipasang sebagai gaya inline, mengikuti kotak isi
-         * induknya.
-         *
-         * Terukur di halaman live pada tiga lebar layar (30 Agu 2026):
-         *   viewport 1400 -> induk 860, label style width: 812px
-         *   viewport 1000 -> induk 885, label style width: 837px
-         *   viewport  700 -> induk 601, label style width: 553px
-         * Selisihnya selalu 48px, yaitu padding kiri-kanan wadah demo,
-         * jadi angkanya sama dengan lebar KOTAK ISI induk. Yang diamati
-         * induknya, bukan lebar label atau lebar kotak input, sebab kedua
-         * yang terakhir ikut berubah begitu lebarnya dipasang dan hasilnya
-         * akan saling mengunci saat layar diubah ukurannya.
-         *
-         * Catatan: perilaku ini khusus ClearableInput. Label milik Input
-         * biasa di halaman /input produksi TIDAK membawa gaya inline ini
-         * (sudah diperiksa terpisah).
+         * The label and the error message are as wide as the field. Production
+         * measures the field itself and so keeps it from growing back after the
+         * window was made smaller. Here its surroundings are watched instead,
+         * and the field is measured without its previous width.
          */
+        const [measured, setMeasured] = useState<number>();
         useEffect(() => {
-            if (label === undefined) return;
-            const labelEl = inputRef.current?.closest('label');
-            const induk = labelEl?.parentElement;
-            if (!labelEl || !induk) return;
-            if (typeof ResizeObserver === 'undefined') return;
-            const pengamat = new ResizeObserver((entri) => {
-                const kotak = entri[0]?.contentRect;
-                if (kotak) labelEl.style.width = `${kotak.width}px`;
+            const field = inputRef.current?.parentElement;
+            const parent = (field?.closest('label') ?? field)?.parentElement;
+            if (!field || !parent || width !== undefined || typeof ResizeObserver === 'undefined') {
+                return;
+            }
+            const observer = new ResizeObserver(() => {
+                flushSync(() => setMeasured(undefined));
+                setMeasured(field.getBoundingClientRect().width || undefined);
             });
-            pengamat.observe(induk);
-            return () => {
-                pengamat.disconnect();
-            };
-        }, [label]);
-        const isControlled = value !== undefined;
-        const [uncontrolledHasValue, setUncontrolledHasValue] = useState(
-            () => defaultValue != null && String(defaultValue).length > 0,
-        );
+            observer.observe(parent);
+            return () => observer.disconnect();
+        }, [width]);
 
-        const hasValue = isControlled
-            ? String(value ?? '').length > 0
-            : uncontrolledHasValue;
-
-        const setInputRef = (node: HTMLInputElement | null): void => {
-            inputRef.current = node;
-            assignRef(forwardedRef, node);
-        };
-
-        const clearValue = (): void => {
+        const clear = () => {
             const input = inputRef.current;
-            if (!input) return;
-            clearNativeInput(input);
-            input.focus();
-            onClear?.();
-        };
-
-        const handleChange: ChangeEventHandler<HTMLInputElement> = (e) => {
-            onChange?.(e);
-            if (!isControlled) {
-                setUncontrolledHasValue(e.currentTarget.value.length > 0);
+            if (!input || input.disabled) return;
+            if (input.value) {
+                // Through the native setter and a real event, so that `onChange`
+                // hears of it whether the field is controlled or not.
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+                    input,
+                    '',
+                );
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                onClear?.();
             }
+            input.focus({ preventScroll: !scrollOnClear });
         };
 
-        const handleKeyDown: KeyboardEventHandler<HTMLInputElement> = (e) => {
-            onKeyDown?.(e);
-            if (
-                e.key === 'Escape' &&
-                !e.defaultPrevented &&
-                !disabled &&
-                hasValue
-            ) {
-                clearValue();
-            }
-        };
-
-        const handleClearClick: MouseEventHandler<HTMLButtonElement> = () => {
-            if (disabled) return;
-            clearValue();
-        };
-
-        const cmdkHint = (
+        const hint = cmdk ? (
             <div
-                aria-label="Press Cmd + K to open the Command Menu"
+                aria-label={
+                    hasValue ? 'Press Esc to clear' : 'Press Cmd + K to open the Command Menu'
+                }
                 className={styles.cmdkHint}
-                data-animate={hasValue ? 'true' : 'false'}
+                data-animate={hasValue}
             >
                 <Kbd aria-hidden="true" className={styles.kbdSwap} small>
                     <span className={styles.escSpan} data-key="esc">
@@ -206,46 +126,55 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
                     K
                 </Kbd>
             </div>
+        ) : (
+            showClearButton &&
+            hasValue && (
+                <button
+                    className={styles.clearButton}
+                    onClick={clear}
+                    tabIndex={isDisabled ? -1 : undefined}
+                    type="button"
+                >
+                    <Kbd className={styles.clearKbd} small>
+                        Esc
+                    </Kbd>
+                </button>
+            )
         );
-
-        const clearButton = (
-            <button
-                className={styles.clearButton}
-                onClick={handleClearClick}
-                tabIndex={-1}
-                type="button"
-            >
-                <Kbd className={styles.clearKbd} small>
-                    Esc
-                </Kbd>
-            </button>
-        );
-
-        const suffix = cmdk ? cmdkHint : hasValue ? clearButton : undefined;
 
         return (
             <Input
                 {...rest}
-                /*
-                 * TANPA penanda `data-oxobz-clearable-input`.
-                 *
-                 * Terukur di halaman live 30 Agu 2026: input produksi hanya
-                 * membawa `data-geist-input`, tidak ada penanda kedua untuk
-                 * varian clearable. Konvensi penanda per komponen di
-                 * CLAUDE.md karena itu tidak berlaku di sini, sebab
-                 * komponen ini memang menumpang elemen milik Input.
-                 */
-                aria-label={ariaLabel ?? (label ? label : undefined)}
-                className={className}
+                aria-label={ariaLabel || label || title}
                 defaultValue={defaultValue}
                 disabled={disabled}
-                onChange={handleChange}
-                onKeyDown={handleKeyDown}
-                innerWrapperClassName={styles.wrapper}
+                innerWrapperClassName={cn(styles.wrapper, innerWrapperClassName)}
                 label={label}
-                ref={setInputRef}
-                suffix={suffix}
+                onChange={(event) => {
+                    setFilled(event.target.value !== '');
+                    onChange?.(event);
+                }}
+                onKeyDown={(event) => {
+                    onKeyDown?.(event);
+                    if (event.key !== 'Escape' || event.defaultPrevented) return;
+                    event.preventDefault();
+                    clear();
+                }}
+                ref={inputRef}
+                suffix={
+                    suffix ? (
+                        <div data-suffix-group="">
+                            {suffix}
+                            {hint}
+                        </div>
+                    ) : (
+                        hint
+                    )
+                }
+                suffixStyling={false}
+                title={title}
                 value={value}
+                width={width ?? measured}
             />
         );
     },

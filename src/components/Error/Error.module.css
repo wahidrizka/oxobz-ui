@@ -35,8 +35,6 @@
     color: var(--ds-red-900);
     font-size: 0.875rem;
     line-height: 1.25rem;
-    font-weight: 400;
-    letter-spacing: 0;
 }
 
 /* ---- Size modifiers (error-module __small / __large) ---- */
@@ -61,9 +59,9 @@
     margin-top: 4px;
 }
 
-/* ---- Text (error-module __text) ---- */
+/* ---- Text (break-words) ---- */
 .text {
-    word-break: break-word;
+    overflow-wrap: break-word;
 }
 
 /* ---- Bold label prefix (error-module __label) ---- */

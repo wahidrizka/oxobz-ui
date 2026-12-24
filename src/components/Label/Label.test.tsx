@@ -33,16 +33,15 @@ describe('Label', () => {
         expect(isi(container)?.className).toContain('label');
     });
 
-    it('falls back to children when value is omitted', () => {
-        const { container } = render(<Label>Legacy children</Label>);
+    it('wraps its control: children come after the text', () => {
+        const { container } = render(
+            <Label value="Region">
+                <select />
+            </Label>,
+        );
         const label = container.querySelector('label');
-        expect(label?.textContent).toBe('Legacy children');
-    });
-
-    it('prefers value over children when both are provided', () => {
-        const { container } = render(<Label value="From value">From children</Label>);
-        const label = container.querySelector('label');
-        expect(label?.textContent).toBe('From value');
+        expect([...label!.children].map((child) => child.tagName)).toEqual(['DIV', 'SELECT']);
+        expect(screen.getByLabelText('Region').tagName).toBe('SELECT');
     });
 
     // ── id / htmlFor pass-through ──
@@ -72,15 +71,10 @@ describe('Label', () => {
 
     // ── withInput ──
 
-    it('applies input class when withInput is true', () => {
-        const { container } = render(<Label value="Input label" withInput />);
-        const label = container.querySelector('label');
+    it('shows the text cursor unless withInput is false', () => {
+        const { container, rerender } = render(<Label value="Input label" />);
         expect(isi(container)?.className).toContain('input');
-    });
-
-    it('does not apply input class by default', () => {
-        const { container } = render(<Label value="Plain" />);
-        const label = container.querySelector('label');
+        rerender(<Label value="Plain" withInput={false} />);
         expect(isi(container)?.className).not.toContain('input');
     });
 
@@ -106,19 +100,12 @@ describe('Label', () => {
         expect(label).toHaveAttribute('data-version', 'v1');
     });
 
-    it('allows overriding data-version', () => {
-        const { container } = render(<Label value="Version" data-version="v2" />);
-        const label = container.querySelector('label');
-        expect(label).toHaveAttribute('data-version', 'v2');
-    });
-
     // ── className ──
 
-    it('merges custom className with base class', () => {
-        const { container } = render(<Label value="Custom" className="my-custom-class" />);
-        const label = container.querySelector('label');
-        expect(isi(container)?.className).toContain('my-custom-class');
-        expect(isi(container)?.className).toContain('label');
+    it('puts className on the text and wrapperClassName on the label', () => {
+        const { container } = render(<Label className="text" value="Custom" wrapperClassName="outer" />);
+        expect(isi(container)?.className).toContain('text');
+        expect(container.querySelector('label')?.className).toBe('outer');
     });
 
     // ── Combined props ──

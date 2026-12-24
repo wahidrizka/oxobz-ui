@@ -146,7 +146,7 @@ export { Description } from './components/Description';
 export type { DescriptionProps } from './components/Description';
 
 export { Error } from './components/Error';
-export type { ErrorProps, ErrorActionProps, ErrorSize } from './components/Error';
+export type { ErrorProps, ErrorActionProps, ErrorContent, ErrorSize } from './components/Error';
 
 export { EmptyState, EmptyStateIcon } from './components/EmptyState';
 export type { EmptyStateProps, EmptyStateIconProps } from './components/EmptyState';

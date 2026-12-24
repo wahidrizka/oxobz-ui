@@ -3,9 +3,12 @@ import { describe, it, expect } from 'vitest';
 import { createRef } from 'react';
 import { Button } from '../Button';
 import { Combobox, ComboboxInput } from '../Combobox';
+import { Input } from '../Input';
+import { SearchInput } from '../SearchInput';
 import { Select } from '../Select';
 import { Slider } from '../Slider';
 import { Snippet } from '../Snippet';
+import { Textarea } from '../Textarea';
 import { Toggle } from '../Toggle';
 import {
     Fieldset,
@@ -235,14 +238,22 @@ describe('Fieldset', () => {
             <Combobox aria-label="Team">
                 <ComboboxInput />
             </Combobox>
+            <Input aria-label="Name" />
+            <SearchInput defaultValue="text to clear" />
             <Select aria-label="Region" />
             <Slider aria-label="Memory" showStartInput />
+            <Textarea aria-label="Notes" />
             <Toggle aria-label="Firewall" checked={false} onChange={() => {}} />
         </>
     );
-    // The read-only input is the Slider's hidden form value.
+    // The read-only input is the Slider's hidden form value, the button without a tab stop is the
+    // one that clears SearchInput: like production's it stays, but does nothing.
     const fields = (container: HTMLElement) =>
-        Array.from(container.querySelectorAll<HTMLInputElement>('button, input:not([readonly]), select'));
+        Array.from(
+            container.querySelectorAll<HTMLInputElement>(
+                'button:not([tabindex="-1"]), input:not([readonly]), select, textarea',
+            ),
+        );
 
     it.each([
         ['Fieldset', <Fieldset disabled><FieldsetContent>{controls}</FieldsetContent></Fieldset>],
@@ -250,7 +261,7 @@ describe('Fieldset', () => {
         ['FieldsetFooter', <FieldsetFooter disabled>{controls}</FieldsetFooter>],
     ])('%s disabled disables every control inside', (_name, element) => {
         const { container } = render(element);
-        expect(fields(container).length).toBeGreaterThan(5);
+        expect(fields(container).length).toBeGreaterThan(8);
         expect(fields(container).filter((field) => !field.disabled)).toEqual([]);
         expect(screen.getByRole('slider')).toHaveAttribute('aria-disabled', 'true');
     });

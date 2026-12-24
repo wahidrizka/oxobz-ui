@@ -100,6 +100,18 @@ describe('Error', () => {
         expect(container.querySelector('a')).not.toBeInTheDocument();
     });
 
+    it('takes a text or an element as error, and names a link without an action', () => {
+        const { container, rerender } = render(<Error error="Too short." />);
+        expect(getRoot(container)).toHaveTextContent('Too short.');
+        rerender(<Error error={<em>Too long.</em>} />);
+        expect(container.querySelector('em')).toHaveTextContent('Too long.');
+        rerender(<Error error={{ message: 'Failed.', link: '/help' }} />);
+        expect(screen.getByRole('link')).toHaveTextContent('Learn More');
+        rerender(<Error error="Unused.">Children first.</Error>);
+        expect(getRoot(container)).toHaveTextContent('Children first.');
+        expect(getRoot(container)).not.toHaveTextContent('Unused.');
+    });
+
     // ── size ──
 
     const sizes = ['small', 'medium', 'large'] as const;
