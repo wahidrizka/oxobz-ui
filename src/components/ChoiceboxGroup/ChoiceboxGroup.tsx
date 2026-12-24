@@ -230,7 +230,7 @@ ChoiceboxGroupItem.displayName = 'ChoiceboxGroup.Item';
 /* ------------------------------------------------------------------ */
 
 interface ChoiceboxGroupBaseProps
-    extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> {
+    extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultChecked' | 'defaultValue' | 'onChange'> {
     /** Accessible name of the group */
     label?: string;
 
@@ -273,75 +273,81 @@ export type ChoiceboxGroupProps = ChoiceboxGroupBaseProps &
           }
     );
 
-function ChoiceboxGroupRoot({
-    children,
-    className,
-    controlPosition = 'end',
-    disabled,
-    label,
-    listClassName,
-    name,
-    onChange,
-    required,
-    showLabel = false,
-    type, // no default here: TypeScript needs it bare to tell `value` apart
-    value,
-    ...rest
-}: ChoiceboxGroupProps) {
-    const isDisabled = useDisabled() || Boolean(disabled);
-    const autoId = useId();
-    const labelId = `choicebox-${autoId}`;
+const ChoiceboxGroupRoot = forwardRef<HTMLDivElement, ChoiceboxGroupProps>(
+    (
+        {
+            children,
+            className,
+            controlPosition = 'end',
+            disabled,
+            label,
+            listClassName,
+            name,
+            onChange,
+            required,
+            showLabel = false,
+            type, // no default here: TypeScript needs it bare to tell `value` apart
+            value,
+            ...rest
+        },
+        ref,
+    ) => {
+        const isDisabled = useDisabled() || Boolean(disabled);
+        const autoId = useId();
+        const labelId = `choicebox-${autoId}`;
 
-    const context = useMemo<ChoiceboxGroupContextValue>(
-        () => ({
-            type: type ?? 'radio',
-            name: name ?? `choicebox-name-${autoId}`,
-            disabled: isDisabled,
-            controlPosition,
-            isSelected: (item) =>
-                type === 'checkbox' ? Boolean(value?.includes(item)) : value === item,
-            changeSelection: (item, checked) => {
-                if (type !== 'checkbox') {
-                    onChange?.(item);
-                    return;
-                }
-                const selected = value ?? [];
-                if (checked !== selected.includes(item)) {
-                    onChange?.(
-                        checked ? [...selected, item] : selected.filter((v) => v !== item),
-                    );
-                }
-            },
-        }),
-        [autoId, controlPosition, isDisabled, name, onChange, type, value],
-    );
+        const context = useMemo<ChoiceboxGroupContextValue>(
+            () => ({
+                type: type ?? 'radio',
+                name: name ?? `choicebox-name-${autoId}`,
+                disabled: isDisabled,
+                controlPosition,
+                isSelected: (item) =>
+                    type === 'checkbox' ? Boolean(value?.includes(item)) : value === item,
+                changeSelection: (item, checked) => {
+                    if (type !== 'checkbox') {
+                        onChange?.(item);
+                        return;
+                    }
+                    const selected = value ?? [];
+                    if (checked !== selected.includes(item)) {
+                        onChange?.(
+                            checked ? [...selected, item] : selected.filter((v) => v !== item),
+                        );
+                    }
+                },
+            }),
+            [autoId, controlPosition, isDisabled, name, onChange, type, value],
+        );
 
-    return (
-        <ChoiceboxGroupContext.Provider value={context}>
-            <div
-                {...rest}
-                aria-label={showLabel ? undefined : label}
-                aria-labelledby={showLabel ? labelId : undefined}
-                aria-required={type === 'checkbox' ? undefined : required}
-                className={cn(styles.root, className)}
-                data-slot="choicebox-group"
-                role={type === 'checkbox' ? 'group' : 'radiogroup'}
-            >
-                {showLabel && (
-                    <span className={styles.groupLabel} id={labelId}>
-                        {label}
-                    </span>
-                )}
-                <ul
-                    className={cn(styles.list, listClassName)}
-                    data-slot="choicebox-group-list"
+        return (
+            <ChoiceboxGroupContext.Provider value={context}>
+                <div
+                    aria-label={showLabel ? undefined : label}
+                    aria-labelledby={showLabel ? labelId : undefined}
+                    aria-required={type === 'checkbox' ? undefined : required}
+                    {...rest}
+                    className={cn(styles.root, className)}
+                    data-slot="choicebox-group"
+                    ref={ref}
+                    role={type === 'checkbox' ? 'group' : 'radiogroup'}
                 >
-                    {children}
-                </ul>
-            </div>
-        </ChoiceboxGroupContext.Provider>
-    );
-}
+                    {showLabel && (
+                        <span className={styles.groupLabel} id={labelId}>
+                            {label}
+                        </span>
+                    )}
+                    <ul
+                        className={cn(styles.list, listClassName)}
+                        data-slot="choicebox-group-list"
+                    >
+                        {children}
+                    </ul>
+                </div>
+            </ChoiceboxGroupContext.Provider>
+        );
+    },
+);
 
 ChoiceboxGroupRoot.displayName = 'ChoiceboxGroup';
 

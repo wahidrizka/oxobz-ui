@@ -1,3 +1,4 @@
+import { createRef } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { DisabledContext } from '../../utils/disabled-context';
@@ -202,6 +203,24 @@ describe('ChoiceboxGroup — label & showLabel', () => {
         expect(screen.getByText('Select a plan').id).toBe(
             group.getAttribute('aria-labelledby'),
         );
+    });
+
+    it('takes its name from the page as well', () => {
+        render(
+            <>
+                <h2 id="title">Pick a plan</h2>
+                <ChoiceboxGroup aria-labelledby="title" />
+                <ChoiceboxGroup aria-label="Billing" type="checkbox" />
+            </>,
+        );
+        expect(screen.getByRole('radiogroup', { name: 'Pick a plan' })).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: 'Billing' })).toBeInTheDocument();
+    });
+
+    it('forwards ref to the group', () => {
+        const ref = createRef<HTMLDivElement>();
+        render(<ChoiceboxGroup label="Plan" ref={ref} />);
+        expect(ref.current).toBe(screen.getByRole('radiogroup', { name: 'Plan' }));
     });
 });
 
