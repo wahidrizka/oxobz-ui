@@ -1,143 +1,140 @@
+import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { createRef } from 'react';
 import { Banner } from './Banner';
 
-/*
- * Akar Banner dikenali lewat kelas modulnya.
- *
- * Penanda `data-oxobz-banner` dan `data-version` sudah dihapus: di
- * seluruh halaman Banner produksi tidak ada satu pun atribut yang
- * mengandung kata banner (terukur 30 Agu 2026), jadi penanda itu membuat
- * atribut kita berlebih dibanding referensi.
- */
-function getRoot(container: HTMLElement) {
-    return container.querySelector('[class*="message"]');
+const button = { href: '/read-more', content: 'Read more' };
+
+/** The two siblings Banner emits: the pill of narrow screens and the row of wide screens. */
+function parts(container: HTMLElement) {
+    const [pill, row] = Array.from(container.children) as HTMLElement[];
+    return { pill, row };
 }
 
 describe('Banner', () => {
-    // ── Rendering ──
-
-    it('renders the message row as the root, without any component marker', () => {
-        const { container } = render(<Banner>Message</Banner>);
-        const root = getRoot(container);
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('DIV');
-        expect(root).not.toHaveAttribute('data-version');
-        expect(root).not.toHaveAttribute('data-oxobz-banner');
-        // Production emits no wrapper of its own: the message row IS the root.
-        expect(root?.className).toContain('message');
+    it('emits exactly two siblings, without a frame or a component marker', () => {
+        // The border, background, rounded corners and padding of the docs page
+        // are its demo frame, not Banner.
+        const { container } = render(<Banner button={button}>Message</Banner>);
+        const { pill, row } = parts(container);
+        expect(container.children).toHaveLength(2);
+        expect(pill.tagName).toBe('A');
+        expect(row.tagName).toBe('DIV');
+        expect(row.className).toBe('message');
+        expect(row).not.toHaveAttribute('data-version');
+        expect(row).not.toHaveAttribute('data-oxobz-banner');
     });
 
-    it('emits exactly two siblings and no frame of its own', () => {
-        // The border/background/rounded-lg/scroll wrapper/24px padding this
-        // component used to render belonged to the docs page's demo frame, not
-        // to Banner. Production emits the mobile pill and the message row as
-        // siblings, nothing around them. Guard against a wrapper creeping back.
+    it('labels the pill with the message and the link of the row with button.content', () => {
         const { container } = render(
-            <Banner button={{ href: '#', content: 'Read more' }}>Message</Banner>,
-        );
-        const roots = [...container.children];
-        expect(roots).toHaveLength(2);
-        expect(roots[0].tagName).toBe('A');
-        expect(roots[1].tagName).toBe('DIV');
-        expect(roots[1].className).toContain('message');
-    });
-
-    /* data-version tidak lagi jadi bagian API: produksi tidak memakainya. */
-    it('meneruskan data-version kalau memang diberikan pemakainya', () => {
-        const { container } = render(<Banner data-version="v2">Message</Banner>);
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
-    });
-
-    it('renders the message text', () => {
-        render(
-            <Banner>
+            <Banner button={button}>
                 <b>Big News</b> – New components finally available
             </Banner>,
         );
-        expect(screen.getByText('Big News')).toBeInTheDocument();
-        expect(screen.getByText(/New components finally available/)).toBeInTheDocument();
+        const { pill, row } = parts(container);
+        expect(pill).toHaveTextContent('Big News – New components finally available');
+        expect(row.querySelector('p')).toHaveTextContent('Big News – New components finally available');
+        expect(row.querySelector('a')).toHaveTextContent('Read more');
+        screen.getAllByRole('link').forEach((link) => {
+            expect(link).toHaveAttribute('href', '/read-more');
+            expect(link.querySelectorAll('[data-slot="oxobz-icon"]')).toHaveLength(1);
+        });
     });
 
-    // ── With CTA button ──
-
-    it('renders a mobile pill CTA and a desktop CTA when `button` is set', () => {
-        render(
-            <Banner button={{ href: '/read-more', content: 'Read more' }}>
-                <b>Big News</b> – New components finally available
+    it('mobileCopy replaces the message in the pill only', () => {
+        const { container } = render(
+            <Banner button={button} mobileCopy="Short">
+                Long message
             </Banner>,
         );
-        const links = screen.getAllByRole('link');
-        expect(links).toHaveLength(2);
-        links.forEach((link) => expect(link).toHaveAttribute('href', '/read-more'));
+        const { pill, row } = parts(container);
+        expect(pill).toHaveTextContent('Short');
+        expect(row.querySelector('p')).toHaveTextContent('Long message');
     });
 
-    it('uses `children` as the mobile CTA label and `button.content` as the desktop CTA label', () => {
-        render(
-            <Banner button={{ href: '/read-more', content: 'Read more' }}>
-                <b>Big News</b> – New components finally available
-            </Banner>,
-        );
-        expect(screen.getByRole('link', { name: /Read more/ })).toBeInTheDocument();
-        // The mobile pill's accessible name is the full children content.
-        expect(
-            screen.getByRole('link', { name: /Big News.*New components finally available/ }),
-        ).toBeInTheDocument();
-    });
-
-    it('renders a suffix chevron icon on every CTA link', () => {
+    it('draws the prefix before the message in both parts', () => {
         const { container } = render(
-            <Banner button={{ href: '/read-more', content: 'Read more' }}>Message</Banner>,
-        );
-        expect(container.querySelectorAll('[data-slot="oxobz-icon"]')).toHaveLength(2);
-    });
-
-    // ── Without CTA button (optional prop) ──
-
-    it('renders no link and shows the message row alone when `button` is omitted', () => {
-        const { container } = render(<Banner>Just an announcement</Banner>);
-        expect(screen.queryByRole('link')).not.toBeInTheDocument();
-        expect(screen.getByText('Just an announcement')).toBeInTheDocument();
-        const message = container.querySelector('p');
-        expect(message?.parentElement?.className).toContain('solo');
-    });
-
-    // ── Custom className ──
-
-    it('appends a custom className after the module class', () => {
-        const { container } = render(<Banner className="custom-banner">Message</Banner>);
-        const root = getRoot(container);
-        expect(root?.className).toContain('banner');
-        expect(root?.className).toContain('custom-banner');
-        expect(root?.className.endsWith('custom-banner')).toBe(true);
-    });
-
-    // ── Ref forwarding ──
-
-    it('forwards ref to the root div', () => {
-        const ref = createRef<HTMLDivElement>();
-        render(<Banner ref={ref}>Message</Banner>);
-        expect(ref.current).toBeInstanceOf(HTMLDivElement);
-        expect(ref.current).not.toHaveAttribute('data-oxobz-banner');
-        expect(ref.current?.className).toContain('message');
-    });
-
-    // ── Prop forwarding ──
-
-    it('forwards extra HTML attributes (id, aria-label, style)', () => {
-        const { container } = render(
-            <Banner aria-label="Announcement" id="banner-1" style={{ marginTop: '4px' }}>
+            <Banner button={button} prefix={<i>new</i>}>
                 Message
             </Banner>,
         );
-        const root = getRoot(container);
-        expect(root).toHaveAttribute('id', 'banner-1');
-        expect(root).toHaveAttribute('aria-label', 'Announcement');
-        expect(root).toHaveStyle({ marginTop: '4px' });
+        const { pill, row } = parts(container);
+        expect(pill.querySelector('i')).toHaveTextContent('new');
+        expect(row.firstElementChild?.tagName).toBe('I');
+        expect(row.querySelectorAll('i')).toHaveLength(1);
     });
 
-    // ── displayName ──
+    // 0 is what `count && <Icon />` leaves behind.
+    it('draws nothing for prefix={0}', () => {
+        const { container } = render(
+            <Banner button={button} prefix={0}>
+                Message
+            </Banner>,
+        );
+        expect(container.textContent).toBe('MessageMessageRead more');
+    });
+
+    it('opens both links in a new tab when the address starts with "http"', () => {
+        const { rerender } = render(<Banner button={button}>Message</Banner>);
+        screen.getAllByRole('link').forEach((link) => expect(link).not.toHaveAttribute('target'));
+
+        rerender(
+            <Banner button={{ href: 'https://example.com', content: 'Read more' }}>Message</Banner>,
+        );
+        const links = screen.getAllByRole('link');
+        expect(links).toHaveLength(2);
+        links.forEach((link) => expect(link).toHaveAttribute('target', '_blank'));
+    });
+
+    it('puts className on the row and mobileClassName on the pill, both last', () => {
+        const { container } = render(
+            <Banner button={button} className="row" mobileClassName="pill">
+                Message
+            </Banner>,
+        );
+        expect(parts(container).row.className).toBe('message row');
+        expect(parts(container).pill.className.endsWith('mobileCta pill')).toBe(true);
+    });
+
+    // The npm package has the Button's stylesheet after this one. There the pill
+    // stayed on wide screens, next to the row, and was not centered on narrow ones.
+    it('keeps the layout of the pill above that of the Button in any stylesheet order', () => {
+        const css = (name: string) =>
+            readFileSync(`src/components/${name}/${name}.module.css`, 'utf8');
+        const sheet = document.createElement('style');
+        // jsdom matches `screen` but no widths, so this makes the wide rules apply.
+        sheet.textContent = css('Banner').replace(/\(min-width: 961px\)/g, 'screen') + css('Button');
+        document.head.append(sheet);
+        const { container } = render(<Banner button={button}>Message</Banner>);
+        const { display, marginLeft, marginRight } = getComputedStyle(parts(container).pill);
+        expect({ display, marginLeft, marginRight }).toEqual({
+            display: 'none',
+            marginLeft: 'auto',
+            marginRight: 'auto',
+        });
+        sheet.remove();
+    });
+
+    it('forwards the ref and extra attributes to the row', () => {
+        const ref = createRef<HTMLDivElement>();
+        const { container } = render(
+            <Banner
+                ref={ref}
+                aria-label="Announcement"
+                button={button}
+                id="banner-1"
+                style={{ marginTop: '4px' }}
+            >
+                Message
+            </Banner>,
+        );
+        const { row } = parts(container);
+        expect(ref.current).toBe(row);
+        expect(row).toHaveAttribute('id', 'banner-1');
+        expect(row).toHaveAttribute('aria-label', 'Announcement');
+        expect(row).toHaveStyle({ marginTop: '4px' });
+    });
 
     it('has the correct displayName', () => {
         expect(Banner.displayName).toBe('Banner');

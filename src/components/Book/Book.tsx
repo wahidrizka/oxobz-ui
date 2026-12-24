@@ -9,11 +9,11 @@ import styles from './Book.module.css';
 /**
  * Responsive width map. Each key maps to a breakpoint custom property
  * consumed by the production media queries:
- * - `xs`  → `--xs-book-width`  (max-width: 400px)
- * - `sm`  → `--sm-book-width`  (401px – 600px)
- * - `smd` → `--smd-book-width` (601px – 768px)
- * - `md`  → `--md-book-width`  (769px – 960px)
- * - `lg`  → `--lg-book-width`  (min-width: 961px)
+ * - `xs`  → `--xs-book-width`  (below 401px)
+ * - `sm`  → `--sm-book-width`  (from 401px)
+ * - `smd` → `--smd-book-width` (from 601px)
+ * - `md`  → `--md-book-width`  (from 769px)
+ * - `lg`  → `--lg-book-width`  (from 961px)
  */
 export interface BookResponsiveWidth {
     xs?: number;
@@ -82,20 +82,27 @@ export interface BookProps extends React.HTMLAttributes<HTMLDivElement> {
 /**
  * Resolve the `width` prop into the matching CSS custom properties.
  * A number sets the fixed `--book-width`; a responsive map sets one
- * `--<bp>-book-width` per provided breakpoint (and leaves `--book-width`
- * for the media queries to fill in).
+ * `--<bp>-book-width` per breakpoint and leaves `--book-width` to the media
+ * queries. As in production, a breakpoint that repeats the one before it is
+ * left out: the media queries fall back to the smaller one anyway, except
+ * from `smd` to a different `md`.
  */
 function resolveWidthStyle(width: number | BookResponsiveWidth): CSSProperties {
     if (typeof width === 'number') {
         return { '--book-width': width } as CSSProperties;
     }
-    return {
-        ...(width.xs != null ? { '--xs-book-width': width.xs } : {}),
-        ...(width.sm != null ? { '--sm-book-width': width.sm } : {}),
-        ...(width.smd != null ? { '--smd-book-width': width.smd } : {}),
-        ...(width.md != null ? { '--md-book-width': width.md } : {}),
-        ...(width.lg != null ? { '--lg-book-width': width.lg } : {}),
-    } as CSSProperties;
+    const style: Record<string, number> = {};
+    if (width.xs !== undefined && width.xs !== width.sm) style['--xs-book-width'] = width.xs;
+    // Starts after `xs`, because no media query falls back to that one.
+    let previous: number | undefined;
+    for (const breakpoint of ['sm', 'smd', 'md', 'lg'] as const) {
+        const value = width[breakpoint];
+        if (value === undefined) continue;
+        if (value === previous && !(breakpoint === 'smd' && value !== width.md)) continue;
+        style[`--${breakpoint}-book-width`] = value;
+        previous = value;
+    }
+    return style as CSSProperties;
 }
 
 /**
@@ -105,7 +112,7 @@ export const Book = forwardRef<HTMLDivElement, BookProps>(
     (
         {
             variant = 'stripe',
-            color,
+            color = variant === 'stripe' ? 'var(--ds-amber-600)' : undefined,
             textColor,
             width = 196,
             title,
@@ -118,11 +125,6 @@ export const Book = forwardRef<HTMLDivElement, BookProps>(
         },
         ref,
     ) => {
-        // Production behavior: stripe default = amber, simple default = no color
-        const effectiveColor =
-            color ?? (variant === 'stripe' ? 'var(--ds-amber-600)' : undefined);
-        const hasColor = Boolean(effectiveColor);
-
         // Texture rotation, derived EXACTLY as production does it. Read from the
         // production bundle (chunk 3wum1c4xndz20.js, Book component):
         //   d = textured && (() => { let t = 0;
@@ -146,22 +148,10 @@ export const Book = forwardRef<HTMLDivElement, BookProps>(
         };
 
         // Color vars live on the .rotate-wrapper element (matches production).
-        const wrapperStyle: CSSProperties = {
-            ...(effectiveColor != null
-                ? ({ '--book-color': effectiveColor } as CSSProperties)
-                : {}),
-            ...(textColor != null
-                ? ({ '--book-text-color': textColor } as CSSProperties)
-                : {}),
-        };
-        const hasWrapperStyle = Object.keys(wrapperStyle).length > 0;
-
-        // Rotate-wrapper class names
-        const wrapperClasses = cn(
-            styles.rotateWrapper,
-            styles[variant],
-            hasColor && styles.color,
-        );
+        const wrapperStyle = {
+            '--book-color': color,
+            '--book-text-color': textColor,
+        } as CSSProperties;
 
         return (
             <div
@@ -171,8 +161,8 @@ export const Book = forwardRef<HTMLDivElement, BookProps>(
                 {...props}
             >
                 <div
-                    className={wrapperClasses}
-                    style={hasWrapperStyle ? wrapperStyle : undefined}
+                    className={cn(styles.rotateWrapper, styles[variant], color && styles.color)}
+                    style={wrapperStyle}
                 >
                     {/*
                       * ---- BOOK element ----
@@ -222,11 +212,10 @@ export const Book = forwardRef<HTMLDivElement, BookProps>(
                                     `illustration`, produksi mengisinya dengan tanda
                                     tiga-warna bawaan, bukan mengosongkannya. */}
                                 {variant === 'simple' && (
-                                    <div className={styles.illustration}>{illustration ?? <DefaultMark />}</div>
+                                    <div className={styles.illustration}>{illustration || <DefaultMark />}</div>
                                 )}
 
-                                {variant === 'stripe' &&
-                                    (icon !== undefined ? icon : <LogoVercel size={16} />)}
+                                {variant === 'stripe' && (icon || <LogoVercel size={16} />)}
                             </div>
                         </div>
 

@@ -8,25 +8,32 @@ import styles from './Banner.module.css';
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-/** Optional call-to-action rendered by the Banner (Show-code `button` prop). */
+/** The call-to-action of the Banner. */
 export interface BannerButton {
-    /** Link destination. */
+    /** Link destination. An address that starts with "http" opens in a new tab. */
     href: string;
     /**
-     * CTA label. Only shown in the wide (desktop) layout. On narrow screens
-     * the whole banner collapses into a single pill whose label is
-     * `children` (live "Default" example, 9 Aug 2026).
+     * Label of the link on wide screens. On narrow screens the whole banner is
+     * one pill, labelled with `mobileCopy` or else `children`.
      */
     content: string;
 }
 
-export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
-    /** Optional CTA link. Omit to render the message alone (no link). */
-    button?: BannerButton;
+export interface BannerProps extends Omit<HTMLAttributes<HTMLDivElement>, 'prefix'> {
+    /** Call-to-action link. */
+    button: BannerButton;
 
     /** Banner message. May contain a leading `<b>` for emphasis. */
     children?: ReactNode;
 
+    /** Drawn before the message, for example an icon. */
+    prefix?: ReactNode;
+
+    /** Shorter message for narrow screens. @default children */
+    mobileCopy?: ReactNode;
+
+    /** Class of the pill that is the banner on narrow screens. */
+    mobileClassName?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -37,13 +44,14 @@ export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
  * A prominent message that spans the full width of its container to
  * announce important information (geistcn `Banner`).
  *
- * Rendered DOM, verified against the LIVE page (9 Aug 2026). Banner emits
- * exactly TWO sibling elements and no wrapper of its own:
+ * Rendered DOM, as in production's own source (turbopack module 57215, 24 Dec
+ * 2026). Banner emits exactly TWO sibling elements and no wrapper of its own:
  * ```html
  * <!-- narrow screens: whole message becomes the CTA label -->
- * <a class="mobileCta">{children}<ChevronRightSmall /></a>
+ * <a class="mobileCta">{prefix}{mobileCopy || children}<ChevronRightSmall /></a>
  * <!-- wide screens: message text + separate CTA -->
  * <div class="message">
+ *   {prefix}
  *   <p>{children}</p>
  *   <a>{button.content}<ChevronRightSmall /></a>
  * </div>
@@ -54,48 +62,35 @@ export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
  *
  * `className` and any extra props land on the message row, which is where
  * production puts them (its example passes `className="p-4"`).
- *
- * Only the "Default" example (neutral message plus optional link CTA) exists
- * in production: there is no colour or type variant and no dismiss button, so
- * none are implemented here.
  */
 const Banner = forwardRef<HTMLDivElement, BannerProps>(
     (
-        { button, children, className, ...rest },
+        { button, children, prefix, mobileCopy, className, mobileClassName, ...rest },
         ref,
     ) => {
-        const cta = button ? (
-            <ButtonLink
-                href={button.href}
-                variant="secondary"
-                size="small"
-                shape="rounded"
-                shadow
-                suffix={<ChevronRightSmall />}
-            >
-                {button.content}
-            </ButtonLink>
-        ) : null;
+        const link = {
+            href: button.href,
+            variant: 'secondary',
+            size: 'small',
+            shape: 'rounded',
+            shadow: true,
+            suffix: <ChevronRightSmall />,
+            target: button.href.startsWith('http') ? '_blank' : undefined,
+        } as const;
 
         return (
             <>
-                {button && (
-                    <ButtonLink
-                        href={button.href}
-                        variant="secondary"
-                        size="small"
-                        shape="rounded"
-                        shadow
-                        suffix={<ChevronRightSmall />}
-                        className={styles.mobileCta}
-                    >
-                        {children}
-                    </ButtonLink>
-                )}
+                <ButtonLink
+                    {...link}
+                    className={cn(styles.mobileCta, mobileClassName)}
+                    prefix={prefix}
+                >
+                    {mobileCopy || children}
+                </ButtonLink>
                 <div
                     {...rest}
                     ref={ref}
-                    className={cn(styles.message, !button && styles.solo, className)}
+                    className={cn(styles.message, className)}
                     /*
                      * TANPA penanda komponen. Terukur di halaman Banner live
                      * 30 Agu 2026: tidak ada satu pun atribut yang mengandung
@@ -104,8 +99,9 @@ const Banner = forwardRef<HTMLDivElement, BannerProps>(
                      * membuat atributnya berlebih.
                      */
                 >
+                    {prefix || null}
                     <p className={cn('text-copy-16', styles.text)}>{children}</p>
-                    {cta}
+                    <ButtonLink {...link}>{button.content}</ButtonLink>
                 </div>
             </>
         );

@@ -1,48 +1,27 @@
+'use client';
+
 /**
- * Avatar — mirrors production structure exactly.
+ * Avatar, AvatarGroup, AvatarWithIcon and the git avatars.
  *
- * Production HTML (from inspect element):
+ * Source: live vercel.com/geist/avatar, turbopack modules 699774 (Avatar),
+ * 445394 and next/image (the picture) and 57215 (the rest), read 24 Dec 2026.
  *
- *   <span class="avatar" data-oxobz-avatar="" data-mask="true"
- *         data-resolved="true" data-version="v1" role="img"
- *         style="--size: 32px;">
- *       <img class="intrinsic" data-nimg="1" ... />
- *   </span>
- *
- * Group:
- *   <div class="group">
- *     <span class="groupAvatar"><span class="avatar" ...>...</span></span>
- *     <span class="note groupAvatar">
- *       <span class="avatar" ...><img .../></span>
- *       <span class="noteText">+2</span>
- *     </span>
- *   </div>
- *
- * AvatarWithIcon:
- *   <div class="iconWrapper" style="--size: 32px;">
- *     <span class="avatar" ...>...</span>
- *     <div class="icon" data-icon-background="true" style="left:-3px;bottom:-5px;">
- *       {icon}
- *     </div>
- *   </div>
- *
- * Git wrappers (Show code):
- *   <GitHubAvatar size={32} username="rauchg" />
- *   <GitLabAvatar size={32} username="leerob" />
- *   <BitbucketAvatar size={32} username="evilrabbit" />
- *
- * Placeholder (Show code):
- *   <Avatar placeholder size={90} />
+ * Left out, because they only mean something inside Vercel: teamId, projectId,
+ * uid, and the image hashes with their dark and blurred versions.
  */
 
 import {
     forwardRef,
-    type HTMLAttributes,
-    type ImgHTMLAttributes,
-    type ReactNode,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type ComponentType,
     type CSSProperties,
-    Children,
+    type HTMLAttributes,
+    type ReactNode,
 } from 'react';
+import * as ReactDOM from 'react-dom';
 import { LogoGithub } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import styles from './Avatar.module.css';
@@ -51,124 +30,184 @@ import styles from './Avatar.module.css';
 /*  Avatar                                                             */
 /* ------------------------------------------------------------------ */
 
-export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
-    /** Image URL */
-    src?: string;
-    /** Vercel username. When `src` is absent, the image src is built as
-     *  `https://vercel.com/api/www/avatar?s={size*2}&u={username}` (Geist `username` API). */
+export interface AvatarProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
+    /** Vercel username. The picture comes from Vercel's public avatar service, as
+     *  does the default picture when `username`, `url` and `src` are all absent. */
     username?: string;
-    /** Accessible label */
-    alt?: string;
-    /** Pixel size — set as CSS variable --size */
+    /** Address of the picture. Wins over `username`. */
+    url?: string;
+    /** Address of the picture. Wins over `url`. */
+    src?: string;
+    /** Literal name of the person or team, for screen readers and the hover title.
+     *  @default `Avatar for {username}` */
+    title?: string;
+    /** Width and height in pixels. @default 80 */
     size?: number;
-    /** Name (used for aria-label & fallback initial) */
-    name?: string;
-    /** 1–2 uppercase letters shown when no image is available. Screen-reader label is
-     *  prefixed with `Avatar with initials:` (Geist `letter` API). */
-    letter?: string;
-    /** Square instead of circle (data-mask=false) */
-    squared?: boolean;
-    /** Whether the avatar image has loaded (controls shimmer).
-     *  Defaults to `true` when a resolvable src is present, `false` otherwise. */
-    resolved?: boolean;
-    /** Shorthand for unresolved placeholder avatar (data-resolved="false", aria-label="Placeholder Avatar") */
+    /** Round, with a thin ring. `false` gives a square with soft corners. @default true */
+    mask?: boolean;
+    /** Loading shell: no picture, and the shimmer keeps running. */
     placeholder?: boolean;
-    /** Extra props forwarded to the inner <img> */
-    imgProps?: ImgHTMLAttributes<HTMLImageElement>;
+    /** 1–2 uppercase letters, to be used with `placeholder`: a picture covers them. */
+    letter?: string;
+    /** Inline style of the letters. */
+    letterStyles?: CSSProperties;
+    /** Class of the picture itself. */
+    imageClassName?: string;
+    /** Load the picture only when it comes near the viewport. @default false */
+    lazy?: boolean;
+    /** Preload the picture. */
+    priority?: boolean;
+    /** Hide the avatar from screen readers. */
+    ariaHidden?: boolean;
+    /** Called once the picture is loaded and decoded. */
+    onLoadingComplete?: () => void;
+    /** Called when the picture cannot be loaded. */
+    onError?: () => void;
+}
+
+interface AvatarImageProps {
+    src: string;
+    label: string;
+    size: number;
+    lazy: boolean;
+    className?: string;
+    onLoad: () => void;
+    onError: () => void;
+}
+
+/** The part of next/image that Avatar relies on. */
+function AvatarImage({ src, label, size, lazy, className, onLoad, onError }: AvatarImageProps) {
+    const loaded = useRef(false);
+    const [failed, setFailed] = useState(false);
+
+    // Decoding can outlast a rerender, and then the newest callback is the one to call.
+    const latestOnLoad = useRef(onLoad);
+    useEffect(() => {
+        latestOnLoad.current = onLoad;
+    }, [onLoad]);
+
+    const handleLoad = (img: HTMLImageElement) => {
+        if (loaded.current) return;
+        loaded.current = true;
+        ('decode' in img ? img.decode() : Promise.resolve())
+            .catch(() => {})
+            .then(() => {
+                if (img.isConnected) latestOnLoad.current();
+            });
+    };
+
+    // A server-rendered picture can finish before React listens, and then its
+    // events are lost: `complete` tells that it loaded, and setting the address
+    // again repeats the error if it failed.
+    const onMount = useCallback((img: HTMLImageElement | null) => {
+        if (!img) return;
+        img.src = img.src;
+        if (img.complete) handleLoad(img);
+    }, []);
+
+    return (
+        <img
+            ref={onMount}
+            data-version="v1"
+            alt={label}
+            title={label}
+            loading={lazy ? 'lazy' : 'eager'}
+            width={size}
+            height={size}
+            decoding="sync"
+            data-nimg="1"
+            className={cn(styles.image, className)}
+            src={src}
+            // Hides the alt text while loading; it shows once the picture has failed.
+            style={failed ? {} : { color: 'transparent' }}
+            onLoad={(event) => handleLoad(event.currentTarget)}
+            onError={() => {
+                setFailed(true);
+                onError();
+            }}
+        />
+    );
+}
+
+function serviceImage(size: number, username?: string) {
+    const query = new URLSearchParams({ s: String(size * 2) });
+    if (username) query.set('u', username);
+    return `https://vercel.com/api/www/avatar?${query}`;
 }
 
 export const Avatar = forwardRef<HTMLSpanElement, AvatarProps>(
     (
         {
-            src,
             username,
-            alt,
-            size = 32,
-            name,
+            url,
+            src,
+            title,
+            size = 80,
+            mask = true,
+            placeholder,
             letter,
-            squared = false,
-            resolved,
-            placeholder = false,
-            imgProps,
+            letterStyles,
+            imageClassName,
+            lazy = false,
+            priority,
+            ariaHidden,
+            onLoadingComplete,
+            onError,
             className,
             style,
-            children,
             ...props
         },
         ref,
     ) => {
-        // Build the image src: explicit `src` wins, otherwise derive from `username`
-        // via Vercel's public avatar service (same URL shape as AvatarGroup members).
-        // Note: this is an external runtime dependency on vercel.com — intentional
-        // production (Geist) behavior, kept as-is.
-        const finalSrc =
-            src ??
-            (username
-                ? `https://vercel.com/api/www/avatar?s=${size * 2}&u=${username}`
-                : undefined);
+        // Kept outside the keyed span, so a new picture does not shimmer again.
+        const [resolved, setResolved] = useState(false);
 
-        // `username` also acts as a name for labelling/initials when `name` is absent.
-        const effectiveName = name ?? username;
+        const image = placeholder ? undefined : src || url || serviceImage(size, username);
 
-        // Derive resolved: explicit > placeholder > presence of a resolvable src.
-        const finalResolved = placeholder
-            ? false
-            : (resolved ?? Boolean(finalSrc));
+        let label = title || (username ? `Avatar for ${username}` : '');
+        if (placeholder) label = 'Placeholder Avatar';
+        else if (letter) label = `Avatar with initials: ${letter}`;
 
-        // Derive label. `alt` overrides everything; then `placeholder` wins over
-        // `letter` (measured live: `<Avatar letter="SL" placeholder>` labels
-        // "Placeholder Avatar", not the initials); then a letter avatar gets the
-        // screen-reader prefix; then a name-based label.
-        let label: string;
-        if (alt !== undefined) {
-            label = alt;
-        } else if (placeholder) {
-            label = 'Placeholder Avatar';
-        } else if (letter) {
-            label = `Avatar with initials: ${letter}`;
-        } else if (effectiveName) {
-            label = `Avatar for ${effectiveName}`;
-        } else {
-            label = '';
-        }
-
-        const initial = effectiveName ? effectiveName.charAt(0).toUpperCase() : undefined;
+        // React 18 has no preload().
+        if (priority && image) ReactDOM.preload?.(image, { as: 'image' });
 
         return (
             <span
+                key={image}
                 ref={ref}
+                aria-hidden={ariaHidden}
                 aria-label={label}
                 className={cn(styles.avatar, className)}
                 data-oxobz-avatar=""
-                data-mask={squared ? 'false' : 'true'}
-                data-resolved={String(finalResolved)}
+                data-mask={mask}
+                data-resolved={resolved}
                 data-version="v1"
                 role="img"
                 style={{ '--size': `${size}px`, ...style } as CSSProperties}
                 {...props}
             >
-                {finalSrc && !placeholder ? (
-                    <img
-                        data-version="v1"
-                        alt={label}
-                        title={label}
-                        loading="eager"
-                        width={size}
-                        height={size}
-                        decoding="sync"
-                        data-nimg="1"
-                        className={styles.intrinsic}
-                        src={finalSrc}
-                        style={{ color: 'transparent' }}
-                        {...imgProps}
+                {image && (
+                    <AvatarImage
+                        src={image}
+                        label={label}
+                        size={size}
+                        lazy={lazy}
+                        className={imageClassName}
+                        onLoad={() => {
+                            setResolved(true);
+                            onLoadingComplete?.();
+                        }}
+                        onError={() => {
+                            setResolved(true);
+                            onError?.();
+                        }}
                     />
-                ) : children ? (
-                    children
-                ) : letter ? (
-                    <span className={styles.avatarLetter}>{letter}</span>
-                ) : initial ? (
-                    <span className={styles.avatarLetter}>{initial}</span>
-                ) : null}
+                )}
+                {letter && (
+                    <span className={styles.avatarLetter} style={letterStyles}>
+                        {letter}
+                    </span>
+                )}
             </span>
         );
     },
@@ -180,140 +219,129 @@ Avatar.displayName = 'Avatar';
 /*  AvatarGroup                                                        */
 /* ------------------------------------------------------------------ */
 
-export interface AvatarGroupProps extends HTMLAttributes<HTMLDivElement> {
-    /** Members (username / src pairs) for declarative API */
-    members?: Array<{
-        username?: string;
-        src?: string;
-        alt?: string;
-    }>;
-    /** Pixel size for each avatar */
-    size?: number;
-    /** Number of rendered slots (normal avatars + the trailing note). Defaults to
-     *  members.length. The last slot is always a note representing the remaining
-     *  members; a "+N" bubble is drawn only when 2 or more members collapse into it. */
-    limit?: number;
-    /** Overlap spacing between stacked avatars. `'auto'` (default) uses the
-     *  production-tuned spacing (-10px, the value shipped in the cloned build); a
-     *  number sets a fixed pixel overlap instead (Geist `overlap` API). */
-    overlap?: 'auto' | number;
-    /** Flip the stacking order so the last member sits on top of the stack.
-     *  The visual left-to-right order is unchanged (Geist `reverse` API). */
-    reverse?: boolean;
+export interface AvatarGroupMember {
+    /** Vercel username, or the GitHub one together with `githubUser`. */
+    username?: string;
+    /** Address of the picture, used when there is no `username`. */
+    url?: string;
+    /** Draws a GitHubAvatar, from `username`. */
+    githubUser?: boolean;
+    /** Draws a GitLabAvatar, from `url`. */
+    gitlabUser?: boolean;
+    /** Draws a BitbucketAvatar, from `url`. */
+    bitbucketUser?: boolean;
+    /** Hover title of a git member. */
+    name?: string;
+    /** Drawn instead of an avatar. */
+    component?: ReactNode;
 }
 
-/**
- * Compute the inline style for a single stacked slot.
- * - Fixed `overlap` (a number) overrides the CSS default -10px on every slot
- *   past the first. `'auto'` returns no margin so the CSS rule stays in effect.
- * - `reverse` makes the last member sit on top by handing each slot a z-index;
- *   slot 0 gets the highest value so, when off, natural DOM order applies and
- *   the markup stays byte-identical to the production snapshot (no z-index).
- */
-/**
- * geistcn generation: every slot carries an inline z-index (evidence: all
- * captured stacks are descending — first avatar on top). `reverse` flips to
- * ascending so the LAST member sits on top (documented inference — no
- * captured reverse example distinguishes itself in static markup).
- * Overlap now flows through the wrapper's --avatar-overlap variable, not
- * per-slot margins.
- */
-function slotStyle(index: number, count: number, reverse: boolean): CSSProperties | undefined {
-    /*
-     * Terbaca dari bundel produksi (chunk 3wum1c4xndz20.js, AvatarGroup):
-     *   style: j ? { zIndex: u.length - t } : void 0   // j = !reverse
-     * Non-reverse: tiap slot ber-zIndex menurun (slot pertama tertinggi -> di
-     * atas tumpukan); note slot ber-zIndex 0. Dengan count = slotCount
-     * (normalCount+1), `count-1-index` menghasilkan deret yang sama.
-     * Reverse: TANPA gaya inline sama sekali (urutan DOM alami -> anggota
-     * terakhir di atas). Versi lama keliru memasang zIndex saat reverse.
-     */
-    return reverse ? undefined : { zIndex: count - 1 - index };
+export interface AvatarGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
+    members: AvatarGroupMember[];
+    /** Number of places. The last one goes to the members that no longer fit: the
+     *  first of them, under a "+N" bubble once there are two or more. `0` gives
+     *  every member a place. @default 3 */
+    limit?: number;
+    /** People to count in the bubble without having them in `members`. @default 0 */
+    extra?: number;
+    /** Width and height of each avatar in pixels. @default 24 */
+    size?: number;
+    /** Overlap in pixels. `'auto'` is 30% of `size`. @default 'auto' */
+    overlap?: 'auto' | number;
+    /** Put the last member on top of the stack instead of the first. */
+    reverse?: boolean;
+    /** Show the git logo on git members. @default false */
+    showIcon?: boolean;
+    /** Draw that logo on a round background. @default true */
+    iconBackground?: boolean;
+    /** Load each picture only when it comes near the viewport. @default false */
+    lazy?: boolean;
+    /** Hide the group from screen readers. */
+    ariaHidden?: boolean;
 }
 
 export function AvatarGroup({
     members,
-    size = 32,
-    limit,
+    limit = 3,
+    extra = 0,
+    size = 24,
     overlap = 'auto',
     reverse = false,
-    children,
+    showIcon = false,
+    iconBackground = true,
+    lazy = false,
+    ariaHidden,
     className,
+    style,
     ...props
 }: AvatarGroupProps) {
-    /* Declarative mode — members prop */
-    if (members && members.length > 0) {
-        const total = members.length;
-        // Geist always reserves the last visible slot as a "note". The first
-        // (limit-1) members render normally; the member at `normalCount` becomes
-        // the note, and `noteCount` counts every member from that slot onward.
-        // A "+N" bubble is shown only when 2+ members collapse into the note —
-        // matching the production snapshot where a single trailing member is
-        // wrapped in a note (aria "1 more avatars in this group") without a bubble.
-        const normalCount = Math.max(0, Math.min((limit ?? total) - 1, total - 1));
-        const normal = members.slice(0, normalCount);
-        const noteMember = members[normalCount];
-        const noteCount = total - normalCount;
-        const showBubble = noteCount >= 2;
-        const slotCount = normalCount + 1;
+    const places = (limit || members.length) - 1;
+    const shown = members.slice(0, places);
+    const rest = members.slice(places);
+    const more = rest.length + extra;
+    const note = `${more} more avatars in this group`;
 
-        // Wrapper ALWAYS carries `--avatar-overlap` inline (production sets it
-        // even for `overlap="auto"`), consumed by the nth-child(n+2) negative
-        // margin in the CSS module. Auto value = Math.round(0.3 * size), read
-        // verbatim from the production bundle (chunk 3wum1c4xndz20.js):
-        //   f = "auto" === overlap ? Math.round(.3 * size) : overlap
-        // Measured live: size 16->5, 24->7, 32->10, 48->14px.
-        const overlapPx = overlap === 'auto' ? Math.round(0.3 * size) : overlap;
-        const groupStyle = { '--avatar-overlap': `${overlapPx}px` } as CSSProperties;
+    const draw = (member: AvatarGroupMember) => {
+        if ('component' in member) return member.component;
+        const { username, url, name } = member;
+        // The last place stays when its member changes. With a key the avatar in it
+        // is a new one, which shimmers until its own picture is there.
+        const key = username || url;
+        const git = { iconBackground, lazy, showIcon, size };
+        if (member.githubUser) {
+            return <span key={key} title={name}><GitHubAvatar {...git} username={username} /></span>;
+        }
+        if (member.gitlabUser) {
+            return <span key={key} title={name}><GitLabAvatar {...git} url={url} /></span>;
+        }
+        if (member.bitbucketUser) {
+            return <span key={key} title={name}><BitbucketAvatar {...git} url={url} /></span>;
+        }
+        return <Avatar key={key} lazy={lazy} size={size} {...(username ? { username } : { url })} />;
+    };
 
-        return (
-            <div className={cn(styles.group, className)} style={groupStyle} {...props}>
-                {normal.map((m, i) => (
-                    <span
-                        key={m.username || i}
-                        className={styles.groupAvatar}
-                        style={slotStyle(i, slotCount, reverse)}
-                    >
-                        <Avatar src={m.src} username={m.username} alt={m.alt} size={size} />
-                    </span>
-                ))}
+    return (
+        <div
+            aria-hidden={ariaHidden}
+            className={cn(styles.group, className)}
+            style={
+                {
+                    '--avatar-overlap': `${overlap === 'auto' ? Math.round(0.3 * size) : overlap}px`,
+                    ...style,
+                } as CSSProperties
+            }
+            {...props}
+        >
+            {shown.map((member, i) => (
                 <span
-                    aria-label={`${noteCount} more avatars in this group`}
-                    title={`${noteCount} more avatars in this group`}
-                    className={cn(styles.note, styles.groupAvatar)}
-                    style={slotStyle(normalCount, slotCount, reverse)}
+                    key={member.username || member.url || i}
+                    className={styles.groupAvatar}
+                    style={reverse ? undefined : { zIndex: shown.length - i }}
                 >
-                    <Avatar
-                        src={noteMember.src}
-                        username={noteMember.username}
-                        alt={noteMember.alt}
-                        size={size}
-                    />
-                    {showBubble && (
-                        <span className={cn(styles.noteText, 'dark-theme')}>
-                            +{noteCount}
+                    {draw(member)}
+                </span>
+            ))}
+            {more > 0 && (
+                <span
+                    aria-label={note}
+                    className={styles.groupAvatar}
+                    style={{
+                        zIndex: reverse ? undefined : 0,
+                        // With only `extra` people here no avatar gives this place its
+                        // size. Production leaves it at 0, so "+N" is an unreadable
+                        // sliver and "+1" is not drawn at all.
+                        ...(rest.length === 0 && { width: size, height: size }),
+                    }}
+                    title={note}
+                >
+                    {rest.length > 0 && draw(rest[0])}
+                    {(more > 1 || rest.length === 0) && (
+                        <span className={cn(styles.noteText, 'dark-theme')} data-avatar-count="true">
+                            {more > 9 ? '9+' : `+${more}`}
                         </span>
                     )}
                 </span>
-            </div>
-        );
-    }
-
-    /* Children mode — wrap each child in groupAvatar span */
-    const childArray = Children.toArray(children);
-    const childOverlapPx = overlap === 'auto' ? Math.round(0.3 * size) : overlap;
-    const childGroupStyle = { '--avatar-overlap': `${childOverlapPx}px` } as CSSProperties;
-    return (
-        <div className={cn(styles.group, className)} style={childGroupStyle} {...props}>
-            {childArray.map((child, i) => (
-                <span
-                    key={i}
-                    className={styles.groupAvatar}
-                    style={slotStyle(i, childArray.length, reverse)}
-                >
-                    {child}
-                </span>
-            ))}
+            )}
         </div>
     );
 }
@@ -322,68 +350,74 @@ export function AvatarGroup({
 /*  AvatarWithIcon                                                     */
 /* ------------------------------------------------------------------ */
 
-export interface AvatarWithIconProps extends HTMLAttributes<HTMLDivElement> {
-    /** Icon element shown at bottom-left */
+/** Everything but `style` and the icon's own props goes to the Avatar. */
+export interface AvatarWithIconProps extends AvatarProps {
     icon?: ReactNode;
-    /** Show background circle behind icon */
+    /** Draw the icon on a round background. */
     iconBackground?: boolean;
-    /** Size in pixels */
-    size?: number;
-    /** Avatar image src */
-    src?: string;
-    /** Avatar name */
-    name?: string;
-    /** Git provider type — affects icon background color */
-    gitType?: 'github' | 'bitbucket' | 'gitlab';
+    /** Hover title of the icon. */
+    iconTitle?: string;
+    /** Place of the icon in pixels. @default -3, unless `right` is given */
+    left?: number;
+    right?: number;
+    /** @default -5 */
+    bottom?: number;
+    /** Gives the icon the colors of a git provider. */
+    gitType?: 'github' | 'gitlab' | 'bitbucket';
 }
 
 export function AvatarWithIcon({
     icon,
-    iconBackground = false,
-    size = 32,
-    src,
-    name,
+    iconBackground,
+    iconTitle,
+    left,
+    right,
+    bottom = -5,
     gitType,
-    className,
+    size = 80,
     style,
-    children,
     ...props
 }: AvatarWithIconProps) {
-    // Inspect element: AvatarWithIcon without src still renders with
-    // src="https://vercel.com/api/www/avatar?s=64" (default avatar, blue pattern).
-    // Falling back to Vercel's public avatar service is intentional production
-    // (Geist) behavior — an external runtime dependency on vercel.com.
-    const defaultSrc = `https://vercel.com/api/www/avatar?s=${size * 2}`;
-    const avatarSrc = src ?? defaultSrc;
-
     return (
         <div
-            className={cn(styles.iconWrapper, className)}
-            style={{ '--size': `${size}px`, ...style } as CSSProperties}
-            {...props}
+            className={styles.iconWrapper}
+            style={{ ...style, '--size': `${size}px` } as CSSProperties}
         >
-            <Avatar src={avatarSrc} name={name} size={size}>
-                {children}
-            </Avatar>
-            {icon && (
+            <Avatar size={size} {...props} />
+            {icon ? (
                 <div
                     aria-hidden="true"
                     className={styles.icon}
-                    data-icon-background={String(iconBackground)}
                     data-git-type={gitType}
-                    style={{ left: -3, bottom: -5 }}
+                    data-icon-background={iconBackground ? 'true' : undefined}
+                    style={{ left: left ?? (right === undefined ? -3 : undefined), bottom, right }}
+                    title={iconTitle}
                 >
                     {icon}
                 </div>
-            )}
+            ) : null}
         </div>
     );
 }
 
+/* ------------------------------------------------------------------ */
+/*  GitHubAvatar, GitLabAvatar, BitbucketAvatar                        */
+/* ------------------------------------------------------------------ */
 
-function GitLabSvgIcon() {
+export interface GitAvatarProps extends Omit<AvatarWithIconProps, 'gitType'> {
+    /** Show the provider's logo. @default true */
+    showIcon?: boolean;
+    /** Width and height of that logo in pixels. @default 14 */
+    iconSize?: number;
+}
+
+interface LogoProps {
+    size?: number;
+}
+
+function GitLabLogo({ size }: LogoProps) {
     return (
-        <svg aria-label="gitlab" height="14" viewBox="0 0 24 22" width="14" style={{ color: 'white' }}>
+        <svg aria-label="gitlab" height={size} viewBox="0 0 24 22" width={size} style={{ color: 'white' }}>
             <path d="M1.279 8.29L.044 12.294c-.117.367 0 .78.325 1.014l11.323 8.23-.009-.012-.03-.039L1.279 8.29zM22.992 13.308a.905.905 0 00.325-1.014L22.085 8.29 11.693 21.52l11.299-8.212z" fill="currentColor" />
             <path d="M1.279 8.29l10.374 13.197.03.039.01-.006L22.085 8.29H1.28z" fill="currentColor" opacity="0.4" />
             <path d="M15.982 8.29l-4.299 13.236-.004.011.014-.017L22.085 8.29h-6.103zM7.376 8.29H1.279l10.374 13.197L7.376 8.29z" fill="currentColor" opacity="0.6" />
@@ -392,93 +426,68 @@ function GitLabSvgIcon() {
     );
 }
 
-function BitbucketSvgIcon() {
+// The gradient id is written this way in production's own source.
+function BitbucketLogo({ size }: LogoProps) {
     return (
-        <svg height="14" viewBox="-2 -2 65 59" width="14">
+        <svg height={size} viewBox="-2 -2 65 59" width={size}>
             <defs>
-                <linearGradient id="bitbucket-oxobz" x1="104.953%" x2="46.569%" y1="21.921%" y2="75.234%">
+                <linearGradient id="bitbucket-:r3:" x1="104.953%" x2="46.569%" y1="21.921%" y2="75.234%">
                     <stop offset="7%" stopColor="currentColor" stopOpacity=".4" />
                     <stop offset="100%" stopColor="currentColor" />
                 </linearGradient>
             </defs>
-            <path d="M59.696 18.86h-18.77l-3.15 18.39h-13L9.426 55.47a2.71 2.71 0 001.75.66h40.74a2 2 0 002-1.68l5.78-35.59z" fill="url(#bitbucket-oxobz)" fillRule="nonzero" transform="translate(-.026 .82)" />
+            <path d="M59.696 18.86h-18.77l-3.15 18.39h-13L9.426 55.47a2.71 2.71 0 001.75.66h40.74a2 2 0 002-1.68l5.78-35.59z" fill="url(#bitbucket-:r3:)" fillRule="nonzero" transform="translate(-.026 .82)" />
             <path d="M2 .82a2 2 0 00-2 2.32l8.49 51.54a2.7 2.7 0 00.91 1.61 2.71 2.71 0 001.75.66l15.76-18.88H24.7l-3.47-18.39h38.44l2.7-16.53a2 2 0 00-2-2.32L2 .82z" fill="currentColor" fillRule="nonzero" />
         </svg>
     );
 }
 
-/* ------------------------------------------------------------------ */
-/*  GitHubAvatar — Show code: <GitHubAvatar size={32} username="rauchg" /> */
-/* ------------------------------------------------------------------ */
+interface GitAvatarBaseProps extends GitAvatarProps {
+    gitType: 'github' | 'gitlab' | 'bitbucket';
+    logo: ComponentType<LogoProps>;
+}
 
-export interface GitAvatarProps extends Omit<AvatarWithIconProps, 'icon' | 'iconBackground' | 'gitType' | 'src' | 'name'> {
-    /** Git username — used to build avatar src URL */
-    username: string;
+function GitAvatar({
+    logo: Logo,
+    size = 30,
+    showIcon = true,
+    iconSize = 14,
+    iconBackground = true,
+    icon = <Logo size={iconSize} />,
+    ...props
+}: GitAvatarBaseProps) {
+    return (
+        <AvatarWithIcon
+            icon={showIcon ? icon : null}
+            iconBackground={iconBackground}
+            size={size}
+            {...props}
+        />
+    );
 }
 
 /**
- * GitHub Avatar wrapper.
- * - src: https://avatars.githubusercontent.com/{username}?s={size*2}
- * - aria-label: "" (empty — from inspect element)
- * - icon: GitHub SVG built-in
- *
- * Note: production markup carries a Tailwind class `text-[#000000]` on the
- * svg (an artifact of Vercel's docs site). Measured on the live Avatar page it
- * is a DEAD class (computed color stays gray-900 rgb(23,23,23), same as ours),
- * so it is intentionally omitted. The svg is 14x14 (production attrs are 14/14,
- * via `size={14}` here — not a style override), and carries `data-glyph="circular"`
- * from the icon source. Its computed `fill` is black; production writes it as
- * Tailwind `fill-black` (lab(0 0 0)), matched in the CSS module.
+ * The picture is the one of the GitHub account; a missing name leads to `/404`,
+ * so GitHub answers with its own fallback. Production pins the logo at 14px
+ * with a class, which leaves `iconSize` without effect there; here it works.
  */
-export function GitHubAvatar({ username, size = 32, ...props }: GitAvatarProps) {
+export function GitHubAvatar({ username, size = 30, ...props }: GitAvatarProps) {
+    const account = (username || '404').replace('[bot]', '');
     return (
-        <AvatarWithIcon
-            src={`https://avatars.githubusercontent.com/${username}?s=${size * 2}`}
-            size={size}
-            icon={<LogoGithub size={14} />}
-            iconBackground
+        <GitAvatar
             gitType="github"
+            logo={LogoGithub}
+            size={size}
+            src={`https://avatars.githubusercontent.com/${account}?s=${size * 2}`}
             {...props}
         />
     );
 }
 
-/**
- * GitLab Avatar wrapper.
- * - src: https://vercel.com/api/www/avatar?s={size*2}&u={username}
- * - aria-label: "Avatar for {username}" (from inspect element)
- * - icon: GitLab SVG built-in
- */
-export function GitLabAvatar({ username, size = 32, ...props }: GitAvatarProps) {
-    return (
-        <AvatarWithIcon
-            src={`https://vercel.com/api/www/avatar?s=${size * 2}&u=${username}`}
-            name={username}
-            size={size}
-            icon={<GitLabSvgIcon />}
-            iconBackground
-            gitType="gitlab"
-            {...props}
-        />
-    );
+export function GitLabAvatar(props: GitAvatarProps) {
+    return <GitAvatar gitType="gitlab" logo={GitLabLogo} {...props} />;
 }
 
-/**
- * Bitbucket Avatar wrapper.
- * - src: https://vercel.com/api/www/avatar?s={size*2}&u={username}
- * - aria-label: "Avatar for {username}" (from inspect element)
- * - icon: Bitbucket SVG built-in
- */
-export function BitbucketAvatar({ username, size = 32, ...props }: GitAvatarProps) {
-    return (
-        <AvatarWithIcon
-            src={`https://vercel.com/api/www/avatar?s=${size * 2}&u=${username}`}
-            name={username}
-            size={size}
-            icon={<BitbucketSvgIcon />}
-            iconBackground
-            gitType="bitbucket"
-            {...props}
-        />
-    );
+export function BitbucketAvatar(props: GitAvatarProps) {
+    return <GitAvatar gitType="bitbucket" logo={BitbucketLogo} {...props} />;
 }

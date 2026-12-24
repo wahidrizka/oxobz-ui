@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { Book } from './Book';
@@ -124,6 +125,18 @@ describe('Book', () => {
             expect(el.style.getPropertyValue('--lg-book-width')).toBe('240');
         });
 
+        // Written like production's own helper, so the inline style is the same.
+        it.each([
+            [{ xs: 150, sm: 150 }, ['--sm-book-width']],
+            [{ sm: 150, md: 150, lg: 200 }, ['--sm-book-width', '--lg-book-width']],
+            [{ sm: 150, smd: 150, md: 200 }, ['--sm-book-width', '--smd-book-width', '--md-book-width']],
+            // No breakpoint falls back to `xs`, so repeating that one has to be written.
+            [{ xs: 150, md: 150 }, ['--xs-book-width', '--md-book-width']],
+        ])('leaves out a breakpoint that repeats the one before it: %o', (width, expected) => {
+            const { container } = render(<Book title="Test" width={width} />);
+            expect(Array.from((container.firstChild as HTMLElement).style)).toEqual(expected);
+        });
+
         it('tidak set --book-width bila width object diberikan', () => {
             const { container } = render(
                 <Book title="Test" width={{ sm: 150, md: 196 }} />,
@@ -162,6 +175,16 @@ describe('Book', () => {
             const svg = container.querySelector('[data-testid="test-svg-simple"]');
             expect(svg).not.toBeNull();
         });
+    });
+
+    it('draws the illustration as a block, without Tailwind either', () => {
+        const sheet = document.createElement('style');
+        sheet.textContent = readFileSync('src/components/Book/Book.module.css', 'utf8');
+        document.head.append(sheet);
+        const { container } = render(<Book title="Test" variant="simple" />);
+        const drawing = container.querySelector('.illustration svg')!;
+        expect(getComputedStyle(drawing).display).toBe('block');
+        sheet.remove();
     });
 
     // ---- Textured ----
@@ -288,6 +311,13 @@ describe('Book', () => {
             const { container } = render(<Book variant="stripe" title="Test" />);
             const svg = container.querySelector('[data-slot="oxobz-icon"]');
             expect(svg).not.toBeNull();
+        });
+
+        it.each([null, false])('%s shows the default icon and the default illustration as well', (nothing) => {
+            const { container, rerender } = render(<Book title="Test" icon={nothing} />);
+            expect(container.querySelector('[data-slot="oxobz-icon"]')).not.toBeNull();
+            rerender(<Book title="Test" variant="simple" illustration={nothing} />);
+            expect(container.querySelector('.illustration svg')).not.toBeNull();
         });
     });
 

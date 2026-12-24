@@ -47,6 +47,16 @@
     background-color: #878787;
 }
 
+/* Pictures on the screen shrink with it. On Geist Tailwind's preflight does it.
+   In a layer, so that any class of the page wins. */
+@layer base {
+    .screenBackdrop :where(img, video) {
+        display: block;
+        max-width: 100%;
+        height: auto;
+    }
+}
+
 /* Gradient behind the bottom bar: absolute bottom-0 left-0 w-full h-[18%]
    bg-gradient-to-b from-transparent via-[#000]/20 to-[#000]/70.
    Production writes the two blacks as hex and then, inside
@@ -218,4 +228,19 @@
     height: 11%;
     border-top-right-radius: 2147483647px;
     border-bottom-right-radius: 2147483647px;
+}
+
+@media (forced-colors: active) {
+    .pill {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+        background-color: Canvas;
+    }
+}
+
+@media (forced-colors: active) {
+    .notch,
+    .homeIndicator {
+        background-color: CanvasText;
+    }
 }

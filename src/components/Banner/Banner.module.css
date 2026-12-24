@@ -26,18 +26,20 @@
  * Tailwind default of 1024px.
  */
 
-/* Mobile CTA pill: below "lg" the whole message becomes the link label. */
+/* Mobile CTA pill: below "lg" the whole message becomes the link label.
+   The !important marks are production's. The npm package needs them: its
+   stylesheet has the Button's own display and margin after these. */
 .mobileCta {
-    width: fit-content;
-    margin-left: auto;
-    margin-right: auto;
+    width: fit-content !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
     position: relative;
     z-index: 1;
 }
 
 @media (min-width: 961px) {
     .mobileCta {
-        display: none;
+        display: none !important;
     }
 }
 
@@ -58,16 +60,6 @@
     .message {
         display: flex;
     }
-}
-
-/*
- * No `button` prop: there is no mobile pill to collapse into, so the message
- * row is shown at every width instead of only "lg" and above. Production's
- * only example always passes `button`, so this is a deliberate, minimal
- * fallback for the documented optional prop.
- */
-.message.solo {
-    display: flex;
 }
 
 /* Production puts the emphasis styling on the row, not the paragraph:

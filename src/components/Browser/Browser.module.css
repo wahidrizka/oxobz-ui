@@ -17,7 +17,6 @@
  *  jendela dan bilah alamat semuanya rounded-full).
  * ======================================== */
 
-/* Container query wrapper */
 /* Outer shell — material-small rounded-md overflow-hidden bg-background-200
    md:rounded-[1.5cqw] (July capture: 6px radius, container-relative on md+) */
 .browser {
@@ -25,6 +24,16 @@
     box-shadow: var(--ds-shadow-border-small);
     border-radius: 6px;
     overflow: hidden;
+}
+
+/* Pictures in the frame shrink with it. On Geist Tailwind's preflight does it.
+   In a layer, so that any class of the page wins. */
+@layer base {
+    .browser :where(img, video) {
+        display: block;
+        max-width: 100%;
+        height: auto;
+    }
 }
 
 /* Header bar — px-4 py-2 md:px-5 md:py-2.5 flex justify-between gap-4
@@ -136,55 +145,44 @@
     text-align: center;
 }
 
-/*
- * Penimpaan di atas Button varian tertiary, meniru kelas yang ditempelkan
- * produksi: `!px-0 bg-transparent !text-[var(--ds-gray-1000)] h-[24px] w-[24px]
- * rounded-[4px]` dengan latar hover gray-alpha-200.
- */
-.copyButton {
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--ds-gray-1000);
-    /*
-     * Tombol ini di produksi TIDAK memakai kelas ukuran sama sekali, sehingga
-     * ukuran hurufnya jatuh ke `text-base` milik kelas dasar: 16px dengan
-     * tinggi baris 24px. Button kita selalu memasang satu kelas ukuran, jadi
-     * nilai itu dikembalikan di sini.
-     */
-    font-size: 16px;
-    line-height: 24px;
+/* [&_svg]:size-3, instead of the 16px that a tiny Button gives its icon. The
+   second class keeps it above the Button's own rule in any load order. */
+.addressBar .copyButton svg {
+    width: 12px;
+    height: 12px;
 }
 
-/* Copy button wrapper — keep icon relative */
-.copyButtonIcon {
+.copyIcons {
     position: relative;
 }
 
-.copyIconStateHidden {
-    position: absolute;
-    inset: 0;
+/* The check mark lies on top of the copy icon; only opacity and scale move. */
+.copyIcon {
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 150ms cubic-bezier(0, 0, 0.2, 1);
-    scale: 0;
-    opacity: 0;
+    transition-property: opacity, scale;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 }
 
-.copyIconStateVisible {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 150ms cubic-bezier(0, 0, 0.2, 1);
+.copyIcon:first-child {
+    position: absolute;
+    inset: 0;
+}
+
+.shown {
     scale: 1;
     opacity: 1;
 }
 
+.hidden {
+    scale: 0;
+    opacity: 0;
+}
+
 /* Responsive: below md breakpoint (<601px) — max-md */
-@media (max-width: 600px) {
+@media (width < 601px) {
     /* Left section shrinks to content width (max-md:first:flex-none) */
     .headerLeft {
         flex: none;
@@ -224,8 +222,19 @@
 }
 
 /* Hide right section below lg */
-@media (max-width: 960px) {
+@media (width < 961px) {
     .headerRight {
         display: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .browser {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .trafficLights > * {
+        background-color: CanvasText;
     }
 }

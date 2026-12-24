@@ -7,14 +7,10 @@
  */
 /**
  * Avatar — CSS Module
- * Production source: d2f6d4dcdb88e56d.css
- * Module: avatar-module__rHmbGW — 100% production-exact
  *
- * All CSS variables are now defined in tokens/colors.css:
- *   --ds-background-100 : light=#fff, dark=near-black
- *   --ds-gray-alpha-400: light=rgba(0,0,0,0.08), dark=rgba(255,255,255,0.14)
- *   --ds-gray-100/200/400/1000 : from color scale
- *   --accents-6        : light=#444, dark=#999
+ * Source: the utility classes written in production's own source (turbopack
+ * modules 699774 and 57215 on live vercel.com/geist/avatar), flattened. The
+ * classic avatar-module__rHmbGW it used to ship is gone.
  */
 
 /* geistcn generation (avatar-jul2026.html): no own border — the ring is the
@@ -28,7 +24,9 @@
     border-radius: 3.40282e38px; /* = utility rounded-full produksi (Tailwind v4) */
     flex-shrink: 0;
     line-height: 0;
-    transition: background 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition-property: background;
+    transition-duration: 0.2s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     display: inline-block;
     position: relative;
     overflow: hidden;
@@ -53,10 +51,9 @@
     inset: 0;
 }
 
-/* Non-circular mode (data-mask=false) */
+/* mask={false}: rounded-md */
 .avatar[data-mask="false"] {
-    border: none;
-    border-radius: 4px;
+    border-radius: 0.375rem;
 }
 
 .avatar[data-mask="false"]::after,
@@ -95,16 +92,14 @@
     }
 }
 
-.avatar img {
-    width: 100%;
-    height: 100%;
+/* w-full h-full relative, on top of what preflight gives every image */
+.image {
     position: relative;
-}
-
-/* image-module__ssnYEW__intrinsic — from chunk b4b9d0dd5348b0c3.css */
-.intrinsic {
+    display: block;
+    width: 100%;
     max-width: 100%;
-    height: auto;
+    height: 100%;
+    vertical-align: middle;
 }
 
 /* Fallback initials — produksi memasang kelas pada span ini:
@@ -147,25 +142,11 @@
     margin-left: calc(-1 * var(--avatar-overlap, 10px));
 }
 
-/* "+N" note (non-avatar label) */
-.note:not(.groupAvatar) {
-    color: var(--ds-gray-1000);
-    justify-content: flex-end;
-    margin-right: auto;
-    padding-left: 5px;
-    font-size: 14px;
-    display: inline-flex;
-}
-
-/* "+N" note (over last avatar) */
-.note.groupAvatar {
-    position: relative;
-}
-
 /* geistcn "+N" bubble — `absolute inset-0 flex h-full w-full scale-[1.01]
    items-center justify-center rounded-full border border-gray-400
-   bg-gray-100 text-[10px] font-semibold leading-[12px] text-gray-1000`
-   (plus the literal `dark-theme` class production adds — kept in the TSX). */
+   bg-gray-100 text-[10px] font-semibold leading-[12px] text-gray-1000`.
+   The `dark-theme` class in the TSX, also production's, turns these tokens to
+   their dark values, so the bubble is dark in both themes. */
 .noteText {
     position: absolute;
     inset: 0;
@@ -182,15 +163,6 @@
     font-size: 10px;
     line-height: 12px;
     font-weight: 600;
-}
-
-/* noteText dark-theme override — inspect element shows dark-theme class on noteText
- * producing a dark circle with white text (dark-theme gray-100 = near-black,
- * gray-400 = dark border, gray-1000 = near-white text) */
-.noteText:global(.dark-theme) {
-    background: hsla(0, 0%, 10%, 1);
-    border-color: hsla(0, 0%, 18%, 1);
-    color: hsla(0, 0%, 93%, 1);
 }
 
 /* ============================================
@@ -238,7 +210,8 @@
     overflow: hidden;
 }
 
-:global(.dark-theme) .icon[data-icon-background="true"] {
+/* :where() keeps this below the git colors that follow, as in production. */
+:where(:global(.dark-theme)) .icon[data-icon-background="true"] {
     background-color: lab(0 0 0);
     border-color: lab(0 0 0);
 }
@@ -249,23 +222,22 @@
     fill: lab(0 0 0);
 }
 
-/* Git-type — bitbucket: bg biru, warna svg putih diset di WRAPPER (text-white)
-   sehingga merembet ke svg + gradient stops, persis produksi. */
-.icon[data-icon-background="true"][data-git-type="bitbucket"] {
+/* Bitbucket and GitLab: as in production these colors and scales also apply
+   without iconBackground. The white of Bitbucket sits on the wrapper, so it
+   reaches the gradient stops; the white of GitLab is inline on its logo. */
+.icon[data-git-type="bitbucket"] {
     background-color: #0052cc;
     color: lab(100 0 0);
 }
 
-.icon[data-icon-background="true"][data-git-type="bitbucket"] svg {
+.icon[data-git-type="bitbucket"] svg {
     scale: 0.65;
 }
 
-/* Git-type — gitlab: bg ungu; warna putih svg diset inline di GitLabSvgIcon
-   (style color:white -> rgb, sama seperti produksi), jadi tidak di sini. */
-.icon[data-icon-background="true"][data-git-type="gitlab"] {
+.icon[data-git-type="gitlab"] {
     background-color: #6b4fbb;
 }
 
-.icon[data-icon-background="true"][data-git-type="gitlab"] svg {
+.icon[data-git-type="gitlab"] svg {
     scale: 0.75;
 }

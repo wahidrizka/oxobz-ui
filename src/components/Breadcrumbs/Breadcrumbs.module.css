@@ -1,25 +1,9 @@
 /**
  * Breadcrumbs — CSS Module
  *
- * Production sources:
- * - _nextstatic/chunks/d2f6d4dcdb88e56d.css
- *   Module: breadcrumbs-module__S3JLGq__ — .ol, .textItem, .active,
- *   .disabled, .menuItem, .menuWrapper.
- * - _nextstatic/component-inspect-element/breadcrumbs.html
- *   Confirms DOM shape for the "text" variant: `<nav aria-label="Breadcrumb">
- *   <ol><li>Label<svg/></li></ol></nav>`, with `aria-current="true"`
- *   (verbatim, not "page") on the active `<li>`. The "menu" variant example
- *   on the docs page is re-implemented in Tailwind (`flex gap-2
- *   max-sm:overflow-x-auto` > `button.py-0.5.px-1.5...`), but its values
- *   match the `.menuWrapper` / `.menuItem` module rules 1:1, so the module
- *   is treated as the source of truth for that variant's DOM/values.
- *
- * Var mapping (Geist → oxobz): every value below is a global --ds-* /
- * --font-sans token already defined in tokens/colors.css and
- * tokens/index.css — no --geist-* legacy var appears in this module.
- *
- * No .dark-theme override exists in the chunk — every value here is a
- * --ds-* token that already flips with the theme.
+ * Source: the utility classes written in production's own source (turbopack
+ * module 348790 on live vercel.com/geist/breadcrumbs), flattened. The classic
+ * breadcrumbs-module__S3JLGq__ it used to ship is gone.
  */
 
 /* ---- List (text variant) ---- */
@@ -62,6 +46,8 @@
     border-radius: 2px;
 }
 
+/* Production writes this ring without `focus-visible:`, so there every link in
+   a trail shows it all the time, focused or not. */
 .textItem a:focus-visible {
     outline: none;
     box-shadow: var(--ds-focus-ring);
@@ -77,12 +63,6 @@
     display: none;
 }
 
-@media (hover: hover) {
-    .textItem:hover {
-        color: var(--ds-gray-1000);
-    }
-}
-
 .textItem.active {
     color: var(--ds-gray-1000);
 }
@@ -90,6 +70,13 @@
 .textItem.disabled {
     color: var(--ds-gray-700);
     cursor: not-allowed;
+}
+
+/* After active and disabled: hover also shows on those in production. */
+@media (hover: hover) {
+    .textItem:hover {
+        color: var(--ds-gray-1000);
+    }
 }
 
 /* ---- Item (menu variant) ---- */
@@ -120,12 +107,10 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-@media (hover: hover) {
-    .menuItem:hover {
-        background: var(--ds-gray-200);
-        border-color: var(--ds-gray-alpha-500);
-        color: var(--ds-gray-1000);
-    }
+/* `as="a"`: no underline, and in its line box like a button, whose baseline differs. */
+.menuItem:not(button) {
+    vertical-align: bottom;
+    text-decoration: none;
 }
 
 .menuItem:focus-visible {
@@ -143,7 +128,18 @@
     border-color: var(--ds-gray-alpha-400);
     background: var(--ds-gray-alpha-200);
     color: var(--ds-gray-700);
+}
+
+.menuItem:disabled {
     cursor: not-allowed;
+}
+
+@media (hover: hover) {
+    .menuItem:hover {
+        background: var(--ds-gray-200);
+        border-color: var(--ds-gray-alpha-500);
+        color: var(--ds-gray-1000);
+    }
 }
 
 /* ---- List (menu variant) ---- */
@@ -158,49 +154,32 @@
  * Diukur langsung di halaman live: pada lebar 390px gulir aktif, pada 420px
  * tidak. Nilai lama di berkas ini, 600px, membuat gulir menyala terlalu awal.
  */
-@media (max-width: 400px) {
+@media (width < 401px) {
     .menuWrapper {
         overflow-x: auto;
     }
 }
 
-/*
- * Pembungkus tiap pil. Di produksi ini pemicu Tooltip, tapi perannya untuk
- * tata letak: menjaga tombol tetap inline (lihat komentar di Breadcrumbs.tsx)
- * dan memotong label yang kepanjangan.
- *
- * Di lebar >= 401px produksi memakai inline-block + truncate; di bawah itu
- * inline-flex items-center. Karena keduanya anak wadah flex, browser
- * mem-blockify-nya, jadi yang benar-benar terlihat adalah pemotongan teksnya.
- */
-.menuTrigger {
-    display: inline-block;
-    /* Kelas dasar produksi `inline-flex items-center`; hanya display-nya yang
-       ditimpa jadi inline-block di lebar sm ke atas, perataannya tetap ada. */
-    align-items: center;
-    height: fit-content;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    word-break: normal;
-    max-width: 100%;
-    min-width: 0;
+/* Trigger of the Tooltip around each pill: `sm:inline-block sm:truncate
+   sm:break-normal sm:max-w-full sm:min-w-0`. `span` keeps it above the
+   Tooltip's own display in any load order. */
+@media (min-width: 401px) {
+    span.menuTrigger {
+        display: inline-block;
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
 }
 
-@media (max-width: 400px) {
-    .menuTrigger {
-        display: inline-flex;
-        align-items: center;
-        overflow: visible;
-        text-overflow: clip;
-        white-space: normal;
-        max-width: none;
-        /*
-         * `min-width` ikut dikembalikan ke `auto`. Di produksi nilai 0 itu
-         * bagian dari kelompok `sm:` yang sama dengan truncate-nya, jadi di
-         * bawah 401px nilainya `auto`. Terukur di halaman live: 375px = auto,
-         * 900px dan 1400px = 0px.
-         */
-        min-width: auto;
+@media (forced-colors: active) {
+    .textItem a:focus-visible,
+    .menuItem:focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
     }
 }

@@ -14,7 +14,7 @@ export { Badge, badgeVariants } from './components/Badge';
 export type { BadgeProps, BadgeVariantsOptions, BadgeVariant, BadgeSize, BadgeContrast } from './components/Badge';
 
 export { Avatar, AvatarGroup, AvatarWithIcon, GitHubAvatar, GitLabAvatar, BitbucketAvatar } from './components/Avatar';
-export type { AvatarProps, AvatarGroupProps, AvatarWithIconProps, GitAvatarProps } from './components/Avatar';
+export type { AvatarProps, AvatarGroupMember, AvatarGroupProps, AvatarWithIconProps, GitAvatarProps } from './components/Avatar';
 
 export { Stack } from './components/Stack';
 export type { StackProps } from './components/Stack';

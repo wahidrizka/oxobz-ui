@@ -1,267 +1,239 @@
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
-import { createRef } from 'react';
+import { readFileSync } from 'node:fs';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { createRef, type ReactNode } from 'react';
 import { Breadcrumb, BreadcrumbItem } from './Breadcrumbs';
 
-/** Selects the root <nav>. */
-function getRoot(container: HTMLElement) {
-    return container.querySelector('nav');
-}
+const trigger = (pill: HTMLElement) =>
+    pill.closest<HTMLElement>('[data-testid="legacy/tooltip-trigger"]')!;
 
 describe('Breadcrumb', () => {
-    // ── Rendering (text variant, default) ──
+    describe('text trail', () => {
+        it('is the default: a labelled nav with an ordered list', () => {
+            const { container } = render(
+                <Breadcrumb>
+                    <BreadcrumbItem>Home</BreadcrumbItem>
+                    <BreadcrumbItem>Dashboard</BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+            expect(container.firstElementChild).toBe(nav);
+            // Production's nav has no component marker and no class.
+            expect(nav.getAttributeNames()).toEqual(['aria-label']);
+            expect(nav.firstElementChild?.className).toBe('ol');
+            expect(screen.getAllByRole('listitem')).toHaveLength(2);
+        });
 
-    /* Nav produksi tidak membawa penanda komponen, cuma aria-label. */
-    it('renders a nav with aria-label and no component markers', () => {
-        const { container } = render(
-            <Breadcrumb>
-                <BreadcrumbItem>Home</BreadcrumbItem>
-                <BreadcrumbItem>Dashboard</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        const root = getRoot(container);
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('NAV');
-        expect(root).toHaveAttribute('aria-label', 'Breadcrumb');
-        expect(root).not.toHaveAttribute('data-variant');
-        expect(root).not.toHaveAttribute('data-version');
-        expect(root).not.toHaveAttribute('data-oxobz-breadcrumbs');
-    });
+        it('separates the crumbs with a chevron, after a space', () => {
+            render(
+                <Breadcrumb>
+                    <BreadcrumbItem>Home</BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            const crumb = screen.getByRole('listitem');
+            expect(crumb.textContent).toBe('Home ');
+            expect(crumb.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+        });
 
-    /* data-version tetap diteruskan kalau pemakainya memberikannya, tapi
-       tidak lagi dipasang sendiri oleh komponen. */
-    it('meneruskan data-version dari pemakainya', () => {
-        const { container } = render(
-            <Breadcrumb data-version="v2">
-                <BreadcrumbItem>Home</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
-    });
+        it.each([
+            [true, 'true'],
+            [false, 'false'],
+            [undefined, null],
+        ])('active={%s} gives aria-current %s', (active, expected) => {
+            render(
+                <Breadcrumb>
+                    <BreadcrumbItem active={active}>Home</BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            expect(screen.getByRole('listitem').getAttribute('aria-current')).toBe(expected);
+            expect(screen.getByRole('listitem').className).toBe(active ? 'textItem active' : 'textItem');
+        });
 
-    it('renders an <ol class="ol"> wrapping <li class="textItem"> items', () => {
-        const { container } = render(
-            <Breadcrumb>
-                <BreadcrumbItem>Home</BreadcrumbItem>
-                <BreadcrumbItem>Dashboard</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        const list = container.querySelector('ol');
-        expect(list).toBeInTheDocument();
-        expect(list?.className).toContain('ol');
-
-        const items = container.querySelectorAll('li');
-        expect(items).toHaveLength(2);
-        items.forEach((item) => expect(item.className).toContain('textItem'));
-    });
-
-    it('renders a chevron separator svg inside each text item', () => {
-        const { container } = render(
-            <Breadcrumb>
-                <BreadcrumbItem>Home</BreadcrumbItem>
-                <BreadcrumbItem>Dashboard</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        const items = container.querySelectorAll('li');
-        items.forEach((item) => {
-            expect(item.querySelector('svg')).toBeInTheDocument();
+        it('disabled mutes the crumb and ignores its clicks', () => {
+            const onClick = vi.fn();
+            render(
+                <Breadcrumb>
+                    <BreadcrumbItem onClick={onClick}>Home</BreadcrumbItem>
+                    <BreadcrumbItem disabled onClick={onClick}>
+                        Dashboard
+                    </BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            const [home, dashboard] = screen.getAllByRole('listitem');
+            fireEvent.click(home);
+            expect(onClick).toHaveBeenCalledTimes(1);
+            fireEvent.click(dashboard);
+            expect(onClick).toHaveBeenCalledTimes(1);
+            expect(dashboard.className).toBe('textItem disabled');
         });
     });
 
-    it('renders the label as a raw text node inside the item (no wrapper span)', () => {
-        const { container } = render(
-            <Breadcrumb>
-                <BreadcrumbItem>Home</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        const item = container.querySelector('li');
-        // The label text is a direct child of the <li>, not wrapped in a span.
-        expect(item?.querySelector('span')).toBeNull();
-        expect(item).toHaveTextContent('Home');
-    });
+    describe('menu trail', () => {
+        it('is a plain div with one button per crumb, each in a tooltip trigger', () => {
+            const { container } = render(
+                <Breadcrumb type="menu">
+                    <BreadcrumbItem>Home</BreadcrumbItem>
+                    <BreadcrumbItem>Dashboard</BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            expect(screen.queryByRole('navigation')).toBeNull();
+            expect((container.firstElementChild as HTMLElement).className).toBe('menuWrapper');
+            const pills = screen.getAllByRole('button');
+            expect(pills).toHaveLength(2);
+            expect(pills[0].innerHTML).toBe('Home');
+            expect(trigger(pills[0]).className).toBe('container menuTrigger');
+            expect(trigger(pills[0]).tabIndex).toBe(0);
+        });
 
-    // ── Menu variant ──
+        it('active only changes the look of a pill', () => {
+            render(
+                <Breadcrumb type="menu">
+                    <BreadcrumbItem active>Dashboard</BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            expect(screen.getByRole('button').className).toBe('menuItem active');
+            expect(screen.getByRole('button').hasAttribute('aria-current')).toBe(false);
+        });
 
-    it('renders a menuWrapper div with menuItem buttons for type="menu"', () => {
-        const { container } = render(
-            <Breadcrumb type="menu">
-                <BreadcrumbItem>Home</BreadcrumbItem>
-                <BreadcrumbItem>Dashboard</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        /* Varian menu tidak dibungkus <nav>: akarnya langsung div.menuWrapper,
-           persis seperti produksi (terukur 30 Agu 2026). */
-        expect(container.querySelector('nav')).not.toBeInTheDocument();
-        const wrapper = container.querySelector('.menuWrapper');
-        expect(wrapper).toBeInTheDocument();
-        expect(wrapper).toBe(container.firstElementChild);
-        expect(container.querySelector('ol')).not.toBeInTheDocument();
+        it('disabled disables the button', () => {
+            render(
+                <Breadcrumb type="menu">
+                    <BreadcrumbItem disabled>Dashboard</BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            expect(screen.getByRole('button')).toBeDisabled();
+            expect(screen.getByRole('button').className).toBe('menuItem disabled');
+        });
 
-        const buttons = container.querySelectorAll(
-            'button',
-        );
-        expect(buttons).toHaveLength(2);
-        buttons.forEach((button) => {
-            expect(button.className).toContain('menuItem');
-            /* Pil menu produksi TIDAK membawa atribut type (terukur 30 Agu 2026). */
-            expect(button).not.toHaveAttribute('type');
-            // No separator icon in the menu variant.
-            expect(button.querySelector('svg')).not.toBeInTheDocument();
+        it('as makes a link of the pill, and a disabled one stays a button', () => {
+            render(
+                <Breadcrumb type="menu">
+                    <BreadcrumbItem as="a" href="/home">
+                        Home
+                    </BreadcrumbItem>
+                    <BreadcrumbItem as="a" href="/dashboard" disabled>
+                        Dashboard
+                    </BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/home');
+            expect(screen.getByRole('button', { name: 'Dashboard' })).toBeDisabled();
+        });
+
+        it('a link pill has no underline, without Tailwind either', () => {
+            const sheet = document.createElement('style');
+            sheet.textContent = readFileSync(
+                'src/components/Breadcrumbs/Breadcrumbs.module.css',
+                'utf8',
+            );
+            document.head.append(sheet);
+            render(
+                <Breadcrumb type="menu">
+                    <BreadcrumbItem as="a" href="/home">
+                        Home
+                    </BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            expect(getComputedStyle(screen.getByRole('link')).textDecoration).toBe('none');
+            sheet.remove();
+        });
+
+        it('as takes a component that does not pass its ref on', () => {
+            const RouterLink = ({ children }: { children?: ReactNode }) => <a href="/home">{children}</a>;
+            render(
+                <Breadcrumb type="menu">
+                    <BreadcrumbItem as={RouterLink}>Home</BreadcrumbItem>
+                </Breadcrumb>,
+            );
+            expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
+        });
+
+        describe('tooltip', () => {
+            const renderPill = (offsetWidth: number, scrollWidth: number, disabled?: boolean) => {
+                vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(offsetWidth);
+                vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(scrollWidth);
+                render(
+                    <Breadcrumb type="menu">
+                        <BreadcrumbItem disabled={disabled}>A very long page name</BreadcrumbItem>
+                    </Breadcrumb>,
+                );
+                return trigger(screen.getByRole('button'));
+            };
+
+            const hover = (element: HTMLElement) => {
+                fireEvent.pointerEnter(element, { pointerType: 'mouse' });
+                act(() => {
+                    vi.advanceTimersByTime(0);
+                });
+            };
+
+            beforeEach(() => {
+                vi.useFakeTimers();
+            });
+
+            afterEach(() => {
+                vi.useRealTimers();
+                vi.restoreAllMocks();
+            });
+
+            it('shows the full label when the pill cuts it off', () => {
+                hover(renderPill(80, 200));
+                expect(screen.getByRole('tooltip').textContent).toBe('A very long page name');
+            });
+
+            it('stays away while the label fits', () => {
+                hover(renderPill(200, 200));
+                expect(screen.queryByRole('tooltip')).toBeNull();
+            });
+
+            // A disabled pill, because no Tooltip opens on a tap on a working button.
+            it('ignores a tap', () => {
+                const point = { clientX: 1, clientY: 1 };
+                fireEvent.pointerEnter(renderPill(80, 200, true), { pointerType: 'touch', ...point });
+                fireEvent(window, Object.assign(new Event('touchend'), { changedTouches: [point] }));
+                expect(screen.queryByRole('tooltip')).toBeNull();
+            });
         });
     });
 
-    // ── active ──
-
-    it('applies the active class and aria-current="true" (text variant)', () => {
-        render(
-            <Breadcrumb>
-                <BreadcrumbItem>Home</BreadcrumbItem>
-                <BreadcrumbItem active>Dashboard</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        const active = screen.getByText('Dashboard').closest('li');
-        expect(active?.className).toContain('active');
-        expect(active).toHaveAttribute('aria-current', 'true');
-
-        const inactive = screen.getByText('Home').closest('li');
-        expect(inactive?.className).not.toContain('active');
-        expect(inactive).not.toHaveAttribute('aria-current');
+    it('draws an item outside a Breadcrumb as a pill', () => {
+        render(<BreadcrumbItem>Home</BreadcrumbItem>);
+        expect(screen.getByRole('button', { name: 'Home' })).toBeInTheDocument();
     });
 
-    it('applies the active class and aria-current="true" (menu variant)', () => {
-        render(
-            <Breadcrumb type="menu">
-                <BreadcrumbItem active>Dashboard</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        const button = screen.getByText('Dashboard').closest('button');
-        expect(button?.className).toContain('active');
-        expect(button).toHaveAttribute('aria-current', 'true');
-    });
-
-    // ── disabled ──
-
-    it('applies the disabled class and drops the link (text variant)', () => {
-        const handleClick = vi.fn();
-        render(
-            <Breadcrumb>
-                <BreadcrumbItem disabled href="/dashboard" onClick={handleClick}>
-                    Dashboard
+    it.each(['text', 'menu'] as const)('%s: takes className, ref and other props', (type) => {
+        const rootRef = createRef<HTMLElement>();
+        const itemRef = createRef<HTMLElement>();
+        const { container } = render(
+            <Breadcrumb ref={rootRef} type={type} className="trail" id="trail">
+                <BreadcrumbItem ref={itemRef} className="crumb" id="crumb">
+                    Home
                 </BreadcrumbItem>
             </Breadcrumb>,
         );
-        const item = screen.getByText('Dashboard').closest('li');
-        expect(item?.className).toContain('disabled');
-        expect(item?.querySelector('a')).not.toBeInTheDocument();
-
-        item?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-        expect(handleClick).not.toHaveBeenCalled();
+        expect(rootRef.current).toBe(container.firstElementChild);
+        expect(rootRef.current?.className.endsWith('trail')).toBe(true);
+        expect(rootRef.current?.id).toBe('trail');
+        expect(itemRef.current).toBe(container.querySelector(type === 'text' ? 'li' : 'button'));
+        expect(itemRef.current?.className.endsWith('Item crumb')).toBe(true);
+        expect(itemRef.current?.id).toBe('crumb');
     });
 
-    it('sets the disabled attribute on the button (menu variant)', () => {
-        render(
-            <Breadcrumb type="menu">
-                <BreadcrumbItem disabled>Dashboard</BreadcrumbItem>
-            </Breadcrumb>,
+    it.each(['text', 'menu'] as const)('%s: a callback ref is called once, not on every render', (type) => {
+        const ref = vi.fn();
+        const trail = (label: string) => (
+            <Breadcrumb type={type}>
+                <BreadcrumbItem ref={ref}>{label}</BreadcrumbItem>
+            </Breadcrumb>
         );
-        const button = screen.getByText('Dashboard').closest('button');
-        expect(button?.className).toContain('disabled');
-        expect(button).toBeDisabled();
+        const { rerender, unmount } = render(trail('Home'));
+        rerender(trail('Start'));
+        expect(ref).toHaveBeenCalledTimes(1);
+        unmount();
+        expect(ref).toHaveBeenLastCalledWith(null);
     });
 
-    // ── href (text variant) ──
-
-    it('renders the label inside an <a> when href is set and not disabled', () => {
-        render(
-            <Breadcrumb>
-                <BreadcrumbItem href="/home">Home</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        const link = screen.getByRole('link', { name: 'Home' });
-        expect(link).toHaveAttribute('href', '/home');
-    });
-
-    it('renders plain text (no <a>) when href is omitted', () => {
-        const { container } = render(
-            <Breadcrumb>
-                <BreadcrumbItem>Home</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        expect(container.querySelector('a')).not.toBeInTheDocument();
-    });
-
-    // ── Custom className ──
-
-    it('appends a custom className after the root (no base class merge needed)', () => {
-        const { container } = render(
-            <Breadcrumb className="custom-nav">
-                <BreadcrumbItem>Home</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        expect(getRoot(container)?.className).toContain('custom-nav');
-    });
-
-    it('appends a custom className after the item module class', () => {
-        render(
-            <Breadcrumb>
-                <BreadcrumbItem className="custom-item">Home</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        const item = screen.getByText('Home').closest('li');
-        expect(item?.className).toContain('textItem');
-        expect(item?.className).toContain('custom-item');
-        expect(item?.className.endsWith('custom-item')).toBe(true);
-    });
-
-    // ── Ref forwarding ──
-
-    it('forwards ref to the root nav', () => {
-        const ref = createRef<HTMLElement>();
-        render(
-            <Breadcrumb ref={ref}>
-                <BreadcrumbItem>Home</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        expect(ref.current).toBeInstanceOf(HTMLElement);
-        expect(ref.current?.tagName).toBe('NAV');
-    });
-
-    it('forwards ref to the item <li> (text variant)', () => {
-        const ref = createRef<HTMLElement>();
-        render(
-            <Breadcrumb>
-                <BreadcrumbItem ref={ref}>Home</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        expect(ref.current?.tagName).toBe('LI');
-    });
-
-    it('forwards ref to the item <button> (menu variant)', () => {
-        const ref = createRef<HTMLElement>();
-        render(
-            <Breadcrumb type="menu">
-                <BreadcrumbItem ref={ref}>Home</BreadcrumbItem>
-            </Breadcrumb>,
-        );
-        expect(ref.current?.tagName).toBe('BUTTON');
-    });
-
-    // ── Context guard ──
-
-    it('throws when BreadcrumbItem is rendered outside Breadcrumb', () => {
-        // Suppress the expected React error boundary console noise.
-        const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-        expect(() => render(<BreadcrumbItem>Home</BreadcrumbItem>)).toThrow(
-            'Breadcrumb.Item must be used within a Breadcrumb',
-        );
-        spy.mockRestore();
-    });
-
-    // ── displayName ──
-
-    it('has the correct displayName on both the root and Item', () => {
+    it('has the correct displayNames', () => {
         expect(Breadcrumb.displayName).toBe('Breadcrumb');
-        expect(Breadcrumb.Item.displayName).toBe('Breadcrumb.Item');
-        expect(BreadcrumbItem.displayName).toBe('Breadcrumb.Item');
+        expect(BreadcrumbItem.displayName).toBe('BreadcrumbItem');
     });
 });

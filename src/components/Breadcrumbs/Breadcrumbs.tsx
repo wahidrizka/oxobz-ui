@@ -1,16 +1,27 @@
 'use client';
 
+/**
+ * Breadcrumb and BreadcrumbItem.
+ *
+ * Source: live vercel.com/geist/breadcrumbs, turbopack module 348790, read
+ * 24 Dec 2026.
+ */
+
 import {
     createContext,
     forwardRef,
     useContext,
+    useEffect,
+    useState,
+    type ElementType,
     type HTMLAttributes,
-    type MouseEventHandler,
     type ReactNode,
     type Ref,
 } from 'react';
+import { useObjectRef } from 'react-aria';
 import { ChevronRight } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { Tooltip } from '../Tooltip';
 import styles from './Breadcrumbs.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -18,247 +29,141 @@ import styles from './Breadcrumbs.module.css';
 /* ------------------------------------------------------------------ */
 
 /**
- * Visual style of the trail (breadcrumbs-module__S3JLGq__):
+ * Visual style of the trail:
  * - `text`: plain-text crumbs joined by a chevron separator (default).
  * - `menu`: a row of pill buttons, no separators.
  */
 export type BreadcrumbType = 'text' | 'menu';
 
 export interface BreadcrumbProps extends HTMLAttributes<HTMLElement> {
-    /** Trail style — text separators or menu pills. Default: 'text'. */
+    /** Trail style: text separators or menu pills. @default 'text' */
     type?: BreadcrumbType;
 
-
-    /** Breadcrumb.Item children. */
+    /** BreadcrumbItem children. */
     children?: ReactNode;
 }
 
 export interface BreadcrumbItemProps extends HTMLAttributes<HTMLElement> {
-    /**
-     * Destination URL. When set (and the item isn't disabled), the label
-     * renders as an `<a>`. Text variant only — the menu variant is always
-     * a `<button>` (Geist never wires menu pills to `href`).
-     */
-    href?: string;
-
-    /**
-     * Marks this item as the current page. Text variant: sets
-     * `aria-current="true"` (verbatim Geist value, not "page") plus the
-     * "active" color. Menu variant: sets the "active" pill style.
-     */
+    /** Marks the current page. A text crumb also carries it as `aria-current`. */
     active?: boolean;
 
-    /** Disables interaction: no link/button behavior, muted color, no hover. */
+    /** Element or component of a menu pill, for example `a` or a router's link. @default 'button' */
+    as?: ElementType;
+
+    /** Mutes the crumb and ignores its clicks. */
     disabled?: boolean;
 
-    /** Click handler, forwarded to the rendered `<a>` / `<button>` / `<li>`. */
-    onClick?: MouseEventHandler<HTMLElement>;
+    /** Destination of such a link. */
+    href?: string;
 
     children: ReactNode;
 }
 
 /* ------------------------------------------------------------------ */
-/*  Context                                                            */
+/*  BreadcrumbItem                                                     */
 /* ------------------------------------------------------------------ */
 
-interface BreadcrumbContextValue {
-    variant: BreadcrumbType;
-}
-
-const BreadcrumbContext = createContext<BreadcrumbContextValue | null>(null);
-
-/* ------------------------------------------------------------------ */
-/*  Breadcrumbs.Item                                                   */
-/* ------------------------------------------------------------------ */
+/* With a default: an item outside a Breadcrumb is a pill, not an error. */
+const BreadcrumbContext = createContext<BreadcrumbType>('menu');
 
 /**
- * A single crumb inside a Breadcrumbs trail.
- *
- * Rendered DOM (Geist production structure, breadcrumbs-module__S3JLGq__):
  * ```html
- * <!-- text variant -->
- * <li class="textItem [active] [disabled]" [aria-current="true"]>
- *   Dashboard
- *   <svg aria-hidden="true">…chevron…</svg>  <!-- hidden on the last item -->
- * </li>
+ * <!-- text -->
+ * <li aria-current="true">Dashboard <svg aria-hidden="true"/></li>
  *
- * <!-- menu variant -->
- * <button type="button" class="menuItem [active] [disabled]" disabled>
- *   Dashboard
- * </button>
+ * <!-- menu; the span is the trigger of a Tooltip -->
+ * <span tabindex="0"><div><button disabled>Dashboard</button></div></span>
  * ```
  */
 const BreadcrumbItem = forwardRef<HTMLElement, BreadcrumbItemProps>(
-    (
-        { href, active = false, disabled = false, className, children, onClick, ...rest },
-        ref,
-    ) => {
-        const ctx = useContext(BreadcrumbContext);
-        if (!ctx) {
-            throw new Error('Breadcrumb.Item must be used within a Breadcrumb');
-        }
+    ({ active, as, disabled, className, children, onClick, ...rest }, ref) => {
+        const type = useContext(BreadcrumbContext);
+        const element = useObjectRef(ref);
 
-        // Production renders the label as a raw text node directly inside the
-        // <li>/<button> (no wrapper span) — matching the snapshot exactly keeps
-        // the chevron and text on the same flex baseline (align-items: center).
-        const label = children;
+        // The tooltip repeats the label, so it only opens on a pill that cuts its
+        // label off. Measured once, on mount, as in production.
+        const [cutOff, setCutOff] = useState(false);
+        useEffect(() => {
+            const pill = element.current;
+            if (pill) setCutOff(pill.offsetWidth < pill.scrollWidth);
+        }, []);
 
-        if (ctx.variant === 'menu') {
-            /*
-             * Produksi membungkus tiap pil dua lapis:
-             *   <span …trigger><div><button …/></div></span>
-             * Lapisan itu bukan hiasan. Tanpa keduanya tombol menjadi anak
-             * langsung wadah flex, sehingga browser mem-"blockify"-nya: display
-             * berubah inline-block -> block dan baris jadi 22px, bukan 24px
-             * seperti produksi. Dengan <div> di tengah, tombol tetap inline dan
-             * menghasilkan kotak baris setinggi line-height induknya.
-             *
-             * Di produksi span itu juga pemicu Tooltip. Sudah diperiksa dengan
-             * mengarahkan tetikus ke pil di halaman live: tidak ada tooltip yang
-             * muncul, karena teksnya tidak terpotong. Jadi di sini perannya
-             * murni struktural.
-             */
+        if (type === 'text') {
             return (
-                /*
-                 * Atributnya disalin dari produksi: span ini pemicu Tooltip,
-                 * membawa data-testid="legacy/tooltip-trigger", data-version,
-                 * dan tabindex="0". Yang terakhir bukan sekadar penanda, ia
-                 * membuat butir ini bisa dijangkau papan ketik.
-                 */
-                <span
-                    className={styles.menuTrigger}
-                    data-testid="legacy/tooltip-trigger"
-                    data-version="v1"
-                    tabIndex={0}
+                <li
+                    {...rest}
+                    ref={element as Ref<HTMLLIElement>}
+                    aria-current={active}
+                    className={cn(
+                        styles.textItem,
+                        active && styles.active,
+                        disabled && styles.disabled,
+                        className,
+                    )}
+                    // Production still calls it on a disabled crumb.
+                    onClick={disabled ? undefined : onClick}
                 >
-                    <div>
-                        <button
-                            {...rest}
-                            ref={ref as Ref<HTMLButtonElement>}
-                            aria-current={active || undefined}
-                            className={cn(
-                                styles.menuItem,
-                                active && styles.active,
-                                disabled && styles.disabled,
-                                className,
-                            )}
-                            disabled={disabled}
-                            onClick={onClick}
-                            /* TANPA `type`: pil menu produksi tidak membawa
-                               atribut itu (terukur 30 Agu 2026). Aman karena
-                               pil ini tidak pernah berada di dalam <form>. */
-                        >
-                            {label}
-                        </button>
-                    </div>
-                </span>
+                    {children} <ChevronRight aria-hidden="true" color="gray-900" size={16} />
+                </li>
             );
         }
 
+        // In production `as` never takes effect (`as || type === 'menu' ? 'button'
+        // : 'li'` always picks the button), which leaves a link pill dead.
+        const Pill = (!disabled && as) || 'button';
         return (
-            <li
-                {...rest}
-                ref={ref as Ref<HTMLLIElement>}
-                aria-current={active || undefined}
-                className={cn(
-                    styles.textItem,
-                    active && styles.active,
-                    disabled && styles.disabled,
-                    className,
-                )}
-                onClick={disabled ? undefined : onClick}
-            >
-                {href && !disabled ? (
-                    <a className="oxobz-reset" href={href}>
-                        {label}
-                    </a>
-                ) : (
-                    label
-                )}
-                <ChevronRight aria-hidden="true" size={16} />
-            </li>
+            <Tooltip className={styles.menuTrigger} desktopOnly forceHide={!cutOff} text={children}>
+                {/* Keeps the pill inline: as a flex child it would lose the line box around it. */}
+                <div>
+                    <Pill
+                        {...rest}
+                        ref={element}
+                        className={cn(
+                            styles.menuItem,
+                            active && styles.active,
+                            disabled && styles.disabled,
+                            className,
+                        )}
+                        disabled={disabled}
+                        onClick={onClick}
+                    >
+                        {children}
+                    </Pill>
+                </div>
+            </Tooltip>
         );
     },
 );
 
-BreadcrumbItem.displayName = 'Breadcrumb.Item';
+BreadcrumbItem.displayName = 'BreadcrumbItem';
 
 /* ------------------------------------------------------------------ */
-/*  Breadcrumbs (root)                                                 */
+/*  Breadcrumb                                                         */
 /* ------------------------------------------------------------------ */
 
 /**
- * Display the user's location within a site's hierarchy.
- *
- * Rendered DOM (Geist production structure):
- * ```html
- * <nav aria-label="Breadcrumb" data-oxobz-breadcrumbs="" data-variant="text"
- *      data-version="v1">
- *   <ol class="ol"><!-- Breadcrumbs.Item children --></ol>
- * </nav>
- * ```
- * The `menu` variant swaps the `<ol>` for a `<div class="menuWrapper">` —
- * `Breadcrumbs.Item` itself switches between `<li>` and `<button>` based on
- * the variant read from context.
+ * Display the user's location within a site's hierarchy. The text trail is a
+ * `<nav>` with an `<ol>`, the menu trail a plain `<div>` around its pills.
  */
-const BreadcrumbRoot = forwardRef<HTMLElement, BreadcrumbProps>(
-    (
-        { type: variant = 'text', className, children, ...rest },
-        ref,
-    ) => {
-        /*
-         * Varian menu TIDAK dibungkus <nav>.
-         *
-         * Terukur di halaman Breadcrumbs live 30 Agu 2026: varian teks
-         * memakai <nav aria-label="Breadcrumb"> berisi <ol>, sedangkan varian
-         * menu cuma satu <div class="flex gap-2 ..."> yang langsung berisi
-         * pemicu-pemicunya. Membungkusnya dengan <nav> membuat satu tingkat
-         * berlebih dan seluruh cabang di bawahnya tidak berpasangan saat
-         * dibandingkan.
-         */
-        if (variant === 'menu') {
-            return (
-                <BreadcrumbContext.Provider value={{ variant }}>
-                    <div
-                        {...rest}
-                        ref={ref as Ref<HTMLDivElement>}
-                        className={cn(styles.menuWrapper, className)}
-                    >
-                        {children}
-                    </div>
-                </BreadcrumbContext.Provider>
-            );
-        }
-
-        return (
-            <BreadcrumbContext.Provider value={{ variant }}>
-                <nav
-                    {...rest}
-                    ref={ref}
-                    aria-label="Breadcrumb"
-                    /* TANPA penanda komponen: nav produksi cuma membawa
-                       aria-label (terukur 30 Agu 2026). `cn(className)`
-                       mengembalikan string kosong saat konsumen tidak
-                       mengirim className, dan React menuliskannya sebagai
-                       `class=""` — atribut yang produksi tidak punya sama
-                       sekali. Dikirim apa adanya supaya hilang saat kosong. */
-                    className={className}
-                >
+const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
+    ({ type = 'text', className, children, ...rest }, ref) =>
+        type === 'text' ? (
+            <BreadcrumbContext.Provider value={type}>
+                <nav aria-label="Breadcrumb" {...rest} ref={ref} className={className}>
                     <ol className={styles.ol}>{children}</ol>
                 </nav>
             </BreadcrumbContext.Provider>
-        );
-    },
+        ) : (
+            <div
+                {...rest}
+                ref={ref as Ref<HTMLDivElement>}
+                className={cn(styles.menuWrapper, className)}
+            >
+                {children}
+            </div>
+        ),
 );
 
-BreadcrumbRoot.displayName = 'Breadcrumb';
-
-/* ------------------------------------------------------------------ */
-/*  Compound export                                                    */
-/* ------------------------------------------------------------------ */
-
-const Breadcrumb = Object.assign(BreadcrumbRoot, {
-    Item: BreadcrumbItem,
-});
+Breadcrumb.displayName = 'Breadcrumb';
 
 export { Breadcrumb, BreadcrumbItem };

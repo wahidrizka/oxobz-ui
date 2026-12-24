@@ -1,5 +1,6 @@
 import { forwardRef, type ReactNode } from 'react';
 import { cn } from '../../utils/cn';
+import { displayAddress } from '../Browser/display-address';
 import styles from './Phone.module.css';
 import { ChevronLeft, MoreHorizontal } from '@oxobz/icons';
 
@@ -18,19 +19,6 @@ export interface PhoneProps extends React.HTMLAttributes<HTMLDivElement> {
     notch?: boolean;
     /** Frame colour. Defaults to 'dark'. */
     variant?: 'light' | 'dark';
-}
-
-// ---- Helpers ----
-
-/**
- * Production strips the scheme, a leading `www.` and one trailing slash
- * before showing the address ("https://vercel.com" becomes "vercel.com").
- */
-function formatAddress(address: string) {
-    return address
-        .replace(/^https?:\/\//, '')
-        .replace(/^www\./, '')
-        .replace(/\/$/, '');
 }
 
 // ---- Component ----
@@ -63,7 +51,7 @@ export const Phone = forwardRef<HTMLDivElement, PhoneProps>(
                                 <ChevronLeft className={styles.backIcon} />
                             </div>
                             <div className={cn(styles.pill, styles.pillAddress)}>
-                                <span className={styles.addressText}>{formatAddress(address)}</span>
+                                <span className={styles.addressText}>{displayAddress(address)}</span>
                             </div>
                             <div className={styles.pill}>
                                 <MoreHorizontal className={styles.moreIcon} />

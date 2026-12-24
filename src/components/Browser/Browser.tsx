@@ -1,129 +1,116 @@
 'use client';
 
-import { forwardRef, useCallback, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Check, Copy, RefreshClockwise } from '@oxobz/icons';
+import { cn } from '../../utils/cn';
 import { Button } from '../Button';
+import { useToasts } from '../Toast';
+import { displayAddress } from './display-address';
 import styles from './Browser.module.css';
-import { ArrowLeft, ArrowRight, RefreshClockwise, Copy, Check } from '@oxobz/icons';
 
 // ---- Types ----
 
-export interface BrowserProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface BrowserProps extends HTMLAttributes<HTMLDivElement> {
     /** URL displayed in the address bar */
     address?: string;
     /** Content rendered inside the browser frame */
     children?: ReactNode;
 }
 
-// ---- Helpers ----
+// ---- Copy button ----
 
-/**
- * Strip the scheme and a leading `www.` for display, matching Geist's address
- * bar (input `https://www.vercel.com` renders as `vercel.com`). The full value
- * is preserved for copying.
- */
-function normalizeAddress(url: string): string {
-    return url.replace(/^[a-z]+:\/\//i, '').replace(/^www\./i, '');
+/** The small copy button of the address bar, a component of its own in production too. */
+function CopyAddressButton({ address }: Pick<BrowserProps, 'address'>) {
+    const toasts = useToasts();
+    const [copied, setCopied] = useState(false);
+    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+    useEffect(() => () => clearTimeout(timer.current), []);
+
+    const copy = async () => {
+        // Production copies the word "undefined" when there is no address.
+        if (address === undefined) return;
+        clearTimeout(timer.current);
+        try {
+            await navigator.clipboard.writeText(address);
+            setCopied(true);
+            timer.current = setTimeout(() => setCopied(false), 1000);
+        } catch {
+            // A click within that second has stopped the timer, so production's
+            // check mark never leaves when the second copy is refused.
+            setCopied(false);
+            toasts.error('Failed to copy to clipboard');
+        }
+    };
+
+    return (
+        <Button
+            aria-label={copied ? 'Copied' : 'Copy'}
+            className={styles.copyButton}
+            onClick={copy}
+            shape="square"
+            size="tiny"
+            svgOnly
+            variant="tertiary"
+        >
+            <div className={styles.copyIcons}>
+                <div className={cn(styles.copyIcon, copied ? styles.shown : styles.hidden)}>
+                    <Check size={12} />
+                </div>
+                <div className={cn(styles.copyIcon, copied ? styles.hidden : styles.shown)}>
+                    <Copy size={12} />
+                </div>
+            </div>
+        </Button>
+    );
 }
 
 // ---- Component ----
 
 /**
  * Browser — a realistic browser-style frame for showcasing content.
- * Production equivalent of Geist's Browser component.
+ *
+ * Source: live vercel.com/geist/browser, turbopack module 57215, read 24 Dec
+ * 2026. `className`, the ref and every other prop belong to the frame; the div
+ * around it only makes the frame's corners follow its width (1.5cqw).
  */
 export const Browser = forwardRef<HTMLDivElement, BrowserProps>(
-    ({ address, children, className, style, ...props }, ref) => {
-        const [copied, setCopied] = useState(false);
-        const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-        const handleCopy = useCallback(() => {
-            if (!address) return;
-            navigator.clipboard.writeText(address).then(() => {
-                setCopied(true);
-                if (timerRef.current) clearTimeout(timerRef.current);
-                timerRef.current = setTimeout(() => setCopied(false), 2000);
-            });
-        }, [address]);
-        return (
-            /*
-             * `container-type` disetel lewat inline style, bukan kelas. Produksi
-             * menulisnya `style="container-type:inline-size"` dan div terluarnya
-             * TIDAK membawa kelas apa pun (terukur 31 Agu 2026). `className`
-             * dikirim apa adanya supaya hilang saat konsumen tak mengirimnya,
-             * bukan lewat cn() yang akan menulis `class=""`.
-             */
-            <div
-                ref={ref}
-                className={className}
-                style={{ containerType: 'inline-size', ...style }}
-                {...props}
-            >
-                <div className={styles.browser}>
-                    {/* Header bar */}
-                    <div className={styles.header} data-oxobz-browser-header-root="true">
-                        {/* Left: traffic lights + nav */}
-                        <div className={styles.headerLeft}>
-                            <div className={styles.trafficLights}>
-                                <div className={styles.dotRed} />
-                                <div className={styles.dotYellow} />
-                                <div className={styles.dotGreen} />
-                            </div>
-                            <div className={styles.navIcons}>
-                                <ArrowLeft size={14} color="gray-900" />
-                                <ArrowRight size={14} color="gray-900" />
-                                {/*
-                                  * `data-glyph="circular"` kini melekat pada ikonnya sendiri
-                                  * (source `refresh-clockwise.svg`), persis seperti produksi
-                                  * yang menaruhnya intrinsik di ikon, bukan di pemakainya.
-                                  * Dulu dioper sebagai prop di sini; sekarang tidak perlu.
-                                  */}
-                                <RefreshClockwise size={14} color="gray-900" />
-                            </div>
+    ({ address, children, className, ...props }, ref) => (
+        <div style={{ containerType: 'inline-size' }}>
+            <div ref={ref} className={cn(styles.browser, className)} {...props}>
+                {/* Header bar */}
+                <div className={styles.header} data-oxobz-browser-header-root="true">
+                    {/* Left: traffic lights + nav */}
+                    <div className={styles.headerLeft}>
+                        <div className={styles.trafficLights}>
+                            <div className={styles.dotRed} />
+                            <div className={styles.dotYellow} />
+                            <div className={styles.dotGreen} />
                         </div>
-
-                        {/* Center: address bar */}
-                        <div className={styles.headerCenter}>
-                            {address && (
-                                <div className={styles.addressBar}>
-                                    <div className={styles.addressText}>{normalizeAddress(address)}</div>
-                                    {/*
-                                     * Tombol Copy produksi adalah komponen Button
-                                     * varian tertiary, bukan <button> polos:
-                                     * DOM-nya membawa data-geist-button, penanda
-                                     * react-aria, dan kelas geist-new-tertiary.
-                                     * Ukuran 24x24 dengan radius 4px adalah
-                                     * penimpaan di atasnya, bukan ukuran bawaan.
-                                     */}
-                                    <Button
-                                        variant="tertiary"
-                                        svgOnly
-                                        aria-label="Copy"
-                                        onClick={handleCopy}
-                                        className={styles.copyButton}
-                                    >
-                                        <div className={styles.copyButtonIcon}>
-                                            <div className={copied ? styles.copyIconStateVisible : styles.copyIconStateHidden}>
-                                                <Check size={12} />
-                                            </div>
-                                            <div className={copied ? styles.copyIconStateHidden : styles.copyIconStateVisible}>
-                                                <Copy size={12} />
-                                            </div>
-                                        </div>
-                                    </Button>
-                                </div>
-                            )}
+                        <div className={styles.navIcons}>
+                            <ArrowLeft size={14} color="gray-900" />
+                            <ArrowRight size={14} color="gray-900" />
+                            <RefreshClockwise size={14} color="gray-900" />
                         </div>
-
-                        {/* Right: empty placeholder */}
-                        <div className={styles.headerRight} />
                     </div>
 
-                    {/* Content slot */}
-                    {children}
+                    {/* Center: address bar */}
+                    <div className={styles.headerCenter}>
+                        <div className={styles.addressBar}>
+                            <div className={styles.addressText}>{displayAddress(address)}</div>
+                            <CopyAddressButton address={address} />
+                        </div>
+                    </div>
+
+                    {/* Right: empty placeholder */}
+                    <div className={styles.headerRight} />
                 </div>
+
+                {/* Content slot */}
+                {children}
             </div>
-        );
-    },
+        </div>
+    ),
 );
 
 Browser.displayName = 'Browser';

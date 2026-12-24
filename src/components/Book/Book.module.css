@@ -35,10 +35,9 @@
     display: inline-block;
 }
 
-@media (hover: hover) {
-    .perspective:hover .rotateWrapper {
-        transform: rotateY(var(--hover-rotate)) scale(var(--hover-scale)) translateX(var(--hover-translate-x));
-    }
+/* Not limited to (hover: hover): in production a tap turns the book as well. */
+.perspective:hover .rotateWrapper {
+    transform: rotateY(var(--hover-rotate)) scale(var(--hover-scale)) translateX(var(--hover-translate-x));
 }
 
 .rotateWrapper {
@@ -46,7 +45,9 @@
     width: fit-content;
     transform-style: preserve-3d;
     min-width: calc(var(--book-width) * 1px);
-    transition: transform 0.25s ease-out;
+    transition-property: transform;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-out;
     position: relative;
     transform: rotate(0);
     container-type: inline-size;
@@ -251,6 +252,12 @@
     color: var(--book-text-color);
 }
 
+/* Tailwind's reset does this in production. Inline, a drawing gets a text line's
+   room under it. */
+.illustration > svg {
+    display: block;
+}
+
 /* ---- body ---- */
 
 .body {
@@ -270,28 +277,29 @@
     min-width: 8.2%;
 }
 
-/* ---- Responsive book-width ---- */
+/* ---- Responsive book-width ----
+   Ranges without a gap: a zoomed page can be, say, 400.5px wide. */
 
-@media screen and (max-width: 400px) {
+@media screen and (width < 401px) {
     .perspective {
         --book-width: var(--xs-book-width, var(--sm-book-width));
     }
 }
 
-@media screen and (min-width: 401px) and (max-width: 600px) {
+@media screen and (401px <= width < 601px) {
     .perspective {
         --book-width: var(--sm-book-width);
     }
 }
 
-@media screen and (min-width: 601px) and (max-width: 768px) {
+@media screen and (601px <= width < 769px) {
     .perspective {
         --book-width: var(--smd-book-width,
                 var(--md-book-width, var(--sm-book-width)));
     }
 }
 
-@media screen and (min-width: 769px) and (max-width: 960px) {
+@media screen and (769px <= width < 961px) {
     .perspective {
         --book-width: var(--md-book-width,
                 var(--smd-book-width, var(--sm-book-width)));
