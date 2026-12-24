@@ -1,179 +1,245 @@
-import { fireEvent, render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, createEvent, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
-import { computeMiddleTruncatedText, MiddleTruncate } from './MiddleTruncate';
+import { MiddleTruncate, type MiddleTruncateProps } from './MiddleTruncate';
 
-/** Selects the component root span. */
-function getRoot(container: HTMLElement) {
-    return container.querySelector('[data-oxobz-middle-truncate]');
-}
+/** A box in which `width` characters fit: every character on the canvas is 10px wide. */
+let width = 0;
+let canvas: { font: string; letterSpacing?: string };
+const measured: string[] = [];
+let resize: () => void;
+const disconnect = vi.fn();
+
+beforeEach(() => {
+    width = 1000;
+    canvas = { font: '', letterSpacing: '0px' };
+    measured.length = 0;
+    disconnect.mockClear();
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => width * 10);
+    vi.stubGlobal(
+        'OffscreenCanvas',
+        class {
+            getContext() {
+                return Object.assign(canvas, {
+                    measureText: (text: string) => {
+                        measured.push(text);
+                        return { width: [...text].length * (10 + parseFloat(canvas.letterSpacing ?? '0')) };
+                    },
+                });
+            }
+        },
+    );
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            constructor(callback: () => void) {
+                resize = callback;
+            }
+            observe() {}
+            disconnect = disconnect;
+        },
+    );
+    vi.stubGlobal('requestAnimationFrame', (callback: () => void) => setTimeout(callback));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+
+const renderIn = (characters: number, props: MiddleTruncateProps) => {
+    width = characters;
+    const result = render(<MiddleTruncate {...props} />);
+    const root = result.container.firstElementChild as HTMLElement;
+    return { ...result, root, visible: () => root.lastElementChild as HTMLElement };
+};
+
+const nextFrame = () => act(() => new Promise((resolve) => setTimeout(resolve, 5)));
 
 describe('MiddleTruncate', () => {
-    // ── Rendering ──
+    // ── The text fits ──
 
-    it('renders a root span with data-oxobz-middle-truncate and data-version="v1"', () => {
-        const { container } = render(<MiddleTruncate value="hello-world" />);
-        const root = getRoot(container);
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('SPAN');
-        expect(root).toHaveAttribute('data-version', 'v1');
-        expect(root?.className).toContain('wrapper');
+    it('shows a text that fits as it is, with an unseen copy that gives the box its width', () => {
+        const { root, visible } = renderIn(11, { value: 'hello-world' });
+        expect(root.tagName).toBe('SPAN');
+        expect(root.getAttributeNames()).toEqual(['class']);
+        expect(root.children).toHaveLength(2);
+        expect(root.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+        expect(root.firstElementChild?.className).toContain('sizer');
+        expect(root.firstElementChild).toHaveTextContent('hello-world');
+        expect(visible()).toHaveTextContent('hello-world');
+        expect(visible()).not.toHaveAttribute('aria-hidden');
     });
 
-    it('allows a custom data-version', () => {
-        const { container } = render(
-            <MiddleTruncate data-version="v2" value="hello-world" />,
-        );
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
+    it('shows the whole text in a box without a width', () => {
+        expect(renderIn(0, { value: 'hello-world' }).visible()).toHaveTextContent('hello-world');
     });
 
-    it('renders the sizer, visible, and copySource spans in DOM order', () => {
-        const { container } = render(<MiddleTruncate value="hello-world" />);
-        const root = getRoot(container);
-        const children = root?.children;
-        expect(children).toHaveLength(3);
-        expect(children?.[0]?.className).toContain('sizer');
-        expect(children?.[1]?.className).toContain('visible');
-        expect(children?.[2]?.className).toContain('copySource');
+    // ── The text does not fit ──
+
+    it('keeps the start and the end, and gives the start the odd character', () => {
+        const { visible } = renderIn(8, { value: 'abcdefghijklmnop' });
+        expect([...visible().children].map((part) => part.textContent)).toEqual(['abcd', '…', 'nop']);
     });
 
-    it('exposes the full value in the sizer and copySource spans, hidden from a11y', () => {
-        const { container } = render(<MiddleTruncate value="hello-world" />);
-        const root = getRoot(container);
-        const [sizer, visible, copySource] = Array.from(root?.children ?? []);
-        expect(sizer).toHaveAttribute('aria-hidden', 'true');
-        expect(sizer?.textContent).toBe('hello-world');
-        expect(copySource).toHaveAttribute('aria-hidden', 'true');
-        expect(copySource?.textContent).toBe('hello-world');
-        expect(visible).not.toHaveAttribute('aria-hidden');
+    it('gives screen readers the whole text, and the pointer a tooltip with it', () => {
+        const { root, visible } = renderIn(5, { value: 'hello-world' });
+        expect(root).toHaveAttribute('title', 'hello-world');
+        expect(root.firstElementChild).toHaveTextContent('hello-world');
+        expect(root.firstElementChild?.className).toContain('oxobz-sr-only');
+        expect(root.firstElementChild).not.toHaveAttribute('aria-hidden');
+        expect(visible()).toHaveAttribute('aria-hidden', 'true');
     });
 
-    it('renders the full value by default (no canvas measurement available in jsdom)', () => {
-        const { container } = render(
-            <MiddleTruncate value="feature/redesign-dashboard-navigation-with-sidebar-improvements" />,
-        );
-        const root = getRoot(container);
-        const visible = root?.children[1];
-        expect(visible?.textContent).toBe(
-            'feature/redesign-dashboard-navigation-with-sidebar-improvements',
-        );
+    it('leaves the ellipsis alone when nothing else fits', () => {
+        expect(renderIn(0.5, { value: 'hello-world' }).visible()).toHaveTextContent(/^…$/);
     });
 
-    // ── Custom className ──
-
-    it('appends a custom className after the module class', () => {
-        const { container } = render(
-            <MiddleTruncate className="custom-truncate" value="hello-world" />,
-        );
-        const root = getRoot(container);
-        expect(root?.className).toContain('wrapper');
-        expect(root?.className).toContain('custom-truncate');
-        expect(root?.className.endsWith('custom-truncate')).toBe(true);
+    it('does not cut an emoji in two', () => {
+        const family = '👩‍👩‍👧‍👦'; // seven code points
+        const value = `${family}bcdefghijk${family}`;
+        const parts = (characters: number) => {
+            const { visible, unmount } = renderIn(characters, { value });
+            const texts = [...visible().children].map((part) => part.textContent);
+            unmount();
+            return texts;
+        };
+        expect(parts(15)).toEqual([family, '…', family]);
+        expect(parts(14)).toEqual([family, '…', '']);
     });
 
-    // ── Ref forwarding ──
-
-    it('forwards ref to the root span', () => {
-        const ref = createRef<HTMLSpanElement>();
-        render(<MiddleTruncate ref={ref} value="hello-world" />);
-        expect(ref.current).toBeInstanceOf(HTMLSpanElement);
-        expect(ref.current).toHaveAttribute('data-oxobz-middle-truncate');
+    it('measures the text the way CSS shows it', () => {
+        renderIn(5, { value: 'two  words', style: { textTransform: 'uppercase' } });
+        expect(measured[0]).toBe('TWO WORDS');
     });
 
-    // ── Prop forwarding ──
-
-    it('forwards extra HTML attributes (id, aria-label, style)', () => {
-        const { container } = render(
-            <MiddleTruncate
-                aria-label="Branch name"
-                id="truncate-1"
-                style={{ maxWidth: '200px' }}
-                value="hello-world"
-            />,
-        );
-        const root = getRoot(container);
-        expect(root).toHaveAttribute('id', 'truncate-1');
-        expect(root).toHaveAttribute('aria-label', 'Branch name');
-        expect(root).toHaveStyle({ maxWidth: '200px' });
+    it.each([
+        ['a canvas that knows letter spacing', '0px'],
+        ['a canvas that does not, as in Safari', undefined],
+    ])('counts the space between the letters on %s', async (_name, letterSpacing) => {
+        canvas = letterSpacing ? { font: '', letterSpacing } : { font: '' };
+        const fonts = new EventTarget();
+        Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+        const { visible } = renderIn(8, { value: 'abcdef', style: { letterSpacing: '10px' } });
+        // The canvas of the test before is still in use.
+        fonts.dispatchEvent(new Event('loadingdone'));
+        await nextFrame();
+        expect(visible()).toHaveTextContent('ab…f');
+        Reflect.deleteProperty(document, 'fonts');
     });
 
-    // ── Copy behavior (middle-truncate.md, "Behavior") ──
+    // ── Later changes ──
 
-    it('overrides the clipboard with the full value on copy', () => {
-        const { container } = render(
-            <MiddleTruncate value="dpl_8gmXTT1yJRP8UbGfXD7A3sp4RKhW" />,
-        );
-        const root = getRoot(container) as HTMLElement;
+    it('follows the width of its box', async () => {
+        const { visible } = renderIn(5, { value: 'hello-world' });
+        expect(visible()).toHaveTextContent('he…ld');
+        width = 20;
+        resize();
+        await nextFrame();
+        expect(visible()).toHaveTextContent('hello-world');
+    });
+
+    it('measures again when a font has arrived', async () => {
+        const fonts = new EventTarget();
+        Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+        const { visible } = renderIn(20, { value: 'hello-world' });
+        width = 5;
+        fonts.dispatchEvent(new Event('loadingdone'));
+        await nextFrame();
+        expect(visible()).toHaveTextContent('he…ld');
+        Reflect.deleteProperty(document, 'fonts');
+    });
+
+    it('stops watching when it goes away', async () => {
+        const { unmount } = renderIn(5, { value: 'hello-world' });
+        resize();
+        unmount();
+        expect(disconnect).toHaveBeenCalled();
+        measured.length = 0;
+        await nextFrame();
+        expect(measured).toEqual([]);
+    });
+
+    it('takes a new value', () => {
+        const { rerender, visible } = renderIn(5, { value: 'hello-world' });
+        rerender(<MiddleTruncate value="abc" />);
+        expect(visible()).toHaveTextContent('abc');
+        rerender(<MiddleTruncate value="0123456789" />);
+        expect(visible()).toHaveTextContent('01…89');
+    });
+
+    // ── Copying ──
+
+    /** Copies what is selected and returns what a handler put on the clipboard. */
+    const copy = (root: HTMLElement) => {
         const setData = vi.fn();
-        const preventDefault = vi.fn();
-        fireEvent.copy(root, {
-            clipboardData: { setData },
-            preventDefault,
-        });
-        expect(setData).toHaveBeenCalledWith(
-            'text/plain',
-            'dpl_8gmXTT1yJRP8UbGfXD7A3sp4RKhW',
-        );
+        const event = createEvent.copy(root, { clipboardData: { setData } });
+        fireEvent(root, event);
+        return { copied: setData.mock.calls[0]?.[1], prevented: event.defaultPrevented };
+    };
+    const select = (from: Node, fromOffset: number, to: Node, toOffset: number) => {
+        const range = document.createRange();
+        range.setStart(from, fromOffset);
+        range.setEnd(to, toOffset);
+        getSelection()!.removeAllRanges();
+        getSelection()!.addRange(range);
+    };
+
+    it('copies what the ellipsis stands for, and only as far as the selection goes', () => {
+        const { root, visible } = renderIn(7, { value: 'abcdefghijklmnop' });
+        const [start, , end] = [...visible().children].map((part) => part.firstChild!);
+        select(start, 0, end, 3);
+        expect(copy(root)).toEqual({ copied: 'abcdefghijklmnop', prevented: true });
+        select(start, 1, end, 1);
+        expect(copy(root)).toEqual({ copied: 'bcdefghijklmn', prevented: true });
     });
 
-    it('still calls a user-supplied onCopy handler', () => {
-        const onCopy = vi.fn();
-        const { container } = render(
-            <MiddleTruncate onCopy={onCopy} value="hello-world" />,
-        );
-        const root = getRoot(container) as HTMLElement;
-        fireEvent.copy(root, { clipboardData: { setData: vi.fn() } });
+    it('copies the whole text when a triple click selects up to the next element', () => {
+        const { root, visible } = renderIn(7, { value: 'abcdefghijklmnop' });
+        select(visible().firstElementChild!.firstChild!, 0, root.parentElement!, 1);
+        expect(copy(root).copied).toBe('abcdefghijklmnop');
+    });
+
+    it('leaves the copying to the browser when nothing is missing or more is selected', () => {
+        const { root, visible, container } = renderIn(7, { value: 'abcdefghijklmnop' });
+        const start = visible().firstElementChild!.firstChild!;
+        select(start, 0, start, 2);
+        expect(copy(root)).toEqual({ copied: undefined, prevented: false });
+
+        container.append('after');
+        select(start, 0, container.lastChild!, 5);
+        expect(copy(root)).toEqual({ copied: undefined, prevented: false });
+    });
+
+    it('leaves the clipboard to an onCopy that prevents the default', () => {
+        const onCopy = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+        const { root, visible } = renderIn(7, { value: 'abcdefghijklmnop', onCopy });
+        getSelection()!.selectAllChildren(visible());
+        expect(copy(root).copied).toBeUndefined();
         expect(onCopy).toHaveBeenCalledTimes(1);
     });
 
-    // ── displayName ──
+    // ── Props of the element ──
+
+    it('appends a custom className after its own', () => {
+        const { root } = renderIn(20, { value: 'hello-world', className: 'custom-truncate' });
+        expect(root.className).toMatch(/^wrapper custom-truncate$/);
+    });
+
+    it('forwards the ref and other attributes, also a title of your own', () => {
+        const ref = createRef<HTMLSpanElement>();
+        width = 5;
+        const { container } = render(
+            <MiddleTruncate aria-label="Branch" id="t-1" ref={ref} title="Mine" value="hello-world" />,
+        );
+        expect(ref.current).toBe(container.firstElementChild);
+        expect(ref.current).toHaveAttribute('id', 't-1');
+        expect(ref.current).toHaveAttribute('aria-label', 'Branch');
+        expect(ref.current).toHaveAttribute('title', 'Mine');
+    });
 
     it('has the correct displayName', () => {
         expect(MiddleTruncate.displayName).toBe('MiddleTruncate');
-    });
-});
-
-describe('computeMiddleTruncatedText', () => {
-    // A stub measurer: width == string length (1 unit per character) keeps
-    // the arithmetic easy to reason about and assert on.
-    const measure = (text: string) => text.length;
-
-    it('returns the full value when it already fits', () => {
-        expect(computeMiddleTruncatedText('hello', measure, 10)).toBe('hello');
-    });
-
-    it('returns the full value when availableWidth is 0 or negative (unmeasured)', () => {
-        expect(computeMiddleTruncatedText('hello-world', measure, 0)).toBe(
-            'hello-world',
-        );
-        expect(computeMiddleTruncatedText('hello-world', measure, -5)).toBe(
-            'hello-world',
-        );
-    });
-
-    it('returns the value unchanged for single-character strings', () => {
-        expect(computeMiddleTruncatedText('x', measure, 0)).toBe('x');
-    });
-
-    it('preserves the start and end of the string when it overflows', () => {
-        const value = 'feature/redesign-dashboard-navigation-with-sidebar';
-        const result = computeMiddleTruncatedText(value, measure, 20);
-        expect(result.length).toBeLessThanOrEqual(20);
-        expect(result).toContain('…');
-        expect(result.startsWith(value.slice(0, 1))).toBe(true);
-        expect(value.startsWith(result.split('…')[0] as string)).toBe(true);
-        expect(value.endsWith(result.split('…')[1] as string)).toBe(true);
-    });
-
-    it('falls back to a bare ellipsis when even the ellipsis does not fit', () => {
-        expect(computeMiddleTruncatedText('hello-world', measure, 0.5)).toBe('…');
-    });
-
-    it('never returns a candidate wider than availableWidth', () => {
-        const value = 'STRIPE_WEBHOOK_SIGNING_SECRET';
-        for (let width = 1; width <= value.length; width += 1) {
-            const result = computeMiddleTruncatedText(value, measure, width);
-            expect(measure(result)).toBeLessThanOrEqual(width);
-        }
     });
 });
