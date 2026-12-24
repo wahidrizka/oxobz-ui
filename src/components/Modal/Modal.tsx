@@ -43,8 +43,18 @@ const FOCUSABLE_SELECTOR = [
     '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
+/**
+ * A field whose list is open. cmdk calls its field expanded at all times, so there the state of the
+ * popover around it tells.
+ */
+const OPEN_LIST_SELECTOR =
+    '[role="combobox"][aria-expanded="true"]:not([cmdk-input]), [cmdk-input][data-state="open"]';
+
 /** The open modals, the last one on top. Only that one listens to the keyboard. */
 const openModals: (HTMLElement | null)[] = [];
+
+/** What had the focus when each modal opened. */
+const openers = new WeakMap<Element, HTMLElement | null>();
 
 /** Tab stops at the checked radio of a group and passes the others by. */
 const isOtherRadio = (el: HTMLElement) =>
@@ -179,7 +189,8 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
 
         const dialogRef = useObjectRef(ref);
         const wrapperRef = useRef<HTMLDivElement | null>(null);
-        const openerRef = useRef<HTMLElement | null>(null);
+        // Read while rendering: once the dialog is on the page, a field with `autoFocus` has the focus.
+        const openerRef = useRef(typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null));
 
         // Keep the latest close callback without re-running the mount effect.
         const onClickOutsideRef = useRef(onClickOutside);
@@ -188,8 +199,8 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
         // Mount as soon as we are asked to open.
         useEffect(() => {
             if (!active) return;
-            // Read before the dialog is on the page: a field with `autoFocus` has the focus after it.
-            openerRef.current = document.activeElement as HTMLElement | null;
+            const focused = document.activeElement as HTMLElement | null;
+            if (!dialogRef.current?.contains(focused)) openerRef.current = focused;
             setShouldRender(true);
         }, [active]);
 
@@ -209,7 +220,7 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
 
         // Counted together with the Drawer and the CommandMenu: they seldom close in the order
         // they opened in, and the page has to scroll again after the last one.
-        useScrollLock(shouldRender);
+        useScrollLock(shouldRender, true);
 
         // Focus trap, Escape + Tab handling. Runs while mounted.
         useEffect(() => {
@@ -219,6 +230,7 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
             const hasOwnFocus = dialog?.contains(focused);
             const opener = hasOwnFocus ? openerRef.current : focused;
             openModals.push(dialog);
+            if (dialog) openers.set(dialog, opener);
 
             // Initial focus: explicit ref → what has it by `autoFocus` → first focusable → the
             // wrapper, since the dialog itself takes no focus.
@@ -229,13 +241,21 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
             focusTarget?.focus();
 
             const handleKeyDown = (event: KeyboardEvent) => {
-                // A menu, a calendar, a drawer or a second modal that was opened from here has its
-                // own keys. An open list of a Combobox closes before the dialog does.
+                // A menu, a calendar, a drawer or a second dialog that was opened from here has its
+                // own keys, and so have an alert and a list of somebody else's, next to this dialog.
                 const target = event.target instanceof Element ? event.target : null;
-                const layer = target?.closest('[role="menu"], [role="dialog"]');
-                if (openModals[openModals.length - 1] !== dialog || (layer && layer !== dialog)) return;
+                const layer = target?.closest(
+                    dialog?.contains(target)
+                        ? '[role="menu"], [role="dialog"]'
+                        : '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]:not([data-oxobz-toast])',
+                );
+                // Tab leaves our Menu, which stands at the end of the page: back into the dialog.
+                const leavesMenu = event.key === 'Tab' && layer?.hasAttribute('data-oxobz-menu');
+                if (openModals[openModals.length - 1] !== dialog) return;
+                if (layer && layer !== dialog && !leavesMenu) return;
                 if (event.key === 'Escape') {
-                    if (target?.closest('[role="combobox"][aria-expanded="true"]')) return;
+                    // An open list of a Combobox closes before the dialog does.
+                    if (target?.closest(OPEN_LIST_SELECTOR)) return;
                     event.stopPropagation();
                     onClickOutsideRef.current?.();
                 } else if (event.key === 'Tab') {
@@ -248,7 +268,14 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
                 document.removeEventListener('keydown', handleKeyDown, true);
                 openModals.splice(openModals.indexOf(dialog), 1);
                 // Back to what opened the modal, unless another dialog has the focus by now.
-                if (!document.activeElement || document.activeElement === document.body) opener?.focus();
+                if (document.activeElement && document.activeElement !== document.body) return;
+                // One that took the place of another modal goes back to what opened that one.
+                let back: HTMLElement | null | undefined = opener;
+                while (back && !back.isConnected) {
+                    const gone: Element | null = back.closest('[data-oxobz-modal]');
+                    back = gone && openers.get(gone);
+                }
+                back?.focus();
             };
         }, [shouldRender, initialFocusRef]);
 

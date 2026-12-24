@@ -16,15 +16,22 @@ import { useEffect } from 'react';
  * `overflow: clip; border-right: 0px solid transparent; scrollbar-width: none;`
  * and <body> carries `overflow: clip`. A Radix context menu, by contrast,
  * leaves <html> untouched and the gutter stays reserved.
+ *
+ * Not copied: a <body> that is only as high as the window (`html, body { height: 100% }`) would be
+ * cut off there, and the page behind would jump to its top. It gets `overflow: hidden` alone.
+ *
+ * So does every page behind a Modal, as before it shared this count. A Modal does not put the
+ * scroll position back either: "Yes, delete" often leads to another page, or to a place further down.
  */
 let scrollLockCount = 0;
 let savedBodyOverflow = '';
 let savedHtmlOverflow = '';
 let savedHtmlBorderRight = '';
 let savedHtmlScrollbarWidth = '';
-let savedScroll = { left: 0, top: 0 };
+let savedScroll: { left: number; top: number } | null = null;
+let savedAddress = '';
 
-export function useScrollLock(active: boolean): void {
+export function useScrollLock(active: boolean, isModal = false): void {
     useEffect(() => {
         if (!active) return;
         if (scrollLockCount === 0) {
@@ -34,12 +41,16 @@ export function useScrollLock(active: boolean): void {
             savedHtmlOverflow = html.style.overflow;
             savedHtmlBorderRight = html.style.borderRight;
             savedHtmlScrollbarWidth = html.style.getPropertyValue('scrollbar-width');
-            savedScroll = { left: window.scrollX, top: window.scrollY };
+            savedScroll = isModal ? null : { left: window.scrollX, top: window.scrollY };
+            savedAddress = window.location.href;
             const scrollbarWidth = window.innerWidth - html.clientWidth;
-            body.style.overflow = 'clip';
-            html.style.overflow = 'clip';
-            html.style.borderRight = `${scrollbarWidth}px solid transparent`;
-            html.style.setProperty('scrollbar-width', 'none');
+            const isLight = isModal || body.scrollHeight > body.clientHeight + 1;
+            body.style.overflow = isLight ? 'hidden' : 'clip';
+            if (!isLight) {
+                html.style.overflow = 'clip';
+                html.style.borderRight = `${scrollbarWidth}px solid transparent`;
+                html.style.setProperty('scrollbar-width', 'none');
+            }
         }
         scrollLockCount += 1;
 
@@ -52,7 +63,10 @@ export function useScrollLock(active: boolean): void {
                 html.style.overflow = savedHtmlOverflow;
                 html.style.borderRight = savedHtmlBorderRight;
                 html.style.setProperty('scrollbar-width', savedHtmlScrollbarWidth);
-                window.scrollTo({ ...savedScroll, behavior: 'instant' });
+                // Not on a page that the visitor went to in the meantime.
+                if (savedScroll && savedAddress === window.location.href) {
+                    window.scrollTo({ ...savedScroll, behavior: 'instant' });
+                }
             }
         };
     }, [active]);

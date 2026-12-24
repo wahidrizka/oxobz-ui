@@ -215,7 +215,7 @@ describe('Modal', () => {
 
     it('locks body scroll while open', () => {
         renderModal();
-        expect(document.body.style.overflow).toBe('clip');
+        expect(document.body.style.overflow).toBe('hidden');
     });
 
     // ── Sub-components / DOM structure ──
@@ -350,7 +350,7 @@ describe('Modal', () => {
             </>
         );
         const { rerender } = render(pair(true));
-        expect(document.body.style.overflow).toBe('clip');
+        expect(document.body.style.overflow).toBe('hidden');
         rerender(pair(false));
         await waitFor(() => expect(document.body.style.overflow).toBe(''));
         expect(screen.queryByRole('dialog')).toBeNull();
@@ -375,6 +375,28 @@ describe('Modal', () => {
         expect(screen.getByLabelText('Name')).toHaveFocus();
     });
 
+    it('goes back to what opened the first of two modals that took turns', async () => {
+        const page = (open: number) => (
+            <>
+                <button>Opener</button>
+                <Modal active={open === 1}>
+                    <button>Next</button>
+                </Modal>
+                <Modal active={open === 2}>
+                    <button>Done</button>
+                </Modal>
+            </>
+        );
+        const { rerender } = render(page(0));
+        screen.getByText('Opener').focus();
+        rerender(page(1));
+        rerender(page(2));
+        await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+        rerender(page(0));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(screen.getByText('Opener')).toHaveFocus();
+    });
+
     it('focuses the first field that can be seen, or the one with autoFocus', () => {
         const { unmount } = render(
             <Modal active>
@@ -391,5 +413,72 @@ describe('Modal', () => {
             </Modal>,
         );
         expect(screen.getByLabelText('Email')).toHaveFocus();
+    });
+
+    it('goes back to what opened it, also when it is only in the page while it is open', () => {
+        const page = (open: boolean) => (
+            <>
+                <button>Opener</button>
+                {open && (
+                    <Modal active>
+                        <input aria-label="Email" autoFocus />
+                    </Modal>
+                )}
+            </>
+        );
+        const { rerender } = render(page(false));
+        screen.getByText('Opener').focus();
+        rerender(page(true));
+        expect(screen.getByLabelText('Email')).toHaveFocus();
+        rerender(page(false));
+        expect(screen.getByText('Opener')).toHaveFocus();
+    });
+
+    it('does not scroll when it closes: that may be another page by then', async () => {
+        const scrollTo = vi.spyOn(window, 'scrollTo');
+        const { rerender } = renderModal();
+        rerender(<Modal active={false} />);
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(scrollTo).not.toHaveBeenCalled();
+        scrollTo.mockRestore();
+    });
+
+    it('closes with Escape from a cmdk field, which calls itself expanded at all times', () => {
+        const onClickOutside = vi.fn();
+        const field = (state: string) => (
+            <Modal active onClickOutside={onClickOutside}>
+                <input aria-expanded aria-label="Period" cmdk-input="" data-state={state} role="combobox" />
+            </Modal>
+        );
+        const { rerender } = render(field('open'));
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+        expect(onClickOutside).not.toHaveBeenCalled();
+        rerender(field('closed'));
+        fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+        expect(onClickOutside).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the keys to an alert and a list of somebody else on top of it', () => {
+        const onClickOutside = vi.fn();
+        render(
+            <>
+                <Modal active onClickOutside={onClickOutside}>
+                    Text
+                </Modal>
+                <div role="alertdialog">
+                    <button>Sure</button>
+                </div>
+                <div role="listbox">
+                    <button>Pick</button>
+                </div>
+            </>,
+        );
+        for (const button of [screen.getByText('Sure'), screen.getByText('Pick')]) {
+            button.focus();
+            expect(fireEvent.keyDown(button, { key: 'Tab' })).toBe(true);
+            fireEvent.keyDown(button, { key: 'Escape' });
+            expect(button).toHaveFocus();
+        }
+        expect(onClickOutside).not.toHaveBeenCalled();
     });
 });
