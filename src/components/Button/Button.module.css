@@ -42,7 +42,7 @@
      * Tidak terlihat di layar, hanya membuat perbandingan gaya nol beda.
      */
     border: 0 solid var(--ds-gray-200);
-    outline: none;
+    outline-style: none;
     vertical-align: baseline;
     text-decoration: none;
     /*
@@ -120,7 +120,7 @@
 /* focus-visible ring (data-[focus]:shadow-[var(--ds-focus-ring)] transition-none) */
 .button[data-focus] {
     box-shadow: var(--ds-focus-ring);
-    transition: none;
+    transition-property: none;
 }
 
 /* disabled + aria-disabled (loading buttons are aria-disabled in production) */
