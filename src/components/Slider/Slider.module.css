@@ -1,142 +1,127 @@
-/**
- * Slider — CSS Module (range input, drag + keyboard)
+/* ==========================================================================
+ * Slider.module.css
  *
- * Production sources:
- * - _nextstatic/chunks/b4b9d0dd5348b0c3.css
- *   Module: slider-module__v9lqeq (root / track / range / thumb /
- *   thumbFocused / sliderWrapper / outerWrapper / fullWidth)
- * - _nextstatic/component-inspect-element/slider.html
- *   Production DOM is a Radix Slider rendered with Tailwind arbitrary-value
- *   classes; every value matches the chunk module 1:1 (thumb 6x14, shadow
- *   0 0 0 1px rgba(0,0,0,.21) / 0 1px 2px rgba(0,0,0,.04), track 8px,
- *   range blue-700, root min-width 216px). The thumb transition uses the
- *   module's explicit box-shadow/background/transform .2s — visually
- *   identical to the snapshot's transition-all duration-200.
- *
- * Disabled state is keyed on the root's aria-disabled="true" (module
- * selector), matching production.
- */
+ * Source: the class lists in the live bundle (module 57215, read on 24 Dec
+ * 2026). Base UI writes the position of the thumbs and of the filled part, and
+ * the data attributes used below.
+ * ========================================================================== */
 
-/* ---- Root (slider-module __root) ---- */
-.root {
-    -webkit-user-select: none;
-    user-select: none;
-    touch-action: none;
-    align-items: center;
-    min-width: 216px;
+.wrapper {
     display: flex;
-    position: relative;
+    flex-direction: column;
 }
 
-.root[aria-disabled='true'] {
-    cursor: not-allowed;
+/* Base UI measures from the left unless a provider of its own says otherwise: on a page that runs from
+   right to left the thumb would move away from the pointer, as it does on Geist. */
+.row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    direction: ltr;
 }
 
-.root[aria-disabled='true'] .range {
-    background: var(--ds-gray-500);
+.input {
+    width: 48px;
+}
+
+.root {
+    min-width: 216px;
 }
 
 .root.fullWidth {
     width: 100%;
+    min-width: 0;
 }
 
-/* ---- Track (slider-module __track) ---- */
+.root[data-disabled] {
+    cursor: not-allowed;
+}
+
+.control {
+    position: relative;
+    display: flex;
+    align-items: center;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* It turns the inputs in the thumbs off, but not what one drags. */
+fieldset:disabled .control {
+    pointer-events: none;
+}
+
 .track {
-    background: var(--ds-gray-200);
-    border-radius: 5px;
+    display: block;
     flex-grow: 1;
     height: 8px;
-    display: block;
+    border-radius: 2147483647px;
+    background-color: var(--ds-gray-200);
+    -webkit-user-select: none;
+    user-select: none;
 }
 
-/* ---- Range / filled portion (slider-module __range) ---- */
-.range {
+.indicator {
+    border-radius: 2147483647px;
     background-color: var(--ds-blue-700);
-    border-radius: 9999px 0 0 9999px;
-    height: 100%;
-    position: absolute;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
-/* ---- Thumb (slider-module __thumb) ---- */
+.indicator[data-disabled] {
+    background-color: var(--ds-gray-500);
+}
+
+/* ---- Thumb ---------------------------------------------------------------- */
 .thumb {
-    background: #fff;
-    border-radius: 1px;
+    box-sizing: border-box;
+    display: block;
+    flex-shrink: 0;
     width: 6px;
     height: 14px;
-    transition: box-shadow 0.2s, background 0.2s, transform 0.2s;
-    display: block;
-    position: relative;
-    box-shadow: 0 0 0 1px #00000036, 0 1px 2px #0000000a;
-}
-
-/* Enlarged invisible hit area around the thumb */
-.thumb::after {
-    content: '';
-    width: 200%;
-    height: 200%;
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-}
-
-/* Focus is JS-toggled (thumbFocused) in production, mirroring hover */
-.thumb.thumbFocused {
-    outline: none;
-    transform: scale(1.2);
-}
-
-@media (hover: hover) {
-    .thumb:hover {
-        outline: none;
-        transform: scale(1.2);
-    }
+    border-radius: 1px;
+    background-color: var(--ds-white);
+    box-shadow: 0 0 0 1px var(--ds-gray-alpha-500);
+    transition: scale 0.1s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 :global(.dark-theme) .thumb {
-    box-shadow: 0 0 0 1px #000, 0 1px 2px #0000000a;
+    box-shadow: 0 0 0 1px var(--ds-black);
 }
 
-/* ---- Row wrapper with optional inputs (slider-module __sliderWrapper) ---- */
-.sliderWrapper {
-    align-items: center;
-    gap: 12px;
-    display: flex;
+/* What there is to press reaches 8px beyond what there is to see. */
+.thumb::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
 }
 
-.sliderWrapper input {
-    width: 48px;
+.thumb[data-dragging]:focus-within,
+.thumb:has(:focus-visible) {
+    scale: 1.2;
 }
 
-.sliderWrapper input::-webkit-outer-spin-button {
-    -webkit-appearance: none;
-    -moz-appearance: textfield;
-    margin: 0;
+.thumb:has(:focus-visible) {
+    outline: 2px solid var(--ds-focus-color);
+    outline-offset: 2px;
 }
 
-.sliderWrapper input::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    -moz-appearance: textfield;
-    margin: 0;
-}
-
-/* ---- Outer column wrapper (slider-module __outerWrapper) ---- */
-.outerWrapper {
-    flex-direction: column;
-    display: flex;
-}
-
+/* ---- High contrast mode, where backgrounds and shadows are not painted ---- */
 @media (forced-colors: active) {
     .track {
         outline: 1px solid CanvasText;
         outline-offset: 0;
     }
 
-    .range {
+    .track[data-disabled] {
+        outline-color: GrayText;
+    }
+
+    .indicator {
         background-color: CanvasText;
     }
 
-    .root[aria-disabled='true'] .range {
+    .indicator[data-disabled] {
         background-color: GrayText;
     }
 
@@ -145,7 +130,7 @@
         background-color: Canvas;
     }
 
-    .root[aria-disabled='true'] .thumb {
+    .thumb[data-disabled] {
         border-color: GrayText;
     }
 }
