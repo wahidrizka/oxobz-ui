@@ -57,6 +57,6 @@ describe('the stylesheet, seen from the page that imports it', () => {
     // A page may load this sheet ahead of Tailwind v4: whoever names `base` first says where it stands.
     it("states Tailwind's order before it adds to `base`", () => {
         const tokens = sheets.find(({ file }) => /^tokens.index\.css$/.test(file));
-        expect(layerNames(tokens?.css ?? '')).toEqual(['theme, base, components, utilities', 'base.oxobz']);
+        expect(layerNames(tokens?.css ?? '')).toEqual(['properties, theme, base, components, utilities', 'base.oxobz']);
     });
 });

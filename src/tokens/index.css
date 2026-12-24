@@ -83,7 +83,7 @@
  * `components` and `utilities`, lets it pass. The line before it is Tailwind
  * v4's own order: a page that loads this sheet ahead of its CSS would otherwise
  * have `theme` win over what it sets in `base`. */
-@layer theme, base, components, utilities;
+@layer properties, theme, base, components, utilities;
 @layer base.oxobz {
     *,
     *::before,
