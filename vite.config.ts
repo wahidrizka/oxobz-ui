@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import { resolve } from 'path';
-import { cpSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 
 // Rollup strips module-level "use client" directives when bundling (and warns).
 // This plugin records which source modules declared the directive (stripping it
@@ -86,6 +86,16 @@ const withoutOwnNotes = (types: string) =>
         return kept.join('').replace(/[\s*]/g, '') ? `/**${kept.join('\n *').trimEnd()}\n */\n` : '';
     });
 
+// TypeScript's node16 and nodenext modes want whole file names between type files. Without
+// them every type of the package quietly becomes `any` there.
+const withFileNames = (path: string, types: string) => {
+    const folder = resolve(path, '..').replace(resolve(__dirname, 'dist'), () => resolve(__dirname, 'src'));
+    return types.replace(/(\bfrom |\bimport\()(['"])(\.{1,2}\/[^'"]*)\2/g, (_all, before, quote, to) => {
+        const isFolder = existsSync(resolve(folder, to, 'index.ts'));
+        return `${before}${quote}${to}${isFolder ? '/index' : ''}.js${quote}`;
+    });
+};
+
 export default defineConfig({
     plugins: [
         preserveUseClient(),
@@ -95,7 +105,7 @@ export default defineConfig({
             insertTypesEntry: true,
             include: ['src'],
             exclude: ['src/**/*.test.tsx', 'src/**/*.test.ts', 'src/test-setup.ts'],
-            beforeWriteFile: (_path, content) => ({ content: withoutOwnNotes(content) }),
+            beforeWriteFile: (path, content) => ({ content: withFileNames(path, withoutOwnNotes(content)) }),
         }),
         copyStyles(),
     ],

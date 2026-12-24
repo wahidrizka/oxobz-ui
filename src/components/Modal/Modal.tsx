@@ -195,16 +195,16 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
             const prevOverflow = body.style.overflow;
             body.style.overflow = 'hidden';
 
-            // Initial focus: explicit ref → first focusable → dialog itself.
-            const focusTarget =
-                initialFocusRef?.current ?? getFocusable(dialog)[0] ?? dialog ?? wrapperRef.current;
+            // Initial focus: explicit ref → first focusable → the wrapper, which also takes the
+            // focus of a click on plain text in the dialog.
+            const focusTarget = initialFocusRef?.current ?? getFocusable(dialog)[0] ?? wrapperRef.current;
             focusTarget?.focus();
 
             const handleKeyDown = (event: KeyboardEvent) => {
                 if (event.key === 'Escape') {
                     // A menu or a second modal that was opened from here has its own Escape.
                     const target = event.target as Node;
-                    if (target !== document.body && !dialog?.contains(target)) return;
+                    if (target !== document.body && !wrapperRef.current?.contains(target)) return;
                     event.stopPropagation();
                     onClickOutsideRef.current?.();
                     return;

@@ -119,6 +119,20 @@ describe('Modal', () => {
         expect(onClickOutside).toHaveBeenCalledTimes(1);
     });
 
+    // The same place has the focus after a click on plain text in the dialog.
+    it('takes the focus when nothing in it can, and closes with Escape from there', () => {
+        const onClickOutside = vi.fn();
+        render(
+            <Modal active onClickOutside={onClickOutside}>
+                <ModalBody>Only text.</ModalBody>
+            </Modal>,
+        );
+        const wrapper = screen.getByRole('dialog').parentElement as HTMLElement;
+        expect(wrapper).toHaveFocus();
+        fireEvent.keyDown(wrapper, { key: 'Escape' });
+        expect(onClickOutside).toHaveBeenCalledOnce();
+    });
+
     it('unmounts after the exit animation once active becomes false', async () => {
         const { rerender } = renderModal();
         expect(screen.getByRole('dialog')).toBeInTheDocument();
