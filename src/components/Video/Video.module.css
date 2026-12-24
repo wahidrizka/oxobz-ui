@@ -75,8 +75,9 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* In production the bar only shows under the mouse, so that Tab lands on a button nobody sees. */
-.wrapper .bar:focus-within {
+/* In production the bar only shows under the mouse, so that Tab lands on a button nobody sees.
+   Not `:focus-within`: a click on Play would keep the bar over the film. */
+.wrapper .bar:has(:focus-visible) {
     opacity: 1;
     translate: 0px -6px;
     scale: 1;
