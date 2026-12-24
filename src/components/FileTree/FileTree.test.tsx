@@ -75,7 +75,7 @@ describe('Folder', () => {
             </Tree>,
         );
         expect(screen.queryByText('main.tsx')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /app/i })).not.toHaveAttribute('aria-expanded');
+        expect(screen.getByRole('button', { name: /app/i })).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('defaultOpen renders children on mount', () => {
@@ -87,7 +87,7 @@ describe('Folder', () => {
             </Tree>,
         );
         expect(screen.getByText('index.js')).toBeInTheDocument();
-        expect(screen.getByRole('button', { name: /.vercel/i })).not.toHaveAttribute('aria-expanded');
+        expect(screen.getByRole('button', { name: /.vercel/i })).toHaveAttribute('aria-expanded', 'true');
     });
 
     it('click toggles expansion (uncontrolled)', () => {

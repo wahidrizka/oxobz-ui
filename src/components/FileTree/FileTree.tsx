@@ -142,6 +142,7 @@ const Folder = forwardRef<HTMLLIElement, FolderProps>(
                 {/* Production writes the full-bleed width inline, not in a class. */}
                 <button
                     type="button"
+                    aria-expanded={isOpen}
                     className={styles.folderButton}
                     style={{ width: 'calc(100% + 8px)' }}
                     onClick={handleToggle}

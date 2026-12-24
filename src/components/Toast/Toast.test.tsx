@@ -93,7 +93,7 @@ describe('Toasts', () => {
         expect(card).toHaveAttribute('data-version', 'v1');
         expect(card.dataset.testid).toMatch(new RegExp(`^oxobz-toast/${Date.now()}-\\d+$`));
         expect(card.className).toBe('toastContainer');
-        const message = card.querySelector('[id="toast-message"]');
+        const message = card.querySelector('[id^="toast-message"]');
         expect(message?.className).toBe('message');
         expect(message?.querySelector('span')).toHaveTextContent('Saved');
         expect(screen.getByRole('button', { name: 'Dismiss toast' })).toHaveAttribute('type', 'button');
@@ -219,7 +219,7 @@ describe('Toasts', () => {
         );
         const [card] = cards();
         expect(card).toHaveAttribute('role', 'alertdialog');
-        expect(card).toHaveAttribute('aria-labelledby', 'toast-message');
+        expect(card).toHaveAccessibleName('Deleted');
         expect(screen.queryByRole('button', { name: 'Dismiss toast' })).toBeNull();
         expect(card.querySelector('.actions')).not.toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
@@ -284,10 +284,10 @@ describe('Toasts', () => {
         );
         const [card] = cards();
         expect(card.className).toBe('toastContainer mine fullBleed overflowHidden');
-        expect(card.querySelector('[id="toast-message"]')?.className).toBe('message fullWidth');
+        expect(card.querySelector('[id^="toast-message"]')?.className).toBe('message fullWidth');
         expect(screen.queryByRole('button', { name: 'Dismiss toast' })).toBeNull();
         await send(() => toasts.message({ key: 'b', text: 'Wide', fullWidth: true }));
-        expect(cards()[1].querySelector('[id="toast-message"]')?.className).toBe('message fullWidth');
+        expect(cards()[1].querySelector('[id^="toast-message"]')?.className).toBe('message fullWidth');
     });
 
     it('renders a visual header, with its own height when given', async () => {
@@ -432,5 +432,15 @@ describe('Toasts', () => {
         expect(area()?.className).toBe('toastArea center');
         expect(cards()).toHaveLength(1);
         expect(cards()[0]).toHaveTextContent('Two');
+    });
+
+    it('names each of several toasts after its own text', async () => {
+        render(<Toasts />);
+        await send(() => {
+            toasts.message({ text: 'Deleted', action: 'Restore' });
+            toasts.message({ text: 'Archived', action: 'Undo' });
+        });
+        expect(screen.getByRole('alertdialog', { name: 'Deleted' })).toBeInTheDocument();
+        expect(screen.getByRole('alertdialog', { name: 'Archived' })).toBeInTheDocument();
     });
 });

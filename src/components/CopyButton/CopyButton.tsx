@@ -93,7 +93,7 @@ const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(
             onCopySuccess,
             onCopyError,
             copiedLabel = 'Copied!',
-            label,
+            label = 'Copy',
             title,
             variant = 'secondary',
             normal,

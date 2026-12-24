@@ -46,6 +46,11 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+.button:focus-visible {
+    border-radius: 4px;
+    box-shadow: var(--ds-focus-ring);
+}
+
 /* `[&_svg]:!text-...`: the `!` beats the icon's own inline `color: currentColor`. */
 .button svg {
     color: var(--accents-5) !important;

@@ -53,9 +53,9 @@ describe('CopyButton', () => {
         expect(button.querySelector('.iconStack')).not.toBeNull();
     });
 
-    it('has no accessible name unless `label` is given', () => {
+    it('is called "Copy" unless `label` says otherwise', () => {
         render(<CopyButton textToCopy="lipsum" />);
-        expect(screen.getByRole('button')).not.toHaveAttribute('aria-label');
+        expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
     });
 
     it('starts with the copy icon shown and the check hidden', () => {

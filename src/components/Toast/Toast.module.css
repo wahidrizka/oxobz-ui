@@ -150,12 +150,12 @@
    group-hover/toastArea:after:{content-[''] absolute left-0 right-0
    top-[calc(100%+1px)] w-full h-5 bg-transparent} */
 @media (hover: hover) {
-    .toastContainer:is(:where(.toastArea):hover *) {
+    .toastContainer:is(:where(.toastArea):is(:hover, :focus-within) *) {
         max-height: var(--max-height) !important;
         transform: translate3d(0, var(--y), var(--z)) scale(1) !important;
     }
 
-    .toastContainer:is(:where(.toastArea):hover *)::after {
+    .toastContainer:is(:where(.toastArea):is(:hover, :focus-within) *)::after {
         content: '';
         position: absolute;
         top: calc(100% + 1px);
@@ -222,7 +222,7 @@
 
 /* group-hover/toastArea:!opacity-100 */
 @media (hover: hover) {
-    .message:is(:where(.toastArea):hover *) {
+    .message:is(:where(.toastArea):is(:hover, :focus-within) *) {
         opacity: 1 !important;
     }
 }

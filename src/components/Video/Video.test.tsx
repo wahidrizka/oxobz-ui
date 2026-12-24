@@ -141,7 +141,7 @@ describe('Video', () => {
         const bar = getBar(container);
         expect(bar).toBeInTheDocument();
         expect(iconOf(container)).toBe('play');
-        expect(bar?.querySelector('button')).not.toHaveAttribute('aria-label');
+        expect(bar?.querySelector('button')).toHaveAccessibleName('Play');
         const times = bar?.querySelectorAll(':scope > div');
         expect(times?.[0].textContent).toBe('00:00');
         expect(times?.[2].textContent).toBe('00:20');

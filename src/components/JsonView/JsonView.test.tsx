@@ -264,4 +264,14 @@ describe('JsonView', () => {
     it('has the correct displayName', () => {
         expect(JsonView.displayName).toBe('JsonView');
     });
+
+    it('keeps the focus in the tree when new data takes the focused node away', () => {
+        const { rerender } = render(<JsonView data={{ gone: 1, stays: 2 }} />);
+        const nodes = () => screen.getAllByRole('treeitem');
+        nodes()[0].focus();
+        fireEvent.keyDown(nodes()[0], { key: 'ArrowDown' });
+        expect(nodes()[1]).toHaveFocus();
+        rerender(<JsonView data={{ other: 3 }} />);
+        expect(screen.getByRole('tree')).toContainElement(document.activeElement as HTMLElement);
+    });
 });

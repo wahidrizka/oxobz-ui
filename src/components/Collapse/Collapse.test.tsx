@@ -87,7 +87,7 @@ describe('Collapse', () => {
         );
         const button = screen.getByRole('button');
         fireEvent.click(button);
-        expect(button).not.toHaveAttribute('aria-expanded');
+        expect(button).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('controlled expanded prop', () => {
@@ -97,7 +97,7 @@ describe('Collapse', () => {
             </Collapse>,
         );
         const button = screen.getByRole('button');
-        expect(button).not.toHaveAttribute('aria-expanded');
+        expect(button).toHaveAttribute('aria-expanded', 'false');
 
         rerender(
             <Collapse title="Controlled" expanded={true}>
@@ -168,11 +168,11 @@ describe('CollapseGroup', () => {
 
         fireEvent.click(first);
         expect(first).toHaveAttribute('aria-expanded', 'true');
-        expect(second).not.toHaveAttribute('aria-expanded');
+        expect(second).toHaveAttribute('aria-expanded', 'false');
 
         fireEvent.click(second);
         expect(second).toHaveAttribute('aria-expanded', 'true');
-        expect(first).not.toHaveAttribute('aria-expanded');
+        expect(first).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('accordion: clicking the open panel closes it', () => {
@@ -185,7 +185,7 @@ describe('CollapseGroup', () => {
         fireEvent.click(button);
         expect(button).toHaveAttribute('aria-expanded', 'true');
         fireEvent.click(button);
-        expect(button).not.toHaveAttribute('aria-expanded');
+        expect(button).toHaveAttribute('aria-expanded', 'false');
     });
 
     it('multiple: allows more than one panel open at once', () => {

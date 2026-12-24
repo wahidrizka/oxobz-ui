@@ -75,6 +75,13 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* In production the bar only shows under the mouse, so that Tab lands on a button nobody sees. */
+.wrapper .bar:focus-within {
+    opacity: 1;
+    translate: 0px -6px;
+    scale: 1;
+}
+
 /* flex opacity-100 translate-x-0 -translate-y-[6px] duration-200 ease-[cubic-bezier(0.25,0.57,0.45,0.94)] */
 .barVisible {
     opacity: 1;

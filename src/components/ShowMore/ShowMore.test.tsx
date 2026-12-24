@@ -34,14 +34,16 @@ describe('ShowMore', () => {
         lines.forEach((line) => expect(line.className).toContain('line'));
     });
 
-    it('renders a trigger button of type="button" without aria-expanded', () => {
-        const { container } = render(<ShowMore />);
+    it('renders a trigger button of type="button" that says whether more is shown', () => {
+        const { container, rerender } = render(<ShowMore />);
         const trigger = getTrigger(container);
         expect(trigger).toBeInTheDocument();
         expect(trigger?.tagName).toBe('BUTTON');
         expect(trigger).toHaveAttribute('type', 'button');
-        // Live geistcn trigger has no aria-expanded — state is label + chevron.
-        expect(trigger).not.toHaveAttribute('aria-expanded');
+        // On Geist only the label and the chevron tell.
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        rerender(<ShowMore expanded />);
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
     });
 
     // ── expanded (default false → "Show More") ──

@@ -205,14 +205,16 @@ export const Collapse = forwardRef<HTMLDivElement, CollapseProps>(
         const contentRef = useRef<HTMLDivElement>(null);
         const [contentHeight, setContentHeight] = useState<number>(0);
 
-        // Measure content height
+        // Measure content height, and again whenever the content grows or wraps differently
         useEffect(() => {
-            if (isExpanded && contentRef.current) {
-                const inner = contentRef.current.firstElementChild as HTMLElement | null;
-                if (inner) {
-                    setContentHeight(inner.scrollHeight);
-                }
-            }
+            const inner = isExpanded ? contentRef.current?.firstElementChild : null;
+            if (!inner) return;
+            const measure = () => setContentHeight(inner.scrollHeight);
+            measure();
+            if (typeof ResizeObserver === 'undefined') return;
+            const observer = new ResizeObserver(measure);
+            observer.observe(inner);
+            return () => observer.disconnect();
         }, [isExpanded, children]);
 
         const handleToggle = useCallback(() => {
@@ -264,7 +266,7 @@ export const Collapse = forwardRef<HTMLDivElement, CollapseProps>(
                 <Text as="h3" {...textProps}>
                     <button
                         aria-controls={sectionId}
-                        aria-expanded={isExpanded || undefined}
+                        aria-expanded={isExpanded}
                         aria-disabled={disabled || undefined}
                         className={cn('oxobz-reset', styles.button)}
                         id={buttonId}

@@ -256,6 +256,8 @@ class Toast extends Component<ToastProps, ToastState> {
                       .reduce<number>((sum, height) => (sum && height ? sum + height : sum), 20 * position);
 
         const hasActions = Boolean(cancelAction || action);
+        // One id for all of them, as in production, names every toast after the first.
+        const messageId = `toast-message-${testId}`;
         const style: (CSSProperties & Record<`--${string}`, string>) | undefined = visible
             ? {
                   maxHeight: heights[position],
@@ -269,7 +271,7 @@ class Toast extends Component<ToastProps, ToastState> {
         return (
             <div
                 aria-atomic
-                aria-labelledby={hasActions ? 'toast-message' : ''}
+                aria-labelledby={hasActions ? messageId : ''}
                 className={cn(
                     styles.toastContainer,
                     containerClassName,
@@ -299,7 +301,7 @@ class Toast extends Component<ToastProps, ToastState> {
                     ) : null}
                     <div
                         className={cn(styles.message, (hideX || fullWidth) && styles.fullWidth)}
-                        id="toast-message"
+                        id={messageId}
                     >
                         {(type === 'success' || type === 'error') && (
                             <span className="oxobz-sr-only">{type}: </span>

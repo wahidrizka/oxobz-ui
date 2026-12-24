@@ -478,6 +478,7 @@ const JsonView = forwardRef<HTMLSpanElement, JsonViewProps>(
         const [focusedPath, setFocusedPath] = useState<string>(ROOT_PATH);
         const nodeRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
         const isFirstRender = useRef(true);
+        const hasFocus = useRef(false);
 
         // Recompute default expand state when the data itself (or the requested
         // depth) changes — the lazy useState initializer only runs once.
@@ -501,7 +502,10 @@ const JsonView = forwardRef<HTMLSpanElement, JsonViewProps>(
         // the focus is in the tree: mounting and new data change the path as well.
         useEffect(() => {
             const node = nodeRefs.current.get(focusedPath);
-            if (node?.closest('[role="tree"]')?.contains(document.activeElement)) node.focus();
+            const active = document.activeElement;
+            // The page has it when new data took the focused node away.
+            const wasTakenAway = hasFocus.current && active === document.body;
+            if (wasTakenAway || node?.closest('[role="tree"]')?.contains(active)) node?.focus();
         }, [focusedPath]);
 
         const toggleNode = useCallback((path: string) => {
@@ -572,6 +576,12 @@ const JsonView = forwardRef<HTMLSpanElement, JsonViewProps>(
                 <span
                     aria-label="JSON"
                     className={styles.tree}
+                    onBlur={() => {
+                        hasFocus.current = false;
+                    }}
+                    onFocus={() => {
+                        hasFocus.current = true;
+                    }}
                     onKeyDown={handleTreeKeyDown}
                     role="tree"
                 >

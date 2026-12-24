@@ -119,6 +119,10 @@
 
 .copy .copyButton {
     background: transparent !important;
+}
+
+/* In production this takes the focus ring away as well. Not copied. */
+.copy .copyButton:not([data-focus]) {
     box-shadow: none !important;
 }
 

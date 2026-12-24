@@ -275,7 +275,11 @@ interface SuccessViewProps {
  */
 function SuccessView({ fixedHeight = false }: SuccessViewProps): ReactNode {
     return (
-        <div className={styles.successWrapper} style={fixedHeight ? SUCCESS_FIXED_BOX : undefined}>
+        <div
+            className={styles.successWrapper}
+            role="status"
+            style={fixedHeight ? SUCCESS_FIXED_BOX : undefined}
+        >
             <CheckCircleFill className={styles.successAppear} color="green-900" size={32} />
             <p className={cn('text-copy-14', styles.successAppear, styles.successDelay200)}>
                 Your feedback has been received!
@@ -477,7 +481,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                         <div className={styles.formWrapper}>
                             {showTopics ? (
                                 <Select
-                                    aria-labelledby="Product topic selection"
+                                    aria-label="Topic"
                                     id={`${id}-topic`}
                                     onChange={(event) => setTopic(event.target.value)}
                                     ref={topicRef}
@@ -495,7 +499,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                             ) : null}
                             {showEmail ? (
                                 <Input
-                                    aria-labelledby="E-mail"
+                                    aria-label="Email Address"
                                     onChange={(event) => setEmail(event.target.value)}
                                     placeholder="Email Address"
                                     ref={emailRef}
@@ -520,6 +524,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                             >
                                 <div className={styles.errorInner}>
                                     <p
+                                        role="alert"
                                         className={cn('text-copy-14', styles.errorText)}
                                         style={{ paddingTop: isInline ? undefined : 4, display: 'block' }}
                                     >
@@ -617,6 +622,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                 </Popover.Trigger>
                 {/* No portal: production renders the popover next to its trigger. */}
                 <Popover.Content
+                    aria-label="Feedback"
                     className={cn(styles.popover, submitted && styles.popoverSuccess)}
                     onMouseEnter={() => setHovered(true)}
                     onMouseLeave={() => setHovered(false)}

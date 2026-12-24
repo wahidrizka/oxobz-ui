@@ -392,6 +392,7 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
                             {controls && state.videoLoaded ? (
                                 <div className={cn(styles.bar, state.controlsVisible && styles.barVisible)}>
                                     <button
+                                        aria-label={state.videoPlaying ? 'Pause' : 'Play'}
                                         className={styles.playButton}
                                         onClick={state.videoPlaying ? pause : play}
                                         type="button"

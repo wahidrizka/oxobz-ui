@@ -90,6 +90,7 @@ const ShowMore = forwardRef<HTMLDivElement, ShowMoreProps>(
                 <div className={styles.line} data-line="true" />
                 <div className={styles.buttonContainer}>
                     <Button
+                        aria-expanded={expanded}
                         typeName="button"
                         variant="secondary"
                         size="small"
