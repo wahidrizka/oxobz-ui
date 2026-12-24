@@ -19,16 +19,13 @@
     max-width: 100%;
     margin: 0;
     padding: 0 10px;
-    /* Lebar 0, tapi gaya dan warnanya ditulis seperti produksi (solid +
-       gray-200); tanpa itu warnanya ikut currentColor. */
     border: 0 solid var(--ds-gray-200);
     border-top-right-radius: 6px;
     border-bottom-right-radius: 6px;
-    background: transparent;
+    background-color: transparent;
     color: inherit;
     font: inherit;
     font-size: 1rem;
-    /* Terukur di halaman live: tinggi baris tombol hapus 24px. */
     line-height: 24px;
     text-decoration: none;
     cursor: pointer;
@@ -168,11 +165,6 @@
         1.00008 94%
     );
     display: flex;
-    /*
-     * TANPA align-items. Daftar kelas produksi memang cuma
-     * `flex gap-1 justify-center pr-2.5 font-medium`, tidak ada items-center.
-     * Terukur di halaman live: align-items-nya `normal`.
-     */
     justify-content: center;
     gap: 4px;
     padding-right: 10px;
@@ -186,18 +178,11 @@
     }
 }
 
-/* First kbd: the Esc/⌘ swap container */
+/* First kbd: "Esc" and "⌘" take turns in it */
 .kbdSwap {
-    /* TANPA `display: flex`. Kbd dasar sudah inline-flex, dan saat petunjuk
-       ini tampil ia jadi anak flex sehingga otomatis ter-blockify jadi flex.
-       Di layar di bawah 960px petunjuknya disembunyikan, induknya bukan flex
-       lagi, dan produksi kembali ke inline-flex. Memaksa flex di sini membuat
-       nilainya beda persis pada lebar itu (terukur 30 Agu 2026). */
     overflow: hidden;
     position: relative;
     color: var(--ds-gray-900) !important;
-    /* Utility "transition-transform" milik Tailwind mendaftar EMPAT
-       properti, bukan satu. Terukur di halaman live. */
     transition-property: transform, translate, scale, rotate;
     transition-duration: var(--duration);
     transition-timing-function: var(--timing);
@@ -205,18 +190,9 @@
 
 .cmdkHint[data-animate='true'] .kbdSwap {
     width: 28px;
-    /* Utility translate-x Tailwind menyetel properti "translate",
-       bukan "transform"; di produksi transform-nya tetap none. */
     translate: 26px 0px;
 }
 
-/*
- * Kedua span petunjuk memakai `absolute inset-y-0 flex items-center` di
- * produksi: display flex, perataan tengah, dan menempel penuh dari atas ke
- * bawah. Yang BERBEDA di antara keduanya justru daftar transisinya: span ⌘
- * memakai `transition-transform` (empat properti), span Esc tidak memakai
- * utility transisi sama sekali sehingga daftarnya jatuh ke bawaan `all`.
- */
 .escSpan {
     position: absolute;
     top: 0;
@@ -225,27 +201,13 @@
     display: flex;
     align-items: center;
     translate: 32px 0px;
-    /*
-     * `all`, bukan daftar properti. Terukur di halaman live: span Esc memang
-     * tidak memakai utility `transition-*` sama sekali (hanya durasi dan
-     * easing-nya), sehingga daftarnya jatuh ke bawaan CSS yaitu `all`.
-     * Berbeda dari span ⌘ di sebelahnya yang memakai `transition-transform`.
-     */
+    /* Production gives this one a duration but no list, unlike the "⌘". */
     transition-property: all;
     transition-duration: var(--duration);
     transition-timing-function: var(--timing);
 }
 
-/*
- * `--padding` tidak pernah didefinisikan di produksi, jadi
- * `--tw-translate-x: calc(calc(var(--padding) * -1) * -1)` tidak sah saat
- * penghitungan nilai, dan seluruh deklarasi `translate` ikut gugur.
- *
- * Hasilnya BUKAN 0px melainkan `none`, yaitu nilai awal properti `translate`
- * itu sendiri. Ini diukur, bukan disimpulkan: pada keadaan berisi, span Esc di
- * produksi ber-translate `none`, sedangkan menulis `0px 0px` terbaca `0px` dan
- * langsung ketahuan beda.
- */
+/* Production moves it by a variable that is never set, which comes down to none. */
 .cmdkHint[data-animate='true'] .escSpan {
     translate: none;
 }
@@ -268,9 +230,7 @@
 
 /* Second kbd: the static "K" that slides to make room */
 .cmdkKbdK {
-    /* Alasan sama seperti .kbdSwap: biarkan inline-flex bawaan Kbd. */
     color: var(--ds-gray-900) !important;
-    /* Produksi menulis transition-[translate]: hanya satu properti. */
     transition-property: translate;
     transition-duration: var(--duration);
     transition-timing-function: var(--timing);

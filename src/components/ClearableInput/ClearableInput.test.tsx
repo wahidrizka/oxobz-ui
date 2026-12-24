@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
 import { ClearableInput, type ClearableInputProps } from './ClearableInput';
@@ -82,6 +82,18 @@ describe('ClearableInput', () => {
         expect(clearButton()).toBeInTheDocument();
     });
 
+    it('follows what a reset of its form puts back', async () => {
+        render(
+            <form>
+                <ClearableInput aria-label="Demo" />
+            </form>,
+        );
+        fireEvent.change(field(), { target: { value: 'a' } });
+        expect(clearButton()).toBeInTheDocument();
+        field().form!.reset();
+        await waitFor(() => expect(clearButton()).toBeNull());
+    });
+
     it('puts a suffix of its own in front of the clear button', () => {
         show({ defaultValue: 'Some text', suffix: '.com' });
         const group = suffix()?.querySelector('[data-suffix-group]');
@@ -142,14 +154,21 @@ describe('ClearableInput', () => {
         expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     });
 
-    it('keeps Escape for itself in an empty field too, but clears nothing', () => {
-        const onChange = vi.fn();
+    it('leaves Escape to a dialog around it while there is nothing to clear, unlike Geist', () => {
         const onClear = vi.fn();
-        show({ onChange, onClear });
+        const { rerender } = show({ onClear });
+        expect(escape().defaultPrevented).toBe(false);
+        fireEvent.change(field(), { target: { value: 'a' } });
         expect(escape().defaultPrevented).toBe(true);
-        expect(onChange).not.toHaveBeenCalled();
-        expect(onClear).not.toHaveBeenCalled();
-        expect(field()).toHaveFocus();
+        expect(onClear).toHaveBeenCalledTimes(1);
+        rerender(<ClearableInput aria-label="Demo" onChange={() => {}} readOnly value="a" />);
+        expect(escape().defaultPrevented).toBe(false);
+    });
+
+    it('leaves Escape to an input method that is still putting a word together', () => {
+        show({ defaultValue: 'hello' });
+        fireEvent.keyDown(field(), { key: 'Escape', isComposing: true });
+        expect(field()).toHaveValue('hello');
     });
 
     it('leaves Escape alone when the page has handled it', () => {

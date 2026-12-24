@@ -214,7 +214,10 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
                 }}
                 onKeyDown={(event) => {
                     onKeyDown?.(event);
-                    if (event.key !== 'Escape' || event.defaultPrevented) return;
+                    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing) return;
+                    // With nothing to clear it is for what lies around the field. Production keeps it, and
+                    // our Modal would stay open.
+                    if (!event.currentTarget.value || rest.readOnly) return;
                     event.preventDefault();
                     clear();
                 }}
