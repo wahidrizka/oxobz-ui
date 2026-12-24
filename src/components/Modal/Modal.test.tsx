@@ -119,6 +119,41 @@ describe('Modal', () => {
         expect(onClickOutside).toHaveBeenCalledTimes(1);
     });
 
+    it('leaves Tab to a dialog that was opened on top of it', () => {
+        const dialogs = (
+            <>
+                <Modal active>
+                    <button>Behind</button>
+                </Modal>
+                <Modal active>
+                    <input aria-label="First" />
+                    <input aria-label="Second" />
+                </Modal>
+            </>
+        );
+        render(dialogs);
+        screen.getByLabelText('First').focus();
+        // The browser moves the focus by itself, unless somebody stops it.
+        expect(fireEvent.keyDown(screen.getByLabelText('First'), { key: 'Tab' })).toBe(true);
+        expect(screen.getByLabelText('First')).toHaveFocus();
+    });
+
+    it('goes round the controls that Tab really stops at', () => {
+        render(
+            <Modal active>
+                <button>Start</button>
+                <input type="radio" name="size" aria-label="Small" defaultChecked />
+                <input type="radio" name="size" aria-label="Large" />
+                <button tabIndex={-1}>Never</button>
+            </Modal>,
+        );
+        screen.getByLabelText('Small').focus();
+        fireEvent.keyDown(screen.getByLabelText('Small'), { key: 'Tab' });
+        expect(screen.getByRole('button', { name: 'Start' })).toHaveFocus();
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Start' }), { key: 'Tab', shiftKey: true });
+        expect(screen.getByLabelText('Small')).toHaveFocus();
+    });
+
     // The same place has the focus after a click on plain text in the dialog.
     it('takes the focus when nothing in it can, and closes with Escape from there', () => {
         const onClickOutside = vi.fn();
@@ -180,7 +215,7 @@ describe('Modal', () => {
 
     it('locks body scroll while open', () => {
         renderModal();
-        expect(document.body.style.overflow).toBe('hidden');
+        expect(document.body.style.overflow).toBe('clip');
     });
 
     // ── Sub-components / DOM structure ──
@@ -305,5 +340,56 @@ describe('Modal', () => {
         expect(ModalInset.displayName).toBe('ModalInset');
         expect(ModalActions.displayName).toBe('ModalActions');
         expect(ModalAction.displayName).toBe('ModalAction');
+    });
+
+    it('lets the page scroll again when two modals close together', async () => {
+        const pair = (open: boolean) => (
+            <>
+                <Modal active={open}>One</Modal>
+                <Modal active={open}>Two</Modal>
+            </>
+        );
+        const { rerender } = render(pair(true));
+        expect(document.body.style.overflow).toBe('clip');
+        rerender(pair(false));
+        await waitFor(() => expect(document.body.style.overflow).toBe(''));
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('leaves the focus with a dialog that opened in the meantime', async () => {
+        const steps = (first: boolean) => (
+            <>
+                <button>Opener</button>
+                <Modal active={first}>
+                    <button>Next</button>
+                </Modal>
+                <Modal active={!first}>
+                    <input aria-label="Name" />
+                </Modal>
+            </>
+        );
+        const { rerender } = render(steps(true));
+        rerender(steps(false));
+        expect(screen.getByLabelText('Name')).toHaveFocus();
+        await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1));
+        expect(screen.getByLabelText('Name')).toHaveFocus();
+    });
+
+    it('focuses the first field that can be seen, or the one with autoFocus', () => {
+        const { unmount } = render(
+            <Modal active>
+                <input type="hidden" name="id" value="7" />
+                <input aria-label="Name" />
+            </Modal>,
+        );
+        expect(screen.getByLabelText('Name')).toHaveFocus();
+        unmount();
+        render(
+            <Modal active>
+                <a href="/help">Help</a>
+                <input aria-label="Email" autoFocus />
+            </Modal>,
+        );
+        expect(screen.getByLabelText('Email')).toHaveFocus();
     });
 });

@@ -16,6 +16,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useObjectRef } from 'react-aria';
 import { cn } from '../../utils/cn';
+import { useScrollLock } from '../../utils/scroll-lock';
 import { useHydrating } from '../../utils/use-hydrating';
 import { Button, type ButtonProps, type ButtonVariant } from '../Button';
 import styles from './Modal.module.css';
@@ -37,16 +38,34 @@ const FOCUSABLE_SELECTOR = [
     'a[href]',
     'button:not([disabled])',
     'textarea:not([disabled])',
-    'input:not([disabled])',
+    'input:not([disabled]):not([type="hidden"])',
     'select:not([disabled])',
     '[tabindex]:not([tabindex="-1"])',
 ].join(',');
+
+/** The open modals, the last one on top. Only that one listens to the keyboard. */
+const openModals: (HTMLElement | null)[] = [];
+
+/** Tab stops at the checked radio of a group and passes the others by. */
+const isOtherRadio = (el: HTMLElement) =>
+    el instanceof HTMLInputElement &&
+    el.type === 'radio' &&
+    !el.checked &&
+    Array.from(document.getElementsByName(el.name)).some(
+        (other) => other instanceof HTMLInputElement && other.checked && other.form === el.form,
+    );
 
 /** Ordered list of focusable elements inside `container`. */
 function getFocusable(container: HTMLElement | null): HTMLElement[] {
     if (!container) return [];
     return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-        (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true',
+        (el) =>
+            !el.hasAttribute('disabled') &&
+            el.getAttribute('aria-hidden') !== 'true' &&
+            el.tabIndex >= 0 &&
+            !el.closest('[inert]') &&
+            el.checkVisibility?.() !== false &&
+            !isOtherRadio(el),
     );
 }
 
@@ -160,6 +179,7 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
 
         const dialogRef = useObjectRef(ref);
         const wrapperRef = useRef<HTMLDivElement | null>(null);
+        const openerRef = useRef<HTMLElement | null>(null);
 
         // Keep the latest close callback without re-running the mount effect.
         const onClickOutsideRef = useRef(onClickOutside);
@@ -167,7 +187,10 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
 
         // Mount as soon as we are asked to open.
         useEffect(() => {
-            if (active) setShouldRender(true);
+            if (!active) return;
+            // Read before the dialog is on the page: a field with `autoFocus` has the focus after it.
+            openerRef.current = document.activeElement as HTMLElement | null;
+            setShouldRender(true);
         }, [active]);
 
         // Drive the enter / exit transition.
@@ -184,32 +207,38 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
             return () => window.clearTimeout(timer);
         }, [active, shouldRender]);
 
-        // Focus trap, scroll lock, Escape + Tab handling. Runs while mounted.
+        // Counted together with the Drawer and the CommandMenu: they seldom close in the order
+        // they opened in, and the page has to scroll again after the last one.
+        useScrollLock(shouldRender);
+
+        // Focus trap, Escape + Tab handling. Runs while mounted.
         useEffect(() => {
             if (!shouldRender) return;
             const dialog = dialogRef.current;
-            const previouslyFocused = document.activeElement as HTMLElement | null;
+            const focused = document.activeElement as HTMLElement | null;
+            const hasOwnFocus = dialog?.contains(focused);
+            const opener = hasOwnFocus ? openerRef.current : focused;
+            openModals.push(dialog);
 
-            // Scroll lock.
-            const body = document.body;
-            const prevOverflow = body.style.overflow;
-            body.style.overflow = 'hidden';
-
-            // Initial focus: explicit ref → first focusable → the wrapper, which also takes the
-            // focus of a click on plain text in the dialog.
-            const focusTarget = initialFocusRef?.current ?? getFocusable(dialog)[0] ?? wrapperRef.current;
+            // Initial focus: explicit ref → what has it by `autoFocus` → first focusable → the
+            // wrapper, since the dialog itself takes no focus.
+            const focusTarget =
+                initialFocusRef?.current ??
+                (hasOwnFocus ? focused : getFocusable(dialog)[0]) ??
+                wrapperRef.current;
             focusTarget?.focus();
 
             const handleKeyDown = (event: KeyboardEvent) => {
+                // A menu, a calendar, a drawer or a second modal that was opened from here has its
+                // own keys. An open list of a Combobox closes before the dialog does.
+                const target = event.target instanceof Element ? event.target : null;
+                const layer = target?.closest('[role="menu"], [role="dialog"]');
+                if (openModals[openModals.length - 1] !== dialog || (layer && layer !== dialog)) return;
                 if (event.key === 'Escape') {
-                    // A menu or a second modal that was opened from here has its own Escape.
-                    const target = event.target as Node;
-                    if (target !== document.body && !wrapperRef.current?.contains(target)) return;
+                    if (target?.closest('[role="combobox"][aria-expanded="true"]')) return;
                     event.stopPropagation();
                     onClickOutsideRef.current?.();
-                    return;
-                }
-                if (event.key === 'Tab') {
+                } else if (event.key === 'Tab') {
                     trapTabKey(event, dialog);
                 }
             };
@@ -217,9 +246,9 @@ const ModalRoot = forwardRef<HTMLDivElement, ModalProps>(
 
             return () => {
                 document.removeEventListener('keydown', handleKeyDown, true);
-                body.style.overflow = prevOverflow;
-                // Return focus to the element that opened the modal.
-                previouslyFocused?.focus?.();
+                openModals.splice(openModals.indexOf(dialog), 1);
+                // Back to what opened the modal, unless another dialog has the focus by now.
+                if (!document.activeElement || document.activeElement === document.body) opener?.focus();
             };
         }, [shouldRender, initialFocusRef]);
 
