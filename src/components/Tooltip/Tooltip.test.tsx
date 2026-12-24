@@ -228,6 +228,17 @@ describe('Tooltip', () => {
         }
     });
 
+    it('keeps Space from scrolling the page only on a trigger that is a button', () => {
+        const { container } = render(
+            <Tooltip role="button" text="Tip">
+                <input aria-label="Inside" />
+            </Tooltip>,
+        );
+        // fireEvent returns false once the browser's own action is stopped.
+        expect(fireEvent.keyDown(getTrigger(container), { key: ' ' })).toBe(false);
+        expect(fireEvent.keyDown(screen.getByLabelText('Inside'), { key: ' ' })).toBe(true);
+    });
+
     it('closes on Escape, wherever the key is pressed', () => {
         const { container } = render(
             <Tooltip text="Tip">
@@ -384,6 +395,18 @@ describe('Tooltip', () => {
             );
         },
     );
+
+    it.each([
+        ['One sentence.', 'One sentence'],
+        ['Version 1.2 is out.', 'Version 1.2 is out'],
+        ['First. Second.', 'First. Second.'],
+        ['Really? Yes.', 'Really? Yes.'],
+        ['He said "stop." Then left.', 'He said "stop." Then left.'],
+    ])('shows "%s" as "%s"', (text, shown) => {
+        const { container } = render(<Tooltip text={text}>Trigger</Tooltip>);
+        hover(getTrigger(container));
+        expect(screen.getByRole('tooltip').textContent).toBe(shown);
+    });
 
     it('drops the trailing period of plain text only', () => {
         const { container, rerender } = render(

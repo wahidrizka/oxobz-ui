@@ -23,7 +23,7 @@ import styles from './Tooltip.module.css';
 
 /*
  * Port of production's own Tooltip, read from the live bundle of
- * vercel.com/geist/tooltip on 10 Nov 2026 (turbopack module 684445). The
+ * vercel.com/geist/tooltip on 24 Dec 2026 (turbopack module 684445). The
  * logic below follows that source statement by statement, including its
  * quirks, and each behaviour was also measured on the live page:
  *   - hover opens it, leaving closes it 100ms later
@@ -46,7 +46,7 @@ export interface TooltipProps extends Omit<HTMLAttributes<HTMLElement>, 'tabInde
     /** Ref to the trigger element. See the note on the component: it replaces the Tooltip's own. */
     ref?: Ref<HTMLElement>;
 
-    /** Content of the floating box. A trailing period on a plain string is dropped. */
+    /** Content of the floating box. A single sentence loses its trailing period. */
     text?: ReactNode;
 
     /** Element used for the trigger. */
@@ -141,6 +141,15 @@ const ALL = HOVER | FOCUS | TOUCH;
 
 const INTERACTIVE = 'a[href],input,button,select';
 const ARROW_OFFSET = 'var(--tooltip-arrow-offset)';
+
+/* A sentence that ends before the last one does. */
+const EARLIER_SENTENCE = /[.!?]["'’”)\]]?\s+\S/;
+
+function withoutPeriod(text: ReactNode): ReactNode {
+    if (typeof text !== 'string' || !text.endsWith('.')) return text;
+    const bare = text.slice(0, -1);
+    return EARLIER_SENTENCE.test(bare) ? text : bare;
+}
 
 interface TriggerRect {
     top: number;
@@ -345,7 +354,7 @@ function Tooltip({
     };
 
     useEffect(() => {
-        measure();
+        if (shown) measure();
         setShownBits(shown);
     }, [measure, shown]);
 
@@ -476,6 +485,10 @@ function Tooltip({
                 switch (event.key) {
                     case 'Enter':
                     case ' ':
+                        /* Space would scroll the page, which closes the box again. */
+                        if (rest.role === 'button' && event.target === event.currentTarget) {
+                            event.preventDefault();
+                        }
                         scheduleShow(HOVER);
                         break;
                     case 'Escape':
@@ -544,9 +557,7 @@ function Tooltip({
                                 <Arrow side={side} />
                             </div>
                         ) : null}
-                        {typeof text === 'string' && text.endsWith('.')
-                            ? text.slice(0, -1)
-                            : text}
+                        {withoutPeriod(text)}
                     </div>
                 </Portal>
             ) : null}
