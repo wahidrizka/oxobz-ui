@@ -3,7 +3,6 @@
 import {
     createContext,
     forwardRef,
-    useCallback,
     useContext,
     useEffect,
     useId,
@@ -16,95 +15,38 @@ import {
 } from 'react';
 import { ChevronRight } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
-import { Text } from '../Text';
 import styles from './Collapse.module.css';
-
-/* ------------------------------------------------------------------ */
-/*  CollapseGroup context                                              */
-/* ------------------------------------------------------------------ */
-
-interface CollapseGroupContextValue {
-    /** Allow more than one panel open simultaneously. */
-    multiple: boolean;
-    /** Returns whether the panel with the given id is currently open. */
-    isOpen: (id: string) => boolean;
-    /** Toggles the panel with the given id, coordinating siblings. */
-    toggle: (id: string) => void;
-    /** Marks a panel as open by default (called on mount). */
-    register: (id: string) => void;
-}
-
-const CollapseGroupContext = createContext<CollapseGroupContextValue | null>(null);
 
 /* ------------------------------------------------------------------ */
 /*  CollapseGroup                                                      */
 /* ------------------------------------------------------------------ */
 
+interface CollapseGroupContextValue {
+    multiple: boolean;
+    /** Id of the panel that was opened last, `null` before the first click and after it was closed. */
+    selected: string | null;
+    onChange: (id: string) => void;
+}
+
+const CollapseGroupContext = createContext<CollapseGroupContextValue | null>(null);
+
 export interface CollapseGroupProps extends HTMLAttributes<HTMLDivElement> {
     children: ReactNode;
-    /**
-     * Allow multiple panels to be open at once. When omitted, the group
-     * behaves as an accordion — opening one panel closes the others.
-     */
+    /** Lets several panels be open at once. Default: opening one closes the others. */
     multiple?: boolean;
 }
 
-/**
- * CollapseGroup — groups multiple Collapse panels.
- *
- * Production: div.collapse-module__collapseGroup. Every Collapse rendered
- * inside a group automatically receives the `context` class (top border
- * removed), so the group draws a single 1px separator between items instead
- * of doubling borders. When `multiple` is not set the group acts as an
- * accordion and keeps at most one panel open.
- */
+/** Stacks several `Collapse`, with a single line between two of them. */
 export const CollapseGroup = forwardRef<HTMLDivElement, CollapseGroupProps>(
     ({ children, className, multiple = false, ...props }, ref) => {
-        const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
-
-        const register = useCallback(
-            (id: string) => {
-                setOpenIds((prev) => {
-                    if (multiple) {
-                        if (prev.has(id)) return prev;
-                        const next = new Set(prev);
-                        next.add(id);
-                        return next;
-                    }
-                    return new Set<string>([id]);
-                });
-            },
-            [multiple],
-        );
-
-        const toggle = useCallback(
-            (id: string) => {
-                setOpenIds((prev) => {
-                    const isCurrentlyOpen = prev.has(id);
-                    if (multiple) {
-                        const next = new Set(prev);
-                        if (isCurrentlyOpen) {
-                            next.delete(id);
-                        } else {
-                            next.add(id);
-                        }
-                        return next;
-                    }
-                    // Single-open (accordion): opening one closes the rest.
-                    return isCurrentlyOpen ? new Set<string>() : new Set<string>([id]);
-                });
-            },
-            [multiple],
-        );
-
-        const contextValue = useMemo<CollapseGroupContextValue>(
+        const [selected, setSelected] = useState<string | null>(null);
+        const context = useMemo<CollapseGroupContextValue>(
             () => ({
                 multiple,
-                isOpen: (id: string) => openIds.has(id),
-                toggle,
-                register,
+                selected,
+                onChange: (id) => setSelected((current) => (current === id ? null : id)),
             }),
-            [multiple, openIds, toggle, register],
+            [multiple, selected],
         );
 
         return (
@@ -114,9 +56,7 @@ export const CollapseGroup = forwardRef<HTMLDivElement, CollapseGroupProps>(
                 data-version="v1"
                 {...props}
             >
-                <CollapseGroupContext.Provider value={contextValue}>
-                    {children}
-                </CollapseGroupContext.Provider>
+                <CollapseGroupContext.Provider value={context}>{children}</CollapseGroupContext.Provider>
             </div>
         );
     },
@@ -132,31 +72,45 @@ const INERT: Record<string, string | boolean> = {
     inert: Number.parseInt(version, 10) < 19 ? '' : true,
 };
 
-export interface CollapseProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
-    /** Title shown in the trigger button */
-    title: string;
-    /** Optional subtitle below title */
-    subtitle?: string;
-    /** Content revealed when expanded */
-    children: ReactNode;
-    /** Controlled expanded state */
-    expanded?: boolean;
-    /** Uncontrolled initial expanded state */
+export interface CollapseProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onToggle' | 'title'> {
+    /** Text of the button that opens and closes the panel. */
+    title: ReactNode;
+    /** Text below the title. */
+    subtitle?: ReactNode;
+    /** What the panel shows when it is open. */
+    children?: ReactNode;
+    /**
+     * Opens the panel at the start. In a group without `multiple` it is then the
+     * one to fall back to: open whenever no other panel is.
+     */
     defaultExpanded?: boolean;
-    /** Called when expanded state changes */
+    /** Opens and closes the panel from outside. */
+    expanded?: boolean;
+    /** Called with the new state when a click opens or closes the panel. */
     onExpandedChange?: (expanded: boolean) => void;
-    /** Disables interaction */
+    /** Called on every click, with whether the panel was open before it. */
+    onToggle?: (wasExpanded: boolean) => void;
+    /** Called when a click opens the panel. */
+    onExpand?: () => void;
+    /** Keeps the panel as it is. */
     disabled?: boolean;
-    /** Size variant */
-    size?: 'default' | 'small';
+    /** Size of the title: 24px, 16px or 14px. `default` is the former name of `medium`. */
+    size?: 'medium' | 'small' | 'xs' | 'default';
+    /** Puts padding, a shadow and round corners around it. */
+    card?: boolean;
+    /** Puts the arrow right behind the title instead of at the far end. */
+    alignChevronLeft?: boolean;
+    /** Shown at the far end of the title, which then has its arrow right behind it. */
+    titleSuffix?: ReactNode;
+    /** Takes the content out of the page while the panel is closed. */
+    unmountContentWhenCollapsed?: boolean;
 }
 
 /**
- * Collapse — a single collapsible section (accordion item).
+ * A heading that reveals the content below it. Inside a `CollapseGroup` one
+ * open panel closes the others.
  *
- * Production: div.collapse-module__collapse. When rendered inside a
- * CollapseGroup it automatically loses its top border and, unless the group
- * is `multiple`, participates in single-open accordion coordination.
+ * Port of production's Collapse (turbopack module 57215, read 24 Dec 2026).
  */
 export const Collapse = forwardRef<HTMLDivElement, CollapseProps>(
     (
@@ -164,149 +118,124 @@ export const Collapse = forwardRef<HTMLDivElement, CollapseProps>(
             title,
             subtitle,
             children,
-            expanded: controlledExpanded,
-            defaultExpanded = false,
+            defaultExpanded,
+            expanded: controlled,
             onExpandedChange,
-            disabled = false,
-            size = 'default',
+            onToggle,
+            onExpand,
+            disabled,
+            size = 'medium',
+            card,
+            alignChevronLeft,
+            titleSuffix,
+            unmountContentWhenCollapsed,
             className,
             ...props
         },
         ref,
     ) => {
-        const uid = useId();
-        const buttonId = `collapse-button-${uid}`;
-        const sectionId = `collapse-section-${uid}`;
+        const id = useId();
+        const buttonId = `collapse-button-${id}`;
+        const sectionId = `collapse-section-${id}`;
 
         const group = useContext(CollapseGroupContext);
-        const inGroup = group !== null;
-
-        // Controlled > group-coordinated > local uncontrolled state.
-        const isControlled = controlledExpanded !== undefined;
-        const [internalExpanded, setInternalExpanded] = useState(defaultExpanded);
-
+        const [own, setOwn] = useState(defaultExpanded ?? false);
+        /* A panel of a `multiple` group is on its own. In production the first click in such
+           a group closes whatever was open by default, and the last open one stays open. */
+        const accordion = controlled === undefined && !group?.multiple ? group : null;
         const isExpanded =
-            controlledExpanded !== undefined
-                ? controlledExpanded
-                : inGroup
-                  ? group.isOpen(uid)
-                  : internalExpanded;
+            controlled ?? (accordion && accordion.selected !== null ? accordion.selected === id : own);
 
-        // Register a default-open panel with the group once, on mount.
+        const contentRef = useRef<HTMLDivElement>(null);
+        const [height, setHeight] = useState(0);
         useEffect(() => {
-            if (inGroup && !isControlled && defaultExpanded) {
-                group.register(uid);
-            }
-            // Mount-only registration; group identity is stable per render tree.
-            // eslint-disable-next-line react-hooks/exhaustive-deps
+            const content = contentRef.current;
+            if (!content || typeof ResizeObserver === 'undefined') return;
+            const observer = new ResizeObserver(([{ borderBoxSize }]) => {
+                setHeight(borderBoxSize?.[0]?.blockSize ?? content.getBoundingClientRect().height);
+            });
+            observer.observe(content, { box: 'border-box' });
+            return () => observer.disconnect();
         }, []);
 
-        // Content ref for height measurement
-        const contentRef = useRef<HTMLDivElement>(null);
-        const [contentHeight, setContentHeight] = useState<number>(0);
-
-        // Measure content height, and again whenever the content grows or wraps differently
-        useEffect(() => {
-            const inner = isExpanded ? (contentRef.current?.firstElementChild as HTMLElement | null) : null;
-            if (!inner) return;
-            // Not `scrollHeight`: the content is 60vh high at most and scrolls from there on.
-            const measure = () => setContentHeight(inner.offsetHeight);
-            measure();
-            if (typeof ResizeObserver === 'undefined') return;
-            const observer = new ResizeObserver(measure);
-            observer.observe(inner);
-            return () => observer.disconnect();
-        }, [isExpanded, children]);
-
-        const handleToggle = useCallback(() => {
+        const handleClick = () => {
             if (disabled) return;
-            const next = !isExpanded;
-            if (isControlled) {
-                onExpandedChange?.(next);
-                return;
-            }
-            if (inGroup) {
-                group.toggle(uid);
-            } else {
-                setInternalExpanded(next);
-            }
-            onExpandedChange?.(next);
-        }, [disabled, isExpanded, isControlled, inGroup, group, uid, onExpandedChange]);
+            if (accordion) accordion.onChange(id);
+            else if (controlled === undefined) setOwn(!isExpanded);
+            /* Production forgets both outside a group. */
+            onToggle?.(isExpanded);
+            if (!isExpanded) onExpand?.();
 
-        const isSmall = size === 'small';
-
-        // Text props matching production inline styles
-        const textProps = isSmall
-            ? {
-                color: 'var(--ds-gray-1000)',
-                size: '1rem',
-                lineHeight: '1.5rem',
-                letterSpacing: 'initial',
-                weight: 500,
-            }
-            : {
-                color: 'var(--ds-gray-1000)',
-                size: '1.5rem',
-                lineHeight: '2rem',
-                letterSpacing: '-0.029375rem',
-                weight: 600,
-            };
+            const next = !isExpanded || (accordion !== null && own);
+            if (next !== isExpanded) onExpandedChange?.(next);
+        };
 
         return (
             <div
                 ref={ref}
                 className={cn(
                     styles.collapse,
-                    // Grouped items drop their top border to avoid doubling.
-                    inGroup && styles.context,
+                    card && styles.card,
+                    group && styles.context,
                     className,
                 )}
+                data-slot="collapse"
                 data-version="v1"
                 {...props}
             >
-                <Text as="h3" {...textProps}>
+                <h3
+                    className={cn(
+                        styles.heading,
+                        size === 'small' && styles.small,
+                        size === 'xs' && styles.xs,
+                    )}
+                    data-slot="collapse-heading"
+                >
                     <button
                         aria-controls={sectionId}
+                        aria-disabled={disabled || (accordion && isExpanded ? defaultExpanded : undefined)}
                         aria-expanded={isExpanded}
-                        aria-disabled={disabled || undefined}
-                        className={cn('oxobz-reset', styles.button)}
+                        className={cn('oxobz-reset', styles.button, disabled && styles.disabled)}
+                        data-slot="collapse-trigger"
                         id={buttonId}
+                        onClick={handleClick}
                         type="button"
-                        onClick={handleToggle}
                     >
                         <span
                             className={cn(
-                                styles.title,
-                                isSmall && styles.small,
+                                styles.titleRow,
+                                (!!titleSuffix || alignChevronLeft) && styles.alignChevronLeft,
                             )}
+                            data-slot="collapse-title-row"
                         >
-                            {title}
+                            <span data-slot="collapse-title">{title}</span>
                             <span
-                                className={cn(
-                                    styles.icon,
-                                    isExpanded && styles.open,
-                                )}
+                                className={cn(styles.chevron, isExpanded && styles.open)}
+                                data-slot="collapse-chevron"
                             >
-                                <ChevronRight size={16} />
+                                <ChevronRight data-slot="collapse-chevron-icon" />
                             </span>
                         </span>
+                        {titleSuffix ? <span>{titleSuffix}</span> : null}
                     </button>
-                </Text>
-
-                {subtitle && (
-                    <span className={styles.subtitle}>{subtitle}</span>
-                )}
-
+                    {subtitle ? (
+                        <span className={styles.subtitle} data-slot="collapse-subtitle">
+                            {subtitle}
+                        </span>
+                    ) : null}
+                </h3>
                 <div
                     aria-labelledby={buttonId}
-                    className={styles.collapseContent}
+                    className={styles.content}
+                    data-slot="collapse-content"
                     id={sectionId}
                     role="region"
-                    style={{ height: isExpanded ? contentHeight : 0 }}
+                    style={{ height: isExpanded ? height : 0 }}
                     {...(isExpanded ? undefined : INERT)}
-                    ref={contentRef}
                 >
-                    <div>{children}</div>
+                    <div ref={contentRef} data-slot="collapse-content-inner">
+                        {!unmountContentWhenCollapsed || isExpanded ? children : null}
+                    </div>
                 </div>
             </div>
         );

@@ -1,133 +1,141 @@
 /**
- * Collapse — CSS Module
- * 1:1 translation from production: _nextstatic/chunks/1c419a75d7e589ae.css (collapse-module)
+ * Collapse: a heading that reveals the content below it.
  *
- * Variable mapping:
- *   --geist-gap       → --oxobz-gap       (spacing.css L30)
- *   --geist-gap-half  → --oxobz-gap-half  (spacing.css L31)
- *   --geist-radius    → --oxobz-radius    (spacing.css L37)
- *   --geist-background→ --oxobz-background(colors.css L137)
- *   --geist-secondary → --oxobz-secondary (colors.css L144)
- *   --geist-space     → --oxobz-space     (spacing.css L8)
- *   --accents-2       → --accents-2       (same, colors.css L128)
- *   --shadow-small    → --shadow-small    (same, shadows.css L33)
- *   --ds-gray-1000    → --ds-gray-1000    (same, colors.css L203)
- *   --ds-blue-700     → --ds-blue-700     (same, colors.css L211)
+ * Values read from the live stylesheet and bundle of vercel.com/geist/collapse
+ * (24 Dec 2026, turbopack module 57215), its classes quoted per rule.
  */
 
+/* border-t border-[var(--accents-2)] */
 .collapseGroup {
-    border-top: 1px solid var(--accents-2);
+    border: 0 solid var(--accents-2);
+    border-top-width: 1px;
 }
 
+/* text-left border-t border-b border-[var(--accents-2)] */
 .collapse {
+    border: 0 solid var(--accents-2);
+    border-top-width: 1px;
+    border-bottom-width: 1px;
     text-align: left;
-    border-top: 1px solid var(--accents-2);
-    border-bottom: 1px solid var(--accents-2);
 }
 
-.collapse.context {
-    border-top: none;
-}
-
-/* Live Collapse card branch only ADDS p-6 + shadow + rounded-[5px]; it keeps
-   the base border-t/border-b (verified live 2026-07-21) — do NOT remove them. */
-.collapse.card {
-    padding: var(--oxobz-gap);
-    box-shadow: var(--shadow-small);
+/* p-6 shadow-[0_5px_10px_rgba(0,0,0,0.12)] rounded-[5px] */
+.card {
     border-radius: 5px;
+    padding: 1.5rem;
+    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.12);
 }
 
+/* border-t-0: the group, or the panel above, draws that line */
+.context {
+    border-top-width: 0;
+}
+
+/* ---- Heading ---- */
+/* text-[24px] font-semibold */
+.heading {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+/* text-[16px] font-medium */
+.small {
+    font-size: 16px;
+    font-weight: 500;
+}
+
+/* text-[14px] font-medium */
+.xs {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* flex items-center justify-between w-full cursor-pointer text-[var(--ds-gray-1000)] */
 .button {
     color: var(--ds-gray-1000);
-    letter-spacing: inherit;
     cursor: pointer;
-    outline-color: var(--ds-blue-700);
+    justify-content: space-between;
+    align-items: center;
     width: 100%;
-    justify-content: space-between;
-    align-items: center;
     display: flex;
 }
 
-.button>span {
-    padding: var(--oxobz-gap) 0;
-    justify-content: space-between;
-    align-items: center;
-    display: flex;
+.disabled {
+    cursor: not-allowed;
 }
 
-.button>span.small,
-.button>span.xs {
-    padding: var(--oxobz-gap-half) 0;
-}
-
-/* July-2026 capture: focus:rounded + outline-none; focus-visible:ring-2
-   ring-[var(--ds-blue-700)] — a single 2px blue ring (was the old bg +
-   accents-3 pair). */
+/* focus:rounded focus:outline-none */
 .button:focus {
-    border-radius: 4px;
+    border-radius: 0.25rem;
     outline: none;
 }
 
-.button:focus-visible,
-.button:focus.focus-visible {
-    border-radius: 4px;
+/* focus-visible:ring-2 focus-visible:ring-[var(--ds-blue-700)] */
+.button:focus-visible {
     box-shadow: 0 0 0 2px var(--ds-blue-700);
 }
 
+/* flex items-center py-6 w-full justify-between */
+.titleRow {
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 1.5rem 0;
+    display: flex;
+}
+
+/* py-3 */
+.small .titleRow,
+.xs .titleRow {
+    padding: 0.75rem 0;
+}
+
+/* justify-start gap-1 w-auto */
+.alignChevronLeft {
+    justify-content: flex-start;
+    gap: 0.25rem;
+    width: auto;
+}
+
+/* flex items-center text-gray-1000 transition-transform duration-200 ease-in-out */
+.chevron {
+    color: var(--ds-gray-1000);
+    align-items: center;
+    transition-property: transform, translate, scale, rotate;
+    transition-duration: 0.2s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+}
+
+.open {
+    rotate: 90deg;
+}
+
+/* block text-[var(--geist-secondary)] tracking-normal text-base font-normal */
 .subtitle {
     color: var(--oxobz-secondary);
     letter-spacing: normal;
     font-size: 1rem;
-    line-height: 1.5; /* live: text-base → 24px @ 16px (was unset) */
     font-weight: 400;
+    line-height: 1.5;
     display: block;
 }
 
-.collapseContent {
-    will-change: height;
-    font-size: 16px;
+/* ---- Content ---- */
+/* text-base leading-[26px] overflow-y-hidden transition-[height] duration-200 ease-in-out */
+.content {
+    font-size: 1rem;
     line-height: 26px;
-    /* live: transition-[height] duration-200 ease-in-out */
     transition: height 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     overflow-y: hidden;
 }
 
-.collapseContent>div {
+/* [&>div]:max-h-[60vh] [&>div]:overflow-y-auto */
+.content > div {
     max-height: 60vh;
     overflow-y: auto;
 }
-
-.title {
-    justify-content: space-between;
-    width: 100%;
-    display: flex;
-}
-
-.alignChevronLeft {
-    justify-content: flex-start;
-    gap: var(--oxobz-space);
-    width: unset;
-}
-
-.icon {
-    color: var(--ds-gray-1000);
-    /* July capture: transition-transform duration-200 ease-in-out, items-center. */
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-    align-items: center;
-    display: flex;
-}
-
-.icon.small {
-    width: 9px;
-}
-
-.icon.open {
-    transform: rotate(90deg);
-}
-
-/* The July capture caps only the inner scroll area at 60vh (see
-   .collapseContent > div) with no viewport-height media query — the stale
-   `@media (max-height:780px){65vh}` from the old chunk is dropped. */
 
 @media (forced-colors: active) {
     .button:focus-visible {

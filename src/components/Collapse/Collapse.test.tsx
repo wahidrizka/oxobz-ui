@@ -1,5 +1,8 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Collapse, CollapseGroup, CollapseItem } from './Collapse';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('Collapse', () => {
     it('renders title text', () => {
@@ -48,15 +51,111 @@ describe('Collapse', () => {
         expect(wrapper).toHaveAttribute('data-version', 'v1');
     });
 
-    it('size="small" applies small class', () => {
+    it.each(['small', 'xs'] as const)('size="%s" changes the heading', (size) => {
         render(
-            <Collapse title="Small" size="small">
+            <Collapse title="Small" size={size}>
                 Content
             </Collapse>,
         );
-        const button = screen.getByRole('button');
-        const titleSpan = button.querySelector('span');
-        expect(titleSpan?.className).toContain('small');
+        expect(screen.getByRole('heading', { level: 3 }).className).toContain(size);
+    });
+
+    it('marks its parts the way production does', () => {
+        const { container } = render(
+            <Collapse title="Parts" subtitle="Below">
+                Content
+            </Collapse>,
+        );
+        expect([...container.querySelectorAll('[data-slot]')].map((el) => el.getAttribute('data-slot'))).toEqual([
+            'collapse',
+            'collapse-heading',
+            'collapse-trigger',
+            'collapse-title-row',
+            'collapse-title',
+            'collapse-chevron',
+            'collapse-chevron-icon',
+            'collapse-subtitle',
+            'collapse-content',
+            'collapse-content-inner',
+        ]);
+    });
+
+    it('makes the subtitle part of the heading', () => {
+        render(<Collapse title="Title" subtitle="Below" />);
+        expect(screen.getByRole('heading', { level: 3 })).toContainElement(screen.getByText('Below'));
+    });
+
+    it('grows with its content', () => {
+        const callbacks: ResizeObserverCallback[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(callback: ResizeObserverCallback) {
+                    callbacks.push(callback);
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        render(
+            <Collapse title="Tall" defaultExpanded>
+                Content
+            </Collapse>,
+        );
+        const grow = (blockSize: number) => {
+            const entry = { borderBoxSize: [{ blockSize, inlineSize: 100 }] } as Partial<ResizeObserverEntry>;
+            act(() => callbacks.forEach((callback) => callback([entry as ResizeObserverEntry], {} as ResizeObserver)));
+        };
+        grow(80);
+        expect(screen.getByRole('region').style.height).toBe('80px');
+        grow(120.5);
+        expect(screen.getByRole('region').style.height).toBe('120.5px');
+        fireEvent.click(screen.getByRole('button'));
+        expect(screen.getByRole('region').style.height).toBe('0px');
+    });
+
+    it('takes the content out of the page with unmountContentWhenCollapsed', () => {
+        render(
+            <Collapse title="Lazy" unmountContentWhenCollapsed>
+                Content
+            </Collapse>,
+        );
+        expect(screen.queryByText('Content')).toBeNull();
+        fireEvent.click(screen.getByRole('button'));
+        expect(screen.getByText('Content')).toBeInTheDocument();
+    });
+
+    it('puts the arrow behind the title when it is asked to, or when something follows', () => {
+        const { container } = render(
+            <>
+                <Collapse title="Far" />
+                <Collapse title="Near" alignChevronLeft />
+                <Collapse title="Suffix" titleSuffix={<em>new</em>} />
+            </>,
+        );
+        const rows = [...container.querySelectorAll('[data-slot="collapse-title-row"]')];
+        expect(rows.map((row) => row.className.includes('alignChevronLeft'))).toEqual([false, true, true]);
+        expect(rows[2].nextElementSibling?.innerHTML).toBe('<em>new</em>');
+    });
+
+    it('card draws a box', () => {
+        const { container } = render(<Collapse title="Card" card />);
+        expect(container.querySelector('[data-slot="collapse"]')?.className).toContain('card');
+    });
+
+    it('reports a click to onToggle, onExpand and onExpandedChange', () => {
+        const calls: unknown[][] = [];
+        render(
+            <Collapse
+                title="Calls"
+                onExpand={() => calls.push(['expand'])}
+                onExpandedChange={(expanded) => calls.push(['change', expanded])}
+                onToggle={(wasExpanded) => calls.push(['toggle', wasExpanded])}
+            />,
+        );
+        fireEvent.click(screen.getByRole('button'));
+        fireEvent.click(screen.getByRole('button'));
+        expect(calls).toEqual([['toggle', false], ['expand'], ['change', true], ['toggle', true], ['change', false]]);
     });
 
     it('custom className forwarding', () => {
@@ -77,6 +176,7 @@ describe('Collapse', () => {
         );
         const button = screen.getByRole('button');
         expect(button).toHaveAttribute('aria-disabled', 'true');
+        expect(button.className).toContain('disabled');
     });
 
     it('disabled prevents toggle', () => {
@@ -201,6 +301,54 @@ describe('CollapseGroup', () => {
         fireEvent.click(first);
         fireEvent.click(second);
         expect(first).toHaveAttribute('aria-expanded', 'true');
+        expect(second).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('multiple: a panel that was open by default is like the others', () => {
+        render(
+            <CollapseGroup multiple>
+                <Collapse title="First">First body</Collapse>
+                <Collapse title="Second" defaultExpanded>
+                    Second body
+                </Collapse>
+            </CollapseGroup>,
+        );
+        const first = screen.getByRole('button', { name: 'First' });
+        const second = screen.getByRole('button', { name: 'Second' });
+        expect(second).not.toHaveAttribute('aria-disabled');
+
+        fireEvent.click(first);
+        expect(second).toHaveAttribute('aria-expanded', 'true');
+        fireEvent.click(first);
+        fireEvent.click(second);
+        expect(second).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('accordion: falls back to the panel that was open by default', () => {
+        const onExpandedChange = vi.fn();
+        render(
+            <CollapseGroup>
+                <Collapse title="First">First body</Collapse>
+                <Collapse title="Second" defaultExpanded onExpandedChange={onExpandedChange}>
+                    Second body
+                </Collapse>
+            </CollapseGroup>,
+        );
+        const first = screen.getByRole('button', { name: 'First' });
+        const second = screen.getByRole('button', { name: 'Second' });
+        expect(second).toHaveAttribute('aria-disabled', 'true');
+
+        fireEvent.click(second);
+        expect(second).toHaveAttribute('aria-expanded', 'true');
+        expect(onExpandedChange).not.toHaveBeenCalled();
+
+        fireEvent.click(first);
+        expect(first).toHaveAttribute('aria-expanded', 'true');
+        expect(second).toHaveAttribute('aria-expanded', 'false');
+        expect(second).not.toHaveAttribute('aria-disabled');
+
+        fireEvent.click(first);
+        expect(first).toHaveAttribute('aria-expanded', 'false');
         expect(second).toHaveAttribute('aria-expanded', 'true');
     });
 
