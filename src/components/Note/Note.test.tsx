@@ -1,22 +1,24 @@
+import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import { createRef } from 'react';
 import {
     Note,
     NoteContent,
     NoteAction,
     NoteLabel,
+    type NoteProps,
     type NoteVariant,
 } from './Note';
 
 function getRoot(container: HTMLElement) {
-    return container.querySelector('[data-oxobz-note]');
+    return container.querySelector('[data-slot="note"]');
 }
 
 describe('Note', () => {
     // ── Rendering ──
 
-    it('renders a root div with data-oxobz-note, data-slot="note", role="note" and data-version="v1"', () => {
+    it('renders a root div with data-slot="note" and role="note", and no marker of ours', () => {
         const { container } = render(
             <Note>
                 <NoteContent>A default note.</NoteContent>
@@ -25,19 +27,15 @@ describe('Note', () => {
         const root = getRoot(container);
         expect(root).toBeInTheDocument();
         expect(root?.tagName).toBe('DIV');
-        expect(root).toHaveAttribute('data-slot', 'note');
         expect(root).toHaveAttribute('role', 'note');
-        expect(root).toHaveAttribute('data-version', 'v1');
+        expect(root).not.toHaveAttribute('data-oxobz-note');
+        expect(root).not.toHaveAttribute('data-version');
         expect(root?.className).toContain('note');
     });
 
-    it('allows a custom data-version', () => {
-        const { container } = render(
-            <Note data-version="v2">
-                <NoteContent>Content</NoteContent>
-            </Note>,
-        );
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
+    it('lets the caller choose another role', () => {
+        render(<Note role="alert">Payment failed.</Note>);
+        expect(screen.getByRole('alert')).toHaveTextContent('Payment failed.');
     });
 
     it('renders body > icon + content structure with production data-slots', () => {
@@ -54,6 +52,20 @@ describe('Note', () => {
         const content = body?.querySelector('[data-slot="note-content"]');
         expect(content).toBeInTheDocument();
         expect(content).toHaveTextContent('Body copy.');
+    });
+
+    it('stacks everything that is not a NoteAction in one column next to the icon', () => {
+        const { container } = render(
+            <Note>
+                <NoteContent>One.</NoteContent>
+                <NoteAction>Action</NoteAction>
+                <NoteContent>Two.</NoteContent>
+            </Note>,
+        );
+        const column = container.querySelector('[data-slot="note-body"]')?.lastElementChild;
+        expect(column?.className).toBe('contents');
+        expect(column?.children).toHaveLength(2);
+        expect(column).toHaveTextContent('One.Two.');
     });
 
     it('applies the medium typography class by default and text-copy-13 when small', () => {
@@ -101,6 +113,8 @@ describe('Note', () => {
         for (const v of ['secondary', 'success', 'error', 'warning', 'violet', 'cyan']) {
             expect(cls).not.toContain(v);
         }
+        const { container: named } = render(<Note variant="default">Default</Note>);
+        expect(getRoot(named)?.className).toBe(cls);
     });
 
     it('applies the fill class when fill is set with a variant', () => {
@@ -148,9 +162,9 @@ describe('Note', () => {
         expect(icon?.querySelector('[data-testid="custom-icon"]')).toBeInTheDocument();
     });
 
-    it('renders no icon slot at all when icon={null}', () => {
+    it.each([[null], [false], ['']])('renders no icon slot at all when icon is %j', (icon) => {
         const { container } = render(
-            <Note icon={null}>
+            <Note icon={icon}>
                 <NoteContent>No icon</NoteContent>
             </Note>,
         );
@@ -245,10 +259,56 @@ describe('Note', () => {
                 </NoteAction>
             </Note>,
         );
-        expect(root.current).toHaveAttribute('data-oxobz-note');
+        expect(root.current).toHaveAttribute('data-slot', 'note');
         expect(content.current).toHaveAttribute('data-slot', 'note-content');
         expect(action.current).toHaveAttribute('data-slot', 'note-action');
         expect(label.current).toHaveAttribute('data-slot', 'note-label');
+    });
+
+    // ── Styles ──
+
+    describe('with its stylesheet', () => {
+        const sheet = document.createElement('style');
+        const styled = (props: NoteProps) => {
+            sheet.textContent = readFileSync('src/components/Note/Note.module.css', 'utf8');
+            document.head.append(sheet);
+            const { container } = render(
+                <Note {...props}>
+                    <a href="#">link</a> <a data-oxobz-button="" href="#">button</a> <code>code</code>
+                </Note>,
+            );
+            const root = getRoot(container) as HTMLElement;
+            const color = (selector: string) => getComputedStyle(root.querySelector(selector) as Element).color;
+            return { root: getComputedStyle(root), color };
+        };
+        afterEach(() => sheet.remove());
+
+        it('fills a note without a variant', () => {
+            expect(styled({ fill: true }).root.background).toBe('var(--ds-gray-100)');
+            expect(styled({ fill: true, variant: 'success' }).root.background).toBe('var(--ds-blue-200)');
+        });
+
+        it('colors code in the note like the note', () => {
+            expect(styled({ variant: 'success' }).color('code')).toBe('var(--ds-blue-1000)');
+            expect(styled({ disabled: true, variant: 'success' }).color('code')).toBe('var(--ds-gray-700)');
+        });
+
+        it('grays out the link buttons of a disabled note, and leaves plain links their color', () => {
+            const { color } = styled({ disabled: true, variant: 'warning' });
+            expect(color('a[data-oxobz-button]')).toBe('var(--ds-gray-700)');
+            expect(color('a:not([data-oxobz-button])')).toBe('var(--ds-amber-1000)');
+        });
+
+        it('takes the line from a link, also on a page without a reset', () => {
+            const css = readFileSync('src/components/Note/Note.module.css', 'utf8');
+            expect(css).toMatch(/@layer base\.oxobz \{\s+\.note a \{\s+text-decoration: inherit/);
+        });
+
+        it('keeps the action beside the text from 601px on', () => {
+            const css = readFileSync('src/components/Note/Note.module.css', 'utf8');
+            expect(css).toMatch(/@media \(width < 601px\) \{\s+\.actionSlot \{\s+width: 100%/);
+            expect(css).toMatch(/@media \(min-width: 601px\) \{\s+\.hasAction \{\s+padding-right: 8px/);
+        });
     });
 
     // ── displayName + compound ──

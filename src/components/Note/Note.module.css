@@ -1,33 +1,8 @@
 /**
- * Note — CSS Module
+ * Note. Rules read off module 72741 of Geist's live bundle (24 Dec 2026).
  *
- * Production source (current geistcn generation, flattened from Tailwind
- * utilities in the live SSR DOM of vercel.com/geist/note, captured
- * 2026-07-21; 44 note roots, all slot elements):
- * - root  : gap-3 relative box-border flex w-full flex-wrap items-center
- *           border break-words py-1.5 px-3 min-h-[--ds-size-medium]
- *           text-copy-14 rounded-md (+ link rules on a:not([data-geist-button]))
- * - small : px-2 min-h-[--ds-size-small] text-copy-13
- * - action: rounded-[10px] sm:pr-2 max-sm:py-3 (sm = 401px in Geist)
- * - body  : min-w-0 gap-3 flex flex-1 items-start
- * - content: min-w-0 flex-1
- * - icon  : flex shrink-0 [&>svg]:h-[1lh]
- * - actionSlot: gap-2 flex shrink-0 items-center justify-end self-center
- *           max-sm:w-full max-sm:basis-full max-sm:justify-stretch
- *           max-sm:*:flex-1
- * - label : mr-1 font-semibold whitespace-nowrap
- * - variants (border-X-400 + text-X-900 + link/selection colors):
- *           default=gray, secondary=gray-alpha, success=blue, error=red,
- *           warning=amber, violet=purple, cyan=teal
- * - fill  : border-X-100 + bg-X-200 (secondary: border-transparent +
- *           bg-gray-alpha-200). No fill styling exists without a variant.
- * - disabled: border-gray-alpha-200 bg-transparent text-gray-700
- *           [&_a]:text-gray-700 [&_button]:pointer-events-none
- *           [&_button]:border-gray-alpha-400 bg-gray-100 text-gray-700
- *           + data-disabled="true" on the root.
- *
- * --ds-size-medium/small have no token in @oxobz tokens — literal 40px/32px
- * (form sizes). text-copy-14/13 are applied as global classes in Note.tsx.
+ * As on Geist, a disabled note leaves the color of a plain link alone: only a
+ * link that looks like a button turns gray.
  */
 
 /* ---- Root ---- */
@@ -48,6 +23,14 @@
     overflow-wrap: break-word;
 }
 
+/* From Tailwind's reset: a link has no line until it is hovered. In a layer, so that a link
+   style of the page wins. */
+@layer base.oxobz {
+    .note a {
+        text-decoration: inherit;
+    }
+}
+
 /* Links inside the note (production: a:not([data-geist-button])). */
 .note a:not([data-oxobz-button]) {
     font-weight: 500;
@@ -56,19 +39,23 @@
 }
 
 .note a:not([data-oxobz-button]):hover {
-    text-decoration: underline;
+    text-decoration-line: underline;
 }
 
 .note a:not([data-oxobz-button]):focus-visible {
     border-radius: 2px;
     box-shadow: var(--ds-focus-ring);
-    outline: none;
+    outline-style: none;
 }
 
+/* The color comes from the page's own ::selection rule on Geist. */
+.note::selection,
 .note ::selection {
     background: var(--ds-gray-900);
+    color: var(--oxobz-selection-text-color);
 }
 
+:global(.dark-theme) .note::selection,
 :global(.dark-theme) .note ::selection {
     background: var(--ds-gray-500);
     color: var(--ds-gray-1000);
@@ -88,13 +75,13 @@
     border-radius: 10px;
 }
 
-@media (min-width: 401px) {
+@media (min-width: 601px) {
     .hasAction {
         padding-right: 8px;
     }
 }
 
-@media (width < 401px) {
+@media (width < 601px) {
     .hasAction {
         padding-top: 12px;
         padding-bottom: 12px;
@@ -112,10 +99,12 @@
     color: var(--ds-gray-1000);
 }
 
+.secondary::selection,
 .secondary ::selection {
     background: var(--ds-gray-alpha-900);
 }
 
+:global(.dark-theme) .secondary::selection,
 :global(.dark-theme) .secondary ::selection {
     background: var(--ds-gray-alpha-900);
     color: var(--ds-gray-1000);
@@ -130,10 +119,18 @@
     color: var(--ds-blue-1000);
 }
 
+.success code {
+    border-color: var(--ds-blue-400) !important;
+    background-color: var(--ds-blue-300) !important;
+    color: var(--ds-blue-1000) !important;
+}
+
+.success::selection,
 .success ::selection {
     background: var(--ds-blue-700);
 }
 
+:global(.dark-theme) .success::selection,
 :global(.dark-theme) .success ::selection {
     background: var(--ds-blue-700);
     color: var(--ds-blue-1000);
@@ -148,10 +145,18 @@
     color: var(--ds-red-1000);
 }
 
+.error code {
+    border-color: var(--ds-red-400) !important;
+    background-color: var(--ds-red-300) !important;
+    color: var(--ds-red-1000) !important;
+}
+
+.error::selection,
 .error ::selection {
     background: var(--ds-red-800);
 }
 
+:global(.dark-theme) .error::selection,
 :global(.dark-theme) .error ::selection {
     background: var(--ds-red-800);
     color: var(--ds-red-1000);
@@ -166,10 +171,18 @@
     color: var(--ds-amber-1000);
 }
 
+.warning code {
+    border-color: var(--ds-amber-400) !important;
+    background-color: var(--ds-amber-300) !important;
+    color: var(--ds-amber-1000) !important;
+}
+
+.warning::selection,
 .warning ::selection {
     background: var(--ds-amber-900);
 }
 
+:global(.dark-theme) .warning::selection,
 :global(.dark-theme) .warning ::selection {
     background: var(--ds-amber-500);
     color: var(--ds-amber-1000);
@@ -184,10 +197,18 @@
     color: var(--ds-purple-1000);
 }
 
+.violet code {
+    border-color: var(--ds-purple-400) !important;
+    background-color: var(--ds-purple-300) !important;
+    color: var(--ds-purple-1000) !important;
+}
+
+.violet::selection,
 .violet ::selection {
     background: var(--ds-purple-900);
 }
 
+:global(.dark-theme) .violet::selection,
 :global(.dark-theme) .violet ::selection {
     background: var(--ds-purple-600);
     color: var(--ds-purple-1000);
@@ -202,16 +223,29 @@
     color: var(--ds-teal-1000);
 }
 
+.cyan code {
+    border-color: var(--ds-teal-400) !important;
+    background-color: var(--ds-teal-300) !important;
+    color: var(--ds-teal-1000) !important;
+}
+
+.cyan::selection,
 .cyan ::selection {
     background: var(--ds-teal-900);
 }
 
+:global(.dark-theme) .cyan::selection,
 :global(.dark-theme) .cyan ::selection {
     background: var(--ds-teal-900);
     color: var(--ds-teal-1000);
 }
 
-/* ---- Fill (variant required — production has no variant-less fill) ---- */
+/* ---- Fill ---- */
+
+.fill {
+    border-color: var(--ds-gray-100);
+    background: var(--ds-gray-100);
+}
 
 .secondary.fill {
     border-color: transparent;
@@ -247,12 +281,18 @@
 
 .note.disabled {
     border-color: var(--ds-gray-alpha-200);
-    background: transparent;
+    background-color: transparent;
     color: var(--ds-gray-700);
 }
 
-.note.disabled a {
+.note.disabled a[data-oxobz-button] {
     color: var(--ds-gray-700);
+}
+
+.note.disabled code {
+    border-color: var(--ds-gray-alpha-200) !important;
+    background-color: transparent !important;
+    color: var(--ds-gray-700) !important;
 }
 
 .note.disabled button {
@@ -270,6 +310,15 @@
     min-width: 0;
     gap: 12px;
     align-items: flex-start;
+}
+
+/* min-w-0 flex-1 flex flex-col gap-2, around all that is not a NoteAction */
+.contents {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
 }
 
 .content {
@@ -295,7 +344,7 @@
     gap: 8px;
 }
 
-@media (width < 401px) {
+@media (width < 601px) {
     .actionSlot {
         width: 100%;
         flex-basis: 100%;
