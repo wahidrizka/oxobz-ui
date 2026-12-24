@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { StrictMode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Sheet, SheetContent, SheetTitle } from '../Sheet';
 import { Toasts, toasts, useToasts, type ToastOptions } from './Toast';
 
 /*
@@ -52,16 +55,16 @@ describe('Toasts', () => {
         expect(container.contains(list)).toBe(false);
         expect(list?.parentElement?.tagName).toBe('DIV');
         expect(list?.parentElement?.parentElement).toBe(document.body);
-        expect(list?.className).toBe('toastArea');
+        expect(list?.className).toBe('toast-area toastArea');
         expect(list?.style.getPropertyValue('--offset-bottom')).toBe('0px');
     });
 
     it('marks the area when centered and when it holds more than one toast', async () => {
         render(<Toasts center />);
         await send(() => toasts.message({ key: 'a', text: 'One' }));
-        expect(area()?.className).toBe('toastArea center');
+        expect(area()?.className).toBe('toast-area toastArea center');
         await send(() => toasts.message({ key: 'b', text: 'Two' }));
-        expect(area()?.className).toBe('toastArea center multiple');
+        expect(area()?.className).toBe('toast-area toastArea center multiple');
     });
 
     it('renders into `containerRef` when given', async () => {
@@ -71,6 +74,31 @@ describe('Toasts', () => {
         await send(() => toasts.message('Saved'));
         expect(area()?.parentElement?.parentElement).toBe(target);
         target.remove();
+    });
+
+    it('leaves a Sheet open when it is pressed', async () => {
+        const onOpenChange = vi.fn();
+        render(
+            <>
+                <Toasts />
+                <Sheet onOpenChange={onOpenChange} open>
+                    <SheetContent aria-describedby={undefined}>
+                        <SheetTitle>Settings</SheetTitle>
+                    </SheetContent>
+                </Sheet>
+            </>,
+        );
+        await send(() => toasts.message('Saved'));
+        // Radix listens for a press outside from the next tick on, and answers on the click.
+        tick(1);
+        const press = (element: Element) => {
+            fireEvent.pointerDown(element);
+            fireEvent.click(element);
+        };
+        press(cards()[0]);
+        expect(onOpenChange).not.toHaveBeenCalled();
+        press(document.body);
+        expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 
     it('removes the area again once the last toast is gone', async () => {
@@ -219,6 +247,7 @@ describe('Toasts', () => {
         );
         const [card] = cards();
         expect(card).toHaveAttribute('role', 'alertdialog');
+        expect(card).toHaveAttribute('aria-live', 'polite');
         expect(card).toHaveAccessibleName('Deleted');
         expect(screen.queryByRole('button', { name: 'Dismiss toast' })).toBeNull();
         expect(card.querySelector('.actions')).not.toBeNull();
@@ -227,6 +256,18 @@ describe('Toasts', () => {
         tick(160);
         expect(cards()).toHaveLength(0);
         expect(onCancelAction).not.toHaveBeenCalled();
+    });
+
+    it('names each of several toasts after its own text, whatever its key is', async () => {
+        render(<Toasts />);
+        await send(() => {
+            toasts.message({ text: 'Deleted', action: 'Restore' });
+            toasts.message({ text: 'Archived', action: 'Restore' });
+            toasts.message({ key: 'a key', text: 'Moved', action: 'Restore' });
+        });
+        for (const name of ['Deleted', 'Archived', 'Moved']) {
+            expect(screen.getAllByRole('alertdialog', { name })).toHaveLength(1);
+        }
     });
 
     it('the secondary action defaults to "Dismiss" and calls onCancelAction', async () => {
@@ -253,6 +294,7 @@ describe('Toasts', () => {
         await send(() => toasts.message({ text: 'Deleted', action: 'Restore', autoFocus: true }));
         tick(10);
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore' }));
+        expect(cards()[0]).not.toHaveAttribute('aria-live');
     });
 
     it('adds an Undo button that calls back and removes the toast', async () => {
@@ -301,6 +343,65 @@ describe('Toasts', () => {
             toasts.message({ key: 'b', text: 'Hi', visual: { height: 80, component: <i>art</i> } }),
         );
         expect(cards()[1].querySelector<HTMLElement>('.visual')?.style.height).toBe('80px');
+    });
+
+    describe('with its stylesheet', () => {
+        const sheet = document.createElement('style');
+
+        beforeEach(() => {
+            sheet.textContent = readFileSync('src/components/Toast/Toast.module.css', 'utf8');
+            document.head.append(sheet);
+        });
+
+        afterEach(() => sheet.remove());
+
+        it('moves and fades, and leaves everything else to change at once', async () => {
+            render(<Toasts />);
+            await send(() => toasts.message('Saved'));
+            const transition = (element: Element | null) =>
+                getComputedStyle(element as Element).getPropertyValue('transition-property');
+            expect(transition(area())).toBe('transform, bottom');
+            expect(transition(cards()[0])).toBe('opacity, transform, max-height');
+            expect(transition(cards()[0].querySelector('.toast'))).toBe('');
+        });
+
+        it('shows the toasts behind while the keyboard is on one of them', async () => {
+            // jsdom leaves out the rules for a device that hovers.
+            sheet.textContent = sheet.textContent!.replaceAll('(hover: hover)', 'screen');
+            render(<Toasts />);
+            await send(() => toasts.message({ key: 'a', text: 'Older' }));
+            await send(() => toasts.message({ key: 'b', text: 'Newer' }));
+            const opacity = () => getComputedStyle(cards()[0].querySelector('.message')!).opacity;
+            expect(opacity()).toBe('0');
+            const [dismiss] = screen.getAllByRole('button', { name: 'Dismiss toast' });
+            fireEvent.keyDown(document.body, { key: 'Tab' });
+            act(() => dismiss.focus());
+            fireEvent.keyUp(dismiss, { key: 'Tab' });
+            expect(opacity()).toBe('1');
+        });
+
+        it('gives a link the color of the toast, also on a page without a reset', async () => {
+            // jsdom leaves out what is in a layer.
+            sheet.textContent = sheet.textContent!.replace('@layer base.oxobz', '@media screen');
+            render(<Toasts />);
+            await send(() => toasts.error({ text: <a href="/log">See the log</a> }));
+            expect(getComputedStyle(screen.getByRole('link')).color).toBe(getComputedStyle(cards()[0]).color);
+        });
+
+        it('stays on the screen when centered on a phone', async () => {
+            render(<Toasts center />);
+            await send(() => toasts.message('Saved'));
+            expect(getComputedStyle(area()!).right).toBe('max(var(--oxobz-gap), 50% - 210px)');
+        });
+
+        it('has a line around it only without a color', async () => {
+            render(<Toasts />);
+            await send(() => toasts.message({ key: 'a', text: 'Saved' }));
+            await send(() => toasts.success({ key: 'b', text: 'Saved' }));
+            const shadow = (index: number) => getComputedStyle(cards()[index]).getPropertyValue('box-shadow');
+            expect(shadow(0)).toBe('0 0 0 1px var(--ds-gray-alpha-400), var(--ds-shadow-xl)');
+            expect(shadow(1)).toBe('var(--ds-shadow-xl)');
+        });
     });
 
     // ── The stack ──
@@ -380,6 +481,13 @@ describe('Toasts', () => {
         expect(area()).toBeNull();
     });
 
+    it('removeToast drops one toast in StrictMode, too', async () => {
+        render(<Toasts />, { wrapper: StrictMode });
+        for (const key of ['a', 'b', 'c']) await send(() => toasts.message({ key, text: key }));
+        await send(() => toasts.removeToast(0));
+        expect(cards().map((card) => card.textContent)).toEqual(['b', 'c']);
+    });
+
     it('setMessage replaces the list, setHiding sends every toast away', async () => {
         render(<Toasts />);
         await send(() => toasts.message({ key: 'a', text: 'One', preserve: true }));
@@ -425,22 +533,12 @@ describe('Toasts', () => {
         render(<Toasts center />);
         await send(() => toasts.message({ key: 'a', text: 'One', preserve: true }));
         expect(document.querySelectorAll('[data-testid="toasts/list"]')).toHaveLength(1);
-        expect(area()?.className).toBe('toastArea');
+        expect(area()?.className).toBe('toast-area toastArea');
         first.unmount();
         expect(toasts.loaded).toBe(true);
         await send(() => toasts.message({ key: 'b', text: 'Two', preserve: true }));
-        expect(area()?.className).toBe('toastArea center');
+        expect(area()?.className).toBe('toast-area toastArea center');
         expect(cards()).toHaveLength(1);
         expect(cards()[0]).toHaveTextContent('Two');
-    });
-
-    it('names each of several toasts after its own text', async () => {
-        render(<Toasts />);
-        await send(() => {
-            toasts.message({ text: 'Deleted', action: 'Restore' });
-            toasts.message({ text: 'Archived', action: 'Undo' });
-        });
-        expect(screen.getByRole('alertdialog', { name: 'Deleted' })).toBeInTheDocument();
-        expect(screen.getByRole('alertdialog', { name: 'Archived' })).toBeInTheDocument();
     });
 });

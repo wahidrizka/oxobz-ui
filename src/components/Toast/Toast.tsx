@@ -9,7 +9,7 @@ import styles from './Toast.module.css';
 
 /*
  * Port of production's own toasts, read from the live bundle of
- * vercel.com/geist on 10 Nov 2026 (turbopack module 615745). Three pieces,
+ * vercel.com/geist on 24 Dec 2026 (turbopack module 615745). Three pieces,
  * as there:
  *
  *   toasts     a global object whose methods can be called from anywhere,
@@ -150,8 +150,15 @@ function testIdPart(value: string): string {
     );
 }
 
+/* Numbers the toasts, for a key and an id of their own. Production has the time alone as
+   key, so that of several toasts sent by one click only the first showed up, and one id
+   for all of them, which names every toast after the first. */
+let serial = 0;
+
 class Toast extends Component<ToastProps, ToastState> {
     ref = createRef<HTMLDivElement>();
+
+    messageId = `toast-message-${serial++}`;
 
     actionElement: HTMLElement | null = null;
 
@@ -228,6 +235,7 @@ class Toast extends Component<ToastProps, ToastState> {
         const {
             testId,
             text,
+            autoFocus,
             action,
             onAction,
             cancelAction,
@@ -256,8 +264,6 @@ class Toast extends Component<ToastProps, ToastState> {
                       .reduce<number>((sum, height) => (sum && height ? sum + height : sum), 20 * position);
 
         const hasActions = Boolean(cancelAction || action);
-        // One id for all of them, as in production, names every toast after the first.
-        const messageId = `toast-message-${testId}`;
         const style: (CSSProperties & Record<`--${string}`, string>) | undefined = visible
             ? {
                   maxHeight: heights[position],
@@ -271,7 +277,9 @@ class Toast extends Component<ToastProps, ToastState> {
         return (
             <div
                 aria-atomic
-                aria-labelledby={hasActions ? messageId : ''}
+                aria-labelledby={hasActions ? this.messageId : ''}
+                // Production leaves it out, and an alertdialog without the focus is never read out.
+                aria-live={hasActions && !autoFocus ? 'polite' : undefined}
                 className={cn(
                     styles.toastContainer,
                     containerClassName,
@@ -301,7 +309,7 @@ class Toast extends Component<ToastProps, ToastState> {
                     ) : null}
                     <div
                         className={cn(styles.message, (hideX || fullWidth) && styles.fullWidth)}
-                        id={messageId}
+                        id={this.messageId}
                     >
                         {(type === 'success' || type === 'error') && (
                             <span className="oxobz-sr-only">{type}: </span>
@@ -395,9 +403,6 @@ class Toast extends Component<ToastProps, ToastState> {
 let hasSingleton = false;
 const mountedAreas: Toasts[] = [];
 
-/* Production's own key is the time alone, so that of several toasts sent by one
-   click only the first showed up. */
-let serial = 0;
 let resolveApi: (api: ToastsApi) => void = () => undefined;
 let apiReady = new Promise<ToastsApi>((resolve) => {
     resolveApi = resolve;
@@ -573,7 +578,7 @@ export class Toasts extends Component<ToastsProps, ToastsState> {
 
     removeToast = (index: number) => {
         this.setState((state) => {
-            const { messages } = state;
+            const messages = [...state.messages];
             messages.splice(index, 1);
             return { messages };
         });
@@ -615,6 +620,8 @@ export class Toasts extends Component<ToastsProps, ToastsState> {
             <Portal container={this.props.containerRef?.current}>
                 <div
                     className={cn(
+                        // Not a style: a Sheet knows by it that a press on a toast is not one beside the Sheet.
+                        'toast-area',
                         styles.toastArea,
                         center && styles.center,
                         messages.length > 1 && styles.multiple,

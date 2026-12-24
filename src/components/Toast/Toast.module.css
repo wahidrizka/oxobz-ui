@@ -2,7 +2,7 @@
  * Toast — CSS Module
  *
  * Source: the live stylesheet and bundle of vercel.com/geist, fetched
- * 10 Nov 2026. Production's toasts are a geistcn (Tailwind) component now;
+ * 24 Dec 2026. Production's toasts are a geistcn (Tailwind) component now;
  * the classic `toasts-module__QgOjEG` is gone. Each rule below is the
  * flattened form of the utility classes written in production's own source
  * (turbopack module 615745), and the utilities are named beside it.
@@ -18,8 +18,8 @@
 
 /* ---- Area ----
    pointer-events-auto fixed bottom-[calc(var(--geist-gap)+var(--offset-bottom))]
-   right-[var(--geist-gap)] z-[var(--ds-z-toast)] transition-all duration-400
-   ease-in-out. Production's sheet also gives `duration-400` and `ease-in-out`
+   right-[var(--geist-gap)] z-[var(--ds-z-toast)] transition-[transform,bottom]
+   duration-400 ease-in-out. Production's sheet also gives `duration-400` and `ease-in-out`
    an animation-duration and animation-timing-function. */
 .toastArea {
     pointer-events: auto;
@@ -27,16 +27,16 @@
     right: var(--oxobz-gap);
     bottom: calc(var(--oxobz-gap) + var(--offset-bottom));
     z-index: var(--ds-z-toast);
-    transition-property: all;
+    transition-property: transform, bottom;
     transition-duration: 0.4s;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     animation-duration: 0.4s;
     animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* right-[calc(50%-210px)] */
+/* right-[calc(50%-210px)], which on a phone puts the end of the card beside the screen */
 .center {
-    right: calc(50% - 210px);
+    right: max(var(--oxobz-gap), 50% - 210px);
 }
 
 /* [transform:translate3d(0,-10px,0)] — more than one toast */
@@ -45,11 +45,12 @@
 }
 
 /* ---- Card ----
-   w-[420px] absolute bottom-0 right-0 shadow-[var(--ds-shadow-menu)]
+   w-[420px] absolute bottom-0 right-0 shadow-xl ring-1 ring-gray-alpha-400
    rounded-[12px] bg-[var(--geist-background)] text-[var(--ds-gray-1000)]
    leading-[21px] p-4 opacity-0 z-[var(--ds-z-toast)]
-   max-w-[min(420px,calc(100vw-2*var(--geist-gap)))] transition-all
-   duration-[time:350ms] ease-[easing-function:cubic-bezier(0.25,0.75,0.6,0.98)]
+   max-w-[min(420px,calc(100vw-2*var(--geist-gap)))]
+   transition-[opacity,transform,max-height] duration-[time:350ms]
+   ease-[easing-function:cubic-bezier(0.25,0.75,0.6,0.98)]
    transform-[translate3d(0,100%,150px)scale(1)] */
 .toastContainer {
     box-sizing: border-box;
@@ -65,9 +66,9 @@
     line-height: 21px;
     color: var(--ds-gray-1000);
     opacity: 0;
-    box-shadow: var(--ds-shadow-menu);
+    box-shadow: 0 0 0 1px var(--ds-gray-alpha-400), var(--ds-shadow-xl);
     transform: translate3d(0, 100%, 150px) scale(1);
-    transition-property: all;
+    transition-property: opacity, transform, max-height;
     transition-duration: 0.35s;
     transition-timing-function: cubic-bezier(0.25, 0.75, 0.6, 0.98);
     animation-duration: 0.35s;
@@ -78,6 +79,13 @@
 .visible {
     opacity: 1;
     transform: none;
+}
+
+/* The ring is only there without a color. */
+.error,
+.success,
+.warning {
+    box-shadow: var(--ds-shadow-xl);
 }
 
 /* bg-[var(--ds-red-800)] text-[var(--ds-contrast-fg)] border-0 */
@@ -117,12 +125,12 @@
     overflow: hidden;
 }
 
-/* !opacity-0 !transform-[scale(0.98)] !transition-all !duration-[time:160ms]
-   !ease-[easing-function:cubic-bezier(0.6,_0.3,_0.98,_0.5)] */
+/* !opacity-0 !transform-[scale(0.98)] !transition-[opacity,transform,max-height]
+   !duration-[time:160ms] !ease-[easing-function:cubic-bezier(0.6,_0.3,_0.98,_0.5)] */
 .hiding {
     opacity: 0 !important;
     transform: scale(0.98) !important;
-    transition-property: all !important;
+    transition-property: opacity, transform, max-height !important;
     transition-duration: 0.16s !important;
     transition-timing-function: cubic-bezier(0.6, 0.3, 0.98, 0.5) !important;
     animation-duration: 0.16s !important;
@@ -144,18 +152,19 @@
     }
 }
 
-/* Hovering the area fans the stack out.
+/* Hovering the area fans the stack out. So does the keyboard here, whose focus would
+   otherwise land on a button of a toast behind, out of sight.
    group-hover/toastArea:!max-h-[var(--max-height)]
    group-hover/toastArea:![transform:translate3d(0,var(--y),var(--z))_scale(1)]
    group-hover/toastArea:after:{content-[''] absolute left-0 right-0
    top-[calc(100%+1px)] w-full h-5 bg-transparent} */
 @media (hover: hover) {
-    .toastContainer:is(:where(.toastArea):is(:hover, :focus-within) *) {
+    .toastContainer:is(:where(.toastArea):is(:hover, :has(:focus-visible)) *) {
         max-height: var(--max-height) !important;
         transform: translate3d(0, var(--y), var(--z)) scale(1) !important;
     }
 
-    .toastContainer:is(:where(.toastArea):is(:hover, :focus-within) *)::after {
+    .toastContainer:is(:where(.toastArea):is(:hover, :has(:focus-visible)) *)::after {
         content: '';
         position: absolute;
         top: calc(100% + 1px);
@@ -168,8 +177,7 @@
 }
 
 /* ---- Inside the card ----
-   max-w-full items-center justify-between text-[0.875rem] flex transition-all
-   duration-[time:400ms] ease-in-out flex-col gap-3 */
+   max-w-full items-center justify-between text-[0.875rem] flex flex-col gap-3 */
 .toast {
     display: flex;
     max-width: 100%;
@@ -178,11 +186,6 @@
     justify-content: space-between;
     gap: 0.75rem;
     font-size: 0.875rem;
-    transition-property: all;
-    transition-duration: 0.4s;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    animation-duration: 0.4s;
-    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* h-[var(--visual-height,128px)] -m-4 mb-0 w-[calc(100%+32px)] */
@@ -222,8 +225,17 @@
 
 /* group-hover/toastArea:!opacity-100 */
 @media (hover: hover) {
-    .message:is(:where(.toastArea):is(:hover, :focus-within) *) {
+    .message:is(:where(.toastArea):is(:hover, :has(:focus-visible)) *) {
         opacity: 1 !important;
+    }
+}
+
+/* What Tailwind's reset does to a link: without it the browser's blue lands on the red of an
+   error. In a layer, so that a link style of the page wins. */
+@layer base.oxobz {
+    .message a {
+        color: inherit;
+        text-decoration: inherit;
     }
 }
 
