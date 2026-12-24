@@ -48,7 +48,7 @@ Classes on `Text` and `Stack` have no effect otherwise:
 | | the text as children | `value`. Children are the field |
 | | `id` is its own | `id` is that of the field, like `htmlFor` |
 | `SearchInput` | `cmdk` moves the focus there on ⌘K | it only shows the hint |
-| `Select` | the value of the placeholder is its text | it is empty, so `required` and a state that starts with `''` work. Leave `placeholder` out when an option of your own has `value=""` |
+| `Select` | the value of the placeholder is its text | it is empty, so `required` and a state that starts with `''` work |
 | `Separator` | `decorative` | gone. It is always announced as a separator |
 | `Snippet` | `onCopy(text)` | `onCopy()` |
 | `Spinner` | `color`, a number as `size` | a `color` in CSS, one of the named sizes |

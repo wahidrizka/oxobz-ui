@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { createRef } from 'react';
+import { createRef, useState } from 'react';
 import { Select } from './Select';
 
 describe('Select', () => {
@@ -326,6 +326,24 @@ describe('Select', () => {
         expect(screen.getByRole('combobox')).toHaveDisplayValue('Pick one');
         rerender(box('a'));
         expect(screen.getByRole('combobox')).toHaveDisplayValue('Alpha');
+    });
+
+    it('leaves the empty value to an option of the page that has it, "All" for example', () => {
+        function Filter() {
+            const [value, setValue] = useState('');
+            return (
+                <Select aria-label="Status" onChange={(event) => setValue(event.target.value)} placeholder="Status" value={value}>
+                    <option value="">All</option>
+                    <option value="ready">Ready</option>
+                </Select>
+            );
+        }
+        render(<Filter />);
+        const select = screen.getByRole('combobox');
+        expect(select).toHaveDisplayValue('All');
+        fireEvent.change(select, { target: { value: 'ready' } });
+        fireEvent.change(select, { target: { value: '' } });
+        expect(select).toHaveDisplayValue('All');
     });
 
     it('does not let a form go while `required` still shows the placeholder', () => {

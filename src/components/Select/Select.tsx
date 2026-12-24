@@ -1,7 +1,9 @@
 'use client';
 
 import {
+    Children,
     forwardRef,
+    isValidElement,
     useId,
     type ReactNode,
     type SelectHTMLAttributes,
@@ -94,7 +96,15 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
         // the (disabled) placeholder option is the initially selected one.
         // It has no value of its own, as HTML wants it. On Geist its value is its text, so that
         // `required` lets it through and a state that starts empty shows the first real option.
-        const asValue = <T,>(given: T) => (placeholder != null && (given ?? placeholder) === placeholder ? '' : given);
+        // Next to an empty option of the page it is so here too, or that one could not be picked.
+        const hasEmptyOption =
+            placeholder != null &&
+            Children.toArray(children).some(
+                (child) => isValidElement<{ value?: unknown }>(child) && child.props.value === '',
+            );
+        const placeholderValue = hasEmptyOption ? placeholder : '';
+        const asValue = <T,>(given: T) =>
+            placeholder != null && (given ?? placeholder) === placeholder ? placeholderValue : given;
 
         return (
             <label
@@ -139,7 +149,7 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
                                 className={styles.placeholder}
                                 disabled
                                 label={placeholder}
-                                value=""
+                                value={placeholderValue}
                             >
                                 {placeholder}
                             </option>
