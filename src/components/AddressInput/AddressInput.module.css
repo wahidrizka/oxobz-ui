@@ -1,0 +1,155 @@
+/**
+ * AddressInput. Rules read off module 57215 (aK) of Geist's live bundle (24 Dec 2026),
+ * each with the utilities production writes beside it.
+ */
+
+/* @container flex flex-col gap-4 */
+.root {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* [&_input]:text-copy-16 [&_select]:text-copy-16, so that iOS does not zoom in on focus */
+.root input,
+.root select {
+    font-family: var(--font-geist-sans);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+}
+
+/* sm:[&_input]:text-copy-14 sm:[&_select]:text-copy-14 */
+@media (min-width: 401px) {
+    .root input,
+    .root select {
+        font-size: 14px;
+        line-height: 20px;
+    }
+}
+
+/* grid min-w-0 gap-4 grid-cols-1 */
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    min-width: 0;
+}
+
+/* @min-[320px]:grid-cols-2 */
+@container (min-width: 320px) {
+    .pair {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* ---- Country ---- */
+
+/* min-h-11 sm:min-h-0 */
+@media (max-width: 400px) {
+    .country {
+        min-height: 44px;
+    }
+}
+
+/* mt-2 */
+.countryError {
+    margin-top: 8px;
+}
+
+/* ---- Suggestions ----
+   Some class names stand twice, to win over the Combobox's own. */
+
+/* rounded-lg [--ds-popover-padding:4px] [--ds-popover-row-padding:4px_8px] [--ds-popover-row-radius:4px] */
+.list.list {
+    --ds-popover-padding: 4px;
+    --ds-popover-row-padding: 4px 8px;
+    --ds-popover-row-radius: 4px;
+
+    border-radius: 8px;
+}
+
+/* min-w-0 flex flex-col */
+.suggestion {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* text-copy-14 wrap-break-word */
+.label {
+    font-family: var(--font-geist-sans);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    overflow-wrap: break-word;
+}
+
+/* text-gray-900 wrap-break-word. The text-copy-12 that production writes here does not exist. */
+.description {
+    color: var(--ds-gray-900);
+    overflow-wrap: break-word;
+}
+
+/* m-0 flex min-h-10 items-center justify-center px-2 py-2 */
+.message.message {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 40px;
+    margin: 0;
+    padding: 8px;
+}
+
+/* hidden */
+.hidden {
+    display: none;
+}
+
+/* min-h-10 gap-2 px-2 py-2 text-copy-14 text-gray-900 flex items-center justify-center */
+.pending {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 8px;
+    color: var(--ds-gray-900);
+    font-family: var(--font-geist-sans);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* -mx-1 -mb-1 mt-1 flex justify-end rounded-b-lg border-t border-gray-400 bg-background-200
+   py-1 pr-2 pl-3 text-label-12 text-[#5e5e5e] */
+.attribution {
+    display: flex;
+    justify-content: flex-end;
+    margin: 4px -4px -4px;
+    padding: 4px 8px 4px 12px;
+    border-top: 1px solid var(--ds-gray-400);
+    border-radius: 0 0 8px 8px;
+    background-color: var(--ds-background-200);
+    color: #5e5e5e;
+    font-family: var(--font-geist-sans);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* dark:text-white */
+:global(.dark-theme) .attribution {
+    color: var(--ds-white);
+}
+
+/* ---- Message below the fields ---- */
+
+/* text-copy-13 text-gray-900 */
+.failure {
+    color: var(--ds-gray-900);
+    font-family: var(--font-geist-sans);
+    font-size: 13px;
+    line-height: 18px;
+}
