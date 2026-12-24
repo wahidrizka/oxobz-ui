@@ -1,0 +1,79 @@
+/**
+ * RelativeTimeCard. Rules read off module 57215 (iv, iw, ix, iy) of Geist's live
+ * bundle (24 Dec 2026).
+ */
+
+/* text-gray-900, beside text-label-14 */
+.brief {
+    color: var(--ds-gray-900);
+}
+
+/* flex flex-col gap-3 min-w-[300px] */
+.times {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 300px;
+}
+
+/* flex flex-col gap-3, its text tabular-nums text-[13px] text-gray-900 */
+.passed {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.passed span {
+    color: var(--ds-gray-900);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* flex flex-col gap-2 */
+.zones {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* flex items-center justify-between gap-3 */
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+/* flex items-center gap-1.5, its text text-[13px] */
+.day {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.day > span {
+    font-size: 13px;
+}
+
+/* flex items-center justify-center h-4 px-1.5 bg-gray-200 rounded-xs */
+.zone {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 16px;
+    padding-inline: 6px;
+    border-radius: 2px;
+    background-color: var(--ds-gray-200);
+}
+
+/* text-[12px] font-mono text-gray-900 */
+.zone span,
+.time {
+    color: var(--ds-gray-900);
+    font-family: var(--font-mono);
+    font-size: 12px;
+}
+
+.time {
+    font-variant-numeric: tabular-nums;
+}
