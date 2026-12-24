@@ -1,0 +1,530 @@
+/**
+ * The bar of FilterParams with its pills. Rules read off module 57215 of Geist's live
+ * bundle (24 Dec 2026), each with the utilities production writes beside it.
+ */
+
+/* min-w-0 */
+.bar {
+    min-width: 0;
+}
+
+/* ---- The row: it wraps, and on a touch screen it is one line that scrolls ---- */
+
+/* min-w-0 overflow-visible! pointer-coarse:-m-1 pointer-coarse:overflow-hidden! */
+.scroller {
+    min-width: 0;
+    overflow: visible !important;
+}
+
+/* [--scroller-fade-size:32px] [--scroller-mask:none] pointer-coarse:[--scroller-mask:initial] */
+.scrollerEdges {
+    --scroller-fade-size: 32px;
+    --scroller-mask: none;
+}
+
+/* overflow-visible! pointer-coarse:overflow-x-auto! pointer-coarse:overflow-y-clip!
+   pointer-coarse:overscroll-x-contain pointer-coarse:p-1 */
+.scrollerContent {
+    overflow: visible !important;
+}
+
+/* w-full flex-wrap gap-2 pointer-coarse:w-max pointer-coarse:min-w-full pointer-coarse:flex-nowrap */
+.pills {
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+}
+
+@media (pointer: coarse) {
+    .scroller {
+        margin: -4px;
+        overflow: hidden !important;
+    }
+
+    .scrollerEdges {
+        --scroller-mask: initial;
+    }
+
+    .scrollerContent {
+        padding: 4px;
+        overflow: auto clip !important;
+        overscroll-behavior-x: contain;
+    }
+
+    .pills {
+        flex-wrap: nowrap;
+        width: max-content;
+        min-width: 100%;
+    }
+}
+
+/* ---- A pill ---- */
+
+/* group/filter-param relative */
+.pill {
+    position: relative;
+}
+
+/* group/trigger relative rounded-[10ex] cursor-pointer ring-0! */
+.trigger,
+.readonly {
+    position: relative;
+    border-radius: 10ex;
+}
+
+.trigger {
+    padding: 0;
+    border-width: 0;
+    background-color: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+/* ring-0! : no focus ring from the page's own rules */
+.trigger,
+.trigger .body,
+.remove {
+    box-shadow: 0 0 0 0 currentcolor !important;
+}
+
+/* absolute inset-0 rounded-[10ex] outline-1 outline-offset-0 bg-background-100 outline-gray-alpha-400 */
+.background {
+    --pill-color: var(--ds-background-100);
+
+    position: absolute;
+    inset: 0;
+    border-radius: 10ex;
+    outline: 1px solid var(--ds-gray-alpha-400);
+    outline-offset: 0;
+    background-color: var(--pill-color);
+}
+
+/* dark:shadow-[0_0_0_1px_var(--ds-background-100)], and with every other color the same */
+:global(.dark-theme) .background {
+    box-shadow: 0 0 0 1px var(--pill-color);
+}
+
+/* absolute inset-0 rounded-[10ex] pointer-events-none */
+.shade,
+.solidEdge {
+    position: absolute;
+    inset: 0;
+    border-radius: 10ex;
+    pointer-events: none;
+}
+
+/* shadow-[0_1px_3px_0_rgba(0,0,0,0.04),0_0_0_1px_rgba(0,0,0,0.06)] dark:shadow-none */
+.shade {
+    box-shadow:
+        0 1px 3px 0 rgba(0, 0, 0, 0.04),
+        0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+:global(.dark-theme) .shade {
+    box-shadow: none;
+}
+
+@media (hover: hover) {
+    .trigger:hover .background {
+        --pill-color: var(--ds-gray-100);
+        outline-color: var(--ds-gray-alpha-500);
+    }
+}
+
+.trigger:focus-visible .background {
+    --pill-color: var(--ds-gray-100);
+    outline-color: var(--ds-gray-alpha-500);
+}
+
+.trigger[data-state='open'] .background {
+    --pill-color: var(--ds-gray-200);
+    outline-color: var(--ds-gray-alpha-500);
+}
+
+/* relative flex flex-row gap-1.5 items-center px-3 h-8 text-label-14 rounded-[10ex] */
+.body {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding-inline: 12px;
+    border-radius: 10ex;
+    font-family: var(--font-geist-sans);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+}
+
+/* w-[110px] justify-center */
+.isAdd .body {
+    justify-content: center;
+    width: 110px;
+}
+
+/* pr-7 */
+.isRemovable .body {
+    padding-right: 28px;
+}
+
+/* flex-none */
+.icon {
+    flex: none;
+}
+
+/* An svg is inline without Tailwind, and then stands above the text. */
+.icon svg {
+    display: block;
+}
+
+/* flex flex-row items-center gap-1 font-medium whitespace-nowrap */
+.text {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+/* w-16 text-left */
+.addLabel {
+    width: 64px;
+    text-align: left;
+}
+
+/* font-normal text-gray-800 */
+.name {
+    color: var(--ds-gray-800);
+    font-weight: 400;
+}
+
+/* text-gray-1000 */
+.option {
+    color: var(--ds-gray-1000);
+}
+
+/* absolute right-0 top-0 flex items-center justify-center size-8 text-gray-800 cursor-pointer ring-0! */
+.remove {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: transparent;
+    color: var(--ds-gray-800);
+    cursor: pointer;
+}
+
+/* before:content-[''] before:absolute before:inset-2 before:bg-gray-alpha-400 before:rounded-full
+   before:hidden hover:before:block */
+.remove::before,
+.searchClear::before {
+    content: '';
+    position: absolute;
+    inset: 8px;
+    display: none;
+    border-radius: 3.40282e38px;
+    background-color: var(--ds-gray-alpha-400);
+}
+
+/* relative */
+.removeIcon {
+    position: relative;
+}
+
+@media (hover: hover) {
+    .remove:hover {
+        color: var(--ds-gray-1000);
+    }
+
+    .remove:hover::before {
+        display: block;
+    }
+}
+
+/* ---- Between the values of a multi-select: the round end of the pill before ---- */
+
+/* relative w-3 h-8 before:content-[''] before:absolute before:-inset-y-px before:right-1 before:w-[17px]
+   before:rounded-r-[10ex] before:border before:border-l-0 before:[clip-path:inset(1px_0)]
+   before:border-gray-alpha-400 */
+.divider {
+    position: relative;
+    width: 12px;
+    height: 32px;
+}
+
+.divider::before,
+.divider::after {
+    content: '';
+    position: absolute;
+    inset-block: -1px;
+    right: 4px;
+    width: 17px;
+    border: 1px solid var(--ds-gray-alpha-400);
+    border-left-width: 0;
+    border-radius: 0 10ex 10ex 0;
+    clip-path: inset(1px 0);
+}
+
+/* after:border-[rgba(0,0,0,0.06)] dark:after:hidden */
+.divider::after {
+    border-color: rgba(0, 0, 0, 0.06);
+}
+
+:global(.dark-theme) .divider::after {
+    display: none;
+}
+
+@media (hover: hover) {
+    .trigger:hover .divider::before {
+        border-color: var(--ds-gray-alpha-500);
+    }
+}
+
+.trigger:focus-visible .divider::before,
+.trigger[data-state='open'] .divider::before {
+    border-color: var(--ds-gray-alpha-500);
+}
+
+/* ---- A suggestion: dashed, until the pointer is over it ---- */
+
+/* bg-transparent outline-dashed outline-gray-alpha-500 transition-colors duration-150 */
+.isSuggestion .background {
+    outline: 1px dashed var(--ds-gray-alpha-500);
+    background-color: transparent;
+    box-shadow: none;
+}
+
+/* outline-1 outline-offset-0 outline-solid outline-transparent transition-colors duration-150 */
+.solidEdge {
+    outline: 1px solid transparent;
+    outline-offset: 0;
+}
+
+/* opacity-80 transition-opacity duration-150 */
+.isSuggestion .name {
+    opacity: 0.8;
+    transition: opacity 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* text-gray-800 transition-colors duration-150 */
+.isSuggestion :is(.value, .option) {
+    color: var(--ds-gray-800);
+}
+
+.isSuggestion .background,
+.solidEdge,
+.isSuggestion :is(.value, .option) {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-duration: 0.15s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* before:border-dashed before:border-gray-alpha-500 */
+.isSuggestion .divider::before {
+    border-color: var(--ds-gray-alpha-500);
+    border-style: dashed;
+}
+
+.isSuggestion .divider::after {
+    content: none;
+}
+
+@media (hover: hover) {
+    .isSuggestion:hover .background {
+        outline-color: transparent;
+        background-color: var(--ds-background-100);
+    }
+
+    .isSuggestion:hover .solidEdge {
+        outline-color: var(--ds-gray-alpha-500);
+    }
+
+    .isSuggestion:hover .name {
+        opacity: 1;
+    }
+
+    .isSuggestion:hover :is(.value, .option) {
+        color: var(--ds-gray-1000);
+    }
+
+    .isSuggestion:hover .divider::before {
+        border-style: solid;
+    }
+}
+
+.isSuggestion:focus-visible .background {
+    outline-color: transparent;
+    background-color: var(--ds-background-100);
+}
+
+.isSuggestion:focus-visible .solidEdge {
+    outline-color: var(--ds-gray-alpha-500);
+}
+
+.isSuggestion:focus-visible .divider::before {
+    border-style: solid;
+}
+
+/* ---- A readonly pill ---- */
+
+/* flex size-3.5 items-center justify-center text-gray-800 */
+.noteIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    color: var(--ds-gray-800);
+}
+
+.noteIcon:focus-visible {
+    border-radius: 3.40282e38px;
+    outline: none;
+    box-shadow: var(--ds-focus-ring);
+}
+
+/* overflow-visible! */
+.hasNote {
+    overflow: visible !important;
+}
+
+/* ---- The search field ---- */
+
+/* group/filter-search relative */
+.search {
+    position: relative;
+}
+
+/* absolute left-0.5 top-0 size-8 flex items-center justify-center text-gray-800 pointer-events-none */
+.searchIcon {
+    position: absolute;
+    top: 0;
+    left: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    color: var(--ds-gray-800);
+    pointer-events: none;
+}
+
+.search:focus-within .searchIcon {
+    color: var(--ds-gray-900);
+}
+
+/* w-64 h-8 px-8 text-label-14 rounded-[10ex] outline-1 outline-offset-0 bg-background-100 outline-gray-alpha-400 */
+.searchInput {
+    width: 256px;
+    height: 32px;
+    padding: 0 32px;
+    border-width: 0;
+    border-radius: 10ex;
+    outline: 1px solid var(--ds-gray-alpha-400);
+    outline-offset: 0;
+    background-color: var(--ds-background-100);
+    color: inherit;
+    font-family: var(--font-geist-sans);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+}
+
+.searchInput::placeholder {
+    color: color-mix(in oklab, currentcolor 50%, transparent);
+    opacity: 1;
+}
+
+/* absolute right-0 top-0 size-8 flex items-center justify-center rounded-full text-gray-800 focus:text-gray-900 */
+.searchClear {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-width: 0;
+    border-radius: 3.40282e38px;
+    background-color: transparent;
+    color: var(--ds-gray-800);
+    cursor: pointer;
+}
+
+@media (hover: hover) {
+    .searchInput:hover {
+        outline-color: var(--ds-gray-alpha-500);
+    }
+
+    .searchClear:hover {
+        color: var(--ds-gray-900);
+    }
+
+    .searchClear:hover::before {
+        display: block;
+    }
+}
+
+.searchInput:focus-visible {
+    outline-color: var(--ds-gray-alpha-500);
+}
+
+.searchClear:focus {
+    color: var(--ds-gray-900);
+}
+
+.searchClear:focus-visible::before {
+    display: block;
+}
+
+/* ---- The popover ---- */
+
+/* relative z-[var(--ds-z-menu)] h-full w-full outline-none md:h-auto md:w-auto */
+.popover {
+    position: relative;
+    z-index: var(--ds-z-menu);
+    width: 100%;
+    height: 100%;
+    outline-style: none;
+}
+
+@media (min-width: 601px) {
+    .popover {
+        width: auto;
+        height: auto;
+    }
+}
+
+/* max-md:fixed max-md:inset-0 max-md:z-10000 max-md:[&>[data-radix-popper-content-wrapper]]:fixed! …:inset-0!
+   …:h-dvh! …:w-screen! …:transform-none! : a phone shows the menu over the whole screen */
+@media (max-width: 600px) {
+    .layer {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+    }
+
+    .layer > [data-radix-popper-content-wrapper] {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100dvh !important;
+        transform: none !important;
+    }
+}
+
+@media (forced-colors: active) {
+    .searchInput:focus-visible {
+        outline: 2px solid canvastext;
+        outline-offset: 2px;
+    }
+}

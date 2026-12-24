@@ -1,0 +1,436 @@
+/**
+ * The menu of FilterParams. Rules read off module 57215 of Geist's live bundle
+ * (24 Dec 2026), each with the utilities production writes beside it.
+ */
+
+/* flex h-dvh max-h-none w-screen flex-col bg-background-100 : a phone gives it the whole screen */
+.menu {
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100dvh;
+    background-color: var(--ds-background-100);
+}
+
+/* flex h-12 flex-none flex-row items-center text-label-14 md:h-10 */
+.top {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 48px;
+    font-family: var(--font-geist-sans);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* flex h-12 min-w-0 shrink cursor-pointer flex-row items-center gap-1.5 border-r border-r-gray-200
+   pl-3 pr-2 text-left text-label-14 text-gray-900 ring-0! md:h-10 */
+.back {
+    display: flex;
+    flex-shrink: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    height: 48px;
+    padding: 0 8px 0 12px;
+    border: 0 solid var(--ds-gray-200);
+    border-right-width: 1px;
+    background-color: transparent;
+    color: var(--ds-gray-900);
+    font-family: var(--font-geist-sans);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* ring-0! : no focus ring from the page's own rules */
+.back,
+.option {
+    box-shadow: 0 0 0 0 currentcolor !important;
+}
+
+/* flex-1 min-w-0 truncate */
+.backLabel {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* flex-none */
+.icon {
+    flex: none;
+}
+
+/* An svg is inline without Tailwind, and then stands above the text. */
+.icon svg,
+.arrow svg {
+    display: block;
+}
+
+/* flex h-12 min-w-0 flex-1 flex-row items-center md:h-10 md:min-w-30 */
+.field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    height: 48px;
+}
+
+/* h-12 min-w-0 flex-1 px-3 text-copy-16 outline-0! md:h-10 md:text-label-14 */
+.input {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0 12px;
+    border-width: 0;
+    border-radius: 0;
+    outline-width: 0 !important;
+    outline-style: solid !important;
+    background-color: transparent;
+    color: inherit;
+    font-family: var(--font-geist-sans);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 24px;
+}
+
+.input::placeholder {
+    color: color-mix(in oklab, currentcolor 50%, transparent);
+    opacity: 1;
+}
+
+/* grid size-12 flex-none cursor-pointer place-content-center rounded-md text-gray-900 outline-none md:hidden */
+.close {
+    display: grid;
+    flex: none;
+    place-content: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-width: 0;
+    border-radius: 6px;
+    outline-style: none;
+    background-color: transparent;
+    color: var(--ds-gray-900);
+    cursor: pointer;
+}
+
+.close:focus-visible {
+    background-color: var(--ds-gray-alpha-100);
+}
+
+/* flex-none w-full h-px bg-gray-200 border-none */
+.line {
+    flex: none;
+    width: 100%;
+    height: 1px;
+    margin: 0;
+    border-style: none;
+    background-color: var(--ds-gray-200);
+    color: inherit;
+}
+
+/* min-h-0 flex-1 overflow-y-auto */
+.calendar {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+/* flex min-h-0 flex-1 flex-col overflow-y-auto py-1 [scrollbar-width:thin] */
+.list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding-block: 4px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+/* md:material-menu md:h-auto md:w-80 md:max-h-[min(20rem,var(--radix-popover-content-available-height,20rem))] */
+@media (min-width: 601px) {
+    .menu {
+        width: 320px;
+        height: auto;
+        max-height: min(320px, var(--radix-popover-content-available-height, 320px));
+        border-radius: 12px;
+        box-shadow: var(--ds-shadow-menu);
+    }
+
+    .hasCalendar {
+        max-height: var(--radix-popover-content-available-height, calc(100dvh - 32px));
+    }
+
+    .top,
+    .back,
+    .field,
+    .input {
+        height: 40px;
+    }
+
+    .field {
+        min-width: 120px;
+    }
+
+    .input {
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    .close {
+        display: none;
+    }
+}
+
+/* ---- A line ---- */
+
+/* relative flex-none flex flex-row items-center gap-1.5 h-8 px-3 scroll-my-1 text-label-14 text-left cursor-pointer ring-0! */
+.option {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    scroll-margin-block: 4px;
+    padding: 0 12px;
+    border-width: 0;
+    border-radius: 0;
+    background-color: transparent;
+    color: inherit;
+    font-family: var(--font-geist-sans);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    text-align: left;
+    cursor: pointer;
+}
+
+/* pl-2.5 */
+.hasPrefix {
+    padding-left: 10px;
+}
+
+/* absolute inset-x-1 inset-y-0 bg-gray-alpha-100 rounded-lg pointer-events-none */
+.highlight {
+    position: absolute;
+    inset: 0 4px;
+    border-radius: 8px;
+    background-color: var(--ds-gray-alpha-100);
+    pointer-events: none;
+}
+
+/* flex-none z-10 */
+.prefix {
+    z-index: 10;
+    flex: none;
+}
+
+/* flex-none text-gray-900 */
+.filterName,
+.arrow {
+    flex: none;
+    color: var(--ds-gray-900);
+}
+
+/* flex-none text-gray-1000 */
+.check {
+    flex: none;
+    color: var(--ds-gray-1000);
+}
+
+/* relative flex-none z-10 */
+.suffix {
+    position: relative;
+    z-index: 10;
+    flex: none;
+}
+
+/* flex min-w-0 flex-1 items-center gap-1.5 */
+.text {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+/* min-w-0 truncate */
+.label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* relative z-10 inline-flex */
+.description {
+    position: relative;
+    z-index: 10;
+    display: inline-flex;
+}
+
+/* size-3.5 text-gray-700 */
+.descriptionIcon {
+    width: 14px;
+    height: 14px;
+}
+
+/* ---- A line with a checkbox ---- */
+
+/* group relative flex flex-none items-center px-1 */
+.checkOption {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding-inline: 4px;
+}
+
+/* relative z-10 flex size-8 items-center justify-center */
+.checkbox {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+}
+
+/* flex size-8 items-center! justify-center rounded p-1. Twice the class, to win over the checkbox's own. */
+.checkboxLabel.checkboxLabel {
+    display: flex;
+    align-items: center !important;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+    border-radius: 4px;
+}
+
+/* relative z-10 flex h-8 min-w-0 flex-1 items-center rounded text-left text-label-14 */
+.checkText {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    height: 32px;
+    padding: 0;
+    border-width: 0;
+    border-radius: 4px;
+    background-color: transparent;
+    color: inherit;
+    font-family: var(--font-geist-sans);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    text-align: left;
+}
+
+/* The line for all of them has no min-w-0. */
+.isAny {
+    min-width: auto;
+}
+
+/* relative z-10 mr-1.5 flex-none */
+.checkPrefix {
+    position: relative;
+    z-index: 10;
+    flex: none;
+    margin-right: 6px;
+}
+
+/* relative z-10 flex-1 */
+.checkLabel {
+    position: relative;
+    z-index: 10;
+    flex: 1;
+}
+
+/* relative z-10 ml-auto min-w-16 shrink-0 rounded-sm px-2.5 py-0.5 text-right text-xs text-gray-900
+   whitespace-nowrap opacity-0 */
+.hint {
+    position: relative;
+    z-index: 10;
+    flex-shrink: 0;
+    min-width: 64px;
+    margin-left: auto;
+    padding: 2px 10px;
+    border-radius: 4px;
+    color: var(--ds-gray-900);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: right;
+    white-space: nowrap;
+    opacity: 0;
+}
+
+@media (hover: hover) {
+    .close:hover {
+        background-color: var(--ds-gray-alpha-100);
+    }
+
+    /* group-hover:opacity-100 */
+    .checkOption:hover .hint {
+        opacity: 1;
+    }
+}
+
+/* ---- Nothing to choose from ---- */
+
+/* flex flex-row items-center h-8 px-3 text-label-14 */
+.loading,
+.empty {
+    display: flex;
+    align-items: center;
+    height: 32px;
+    padding-inline: 12px;
+    font-family: var(--font-geist-sans);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+/* gap-1.5 text-left cursor-wait ring-0! */
+.loading {
+    gap: 6px;
+    text-align: left;
+    cursor: wait;
+    box-shadow: 0 0 0 0 currentcolor;
+}
+
+/* text-gray-800 */
+.empty {
+    color: var(--ds-gray-800);
+}
+
+@media (forced-colors: active) {
+    /* geist-contrast-edge */
+    .menu {
+        outline: 1px solid canvastext;
+        outline-offset: 0;
+    }
+
+    /* geist-contrast-inset */
+    .highlight,
+    .close:focus-visible {
+        outline: 2px solid canvastext;
+        outline-offset: -2px;
+    }
+
+    .input:focus {
+        outline: 2px solid canvastext !important;
+        outline-offset: -2px !important;
+    }
+
+    .line {
+        background-color: canvastext;
+    }
+}

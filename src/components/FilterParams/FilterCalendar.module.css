@@ -1,0 +1,234 @@
+/**
+ * The calendar in the menu of FilterParams. Rules read off module 57215 of Geist's
+ * live bundle (24 Dec 2026), each with the utilities production writes beside it.
+ */
+
+/* p-3 */
+.calendar {
+    padding: 12px;
+}
+
+/* flex flex-row items-center justify-between */
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* m-0 text-[14px] font-medium text-gray-1000 */
+.month {
+    margin: 0;
+    color: var(--ds-gray-1000);
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* flex flex-row */
+.steps {
+    display: flex;
+}
+
+/* flex items-center justify-center size-6 rounded-full text-gray-700 active:bg-gray-300 cursor-pointer */
+.step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-width: 0;
+    border-radius: 3.40282e38px;
+    background-color: transparent;
+    color: var(--ds-gray-700);
+    cursor: pointer;
+}
+
+.step:active {
+    background-color: var(--ds-gray-300);
+}
+
+/* flex flex-row my-2 */
+.weekdays {
+    display: flex;
+    margin-block: 8px;
+}
+
+/* flex-1 text-center text-[0.75rem] font-normal text-gray-900 uppercase */
+.weekday {
+    flex: 1;
+    color: var(--ds-gray-900);
+    font-size: 0.75rem;
+    font-weight: 400;
+    text-align: center;
+    text-transform: uppercase;
+}
+
+/* flex flex-row my-0.5 */
+.week {
+    display: flex;
+    margin-block: 2px;
+}
+
+/* flex-1 flex justify-center size-8 p-0 */
+.cell {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+}
+
+/* bg-gray-300 first:rounded-l-[4px] last:rounded-r-[4px] */
+.inRange {
+    background-color: var(--ds-gray-300);
+}
+
+.inRange:first-child {
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px;
+}
+
+.inRange:last-child {
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
+/* The band starts and ends under the middle of a day: half of the cell is covered up.
+   relative rounded-l-[4px] before:absolute before:left-0 before:h-full before:w-1/2 before:bg-background-100 */
+.start,
+.end {
+    position: relative;
+}
+
+.start {
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px;
+}
+
+.end {
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+
+.start::before,
+.end::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    display: block;
+    width: 50%;
+    height: 100%;
+    background-color: var(--ds-background-100);
+}
+
+.start::before {
+    left: 0;
+}
+
+.end::after {
+    right: 0;
+}
+
+/* relative z-[1] block size-8 rounded-[4px] m-0 border border-transparent text-[14px] font-normal
+   text-center leading-[30px] cursor-pointer outline-none */
+.day {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    outline-style: none;
+    background-color: transparent;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 30px;
+    text-align: center;
+    cursor: pointer;
+}
+
+/* text-gray-900 */
+.weekend {
+    color: var(--ds-gray-900);
+}
+
+/* text-gray-700 */
+.outside {
+    color: var(--ds-gray-700);
+}
+
+@media (hover: hover) {
+    .step:hover,
+    .day:hover {
+        color: var(--ds-gray-1000);
+    }
+
+    .day:hover {
+        border-color: var(--ds-gray-alpha-500);
+    }
+}
+
+/* bg-blue-900 text-background-100! */
+.today {
+    background-color: var(--ds-blue-900);
+    color: var(--ds-background-100) !important;
+}
+
+/* bg-gray-1000 text-background-100! */
+.edge {
+    background-color: var(--ds-gray-1000);
+    color: var(--ds-background-100) !important;
+}
+
+/* shadow-[0_0_0_1px_var(--ds-background-100),_0_0_0_2.5px_var(--ds-gray-1000)] */
+.current {
+    box-shadow:
+        0 0 0 1px var(--ds-background-100),
+        0 0 0 2.5px var(--ds-gray-1000);
+}
+
+/* disabled:cursor-not-allowed disabled:opacity-40 */
+.day:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+/* mt-3 -mx-3 px-3 pt-3 border-t border-gray-200 */
+.footer {
+    margin: 12px -12px 0;
+    padding: 12px 12px 0;
+    border: 0 solid var(--ds-gray-200);
+    border-top-width: 1px;
+}
+
+@media (forced-colors: active) {
+    .day {
+        border-color: canvas;
+    }
+
+    .inRange .day {
+        text-decoration-line: underline;
+    }
+
+    .today {
+        font-weight: 700;
+    }
+
+    .edge {
+        border-color: canvastext;
+    }
+
+    .day:disabled {
+        color: graytext;
+    }
+
+    .current {
+        outline: 2px solid canvastext;
+        outline-offset: -2px;
+    }
+}
