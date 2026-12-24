@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Drawer } from '@base-ui/react';
 import { cn } from '../../utils/cn';
+import { useDialogContainer } from '../../utils/dialog-context';
 import { useSight } from '../../utils/phase';
 import { useScrollLock } from '../../utils/scroll-lock';
 import { useLayoutEffect } from '../../utils/use-layout-effect';
@@ -28,6 +29,7 @@ export interface CalendarDrawerProps {
  */
 export function CalendarDrawer({ open, onClose, title, variant, children }: CalendarDrawerProps) {
     useScrollLock(open);
+    const sheet = useDialogContainer(open);
 
     // Noted before the grid takes the focus, or closing would hand it back to a day that is gone.
     const opener = useRef<HTMLElement | null>(null);
@@ -43,8 +45,9 @@ export function CalendarDrawer({ open, onClose, title, variant, children }: Cale
                 if (!next) onClose();
             }}
         >
-            <Drawer.Portal>
-                <Drawer.Backdrop className={styles.drawerBackdrop} />
+            <Drawer.Portal container={sheet}>
+                {/* In another drawer Base UI leaves it out, and a tap beside this one closes both. */}
+                <Drawer.Backdrop className={styles.drawerBackdrop} forceRender />
                 <Drawer.Viewport className={styles.drawerViewport}>
                     <Drawer.Popup
                         className={styles.drawer}

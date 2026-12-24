@@ -233,7 +233,7 @@
 }
 
 @media (hover: hover) {
-    .triggerGroup:hover > .clearButton {
+    .triggerGroup:hover > .clearButton:where(:enabled) {
         color: var(--ds-gray-1000) !important;
     }
 }
@@ -319,15 +319,15 @@
 }
 
 @media (hover: hover) {
-    .comboboxInput:hover,
-    .comboboxButton:hover {
+    .comboboxInput:where(:enabled):hover,
+    .comboboxButton:where(:enabled):hover {
         z-index: 10;
         background-color: var(--ds-gray-100);
         cursor: pointer;
     }
 
-    :where(.calendar:not(.joined)) .comboboxInput:hover,
-    :where(.calendar:not(.joined)) .comboboxButton:hover {
+    :where(.calendar:not(.joined)) .comboboxInput:where(:enabled):hover,
+    :where(.calendar:not(.joined)) .comboboxButton:where(:enabled):hover {
         box-shadow: 0 0 0 1px var(--ds-gray-alpha-500);
     }
 }
@@ -336,6 +336,12 @@
 .comboboxButton:focus {
     z-index: 10;
     box-shadow: var(--ds-focus-border);
+}
+
+.comboboxInput:disabled,
+.comboboxButton:disabled,
+.clearButton:disabled {
+    cursor: not-allowed;
 }
 
 /* ---- Corners and paddings per layout ---- */
@@ -812,70 +818,9 @@
     margin-top: 4px;
 }
 
-.timezone {
-    position: relative;
-    display: flex;
-    align-items: center;
-    color: var(--accents-5);
-}
-
+/* The Select has a color of its own, which production overrides the same way. */
 .timezoneSelect {
-    appearance: none;
-    width: 100%;
-    height: 32px;
-    padding: 0 36px 0 12px;
-    overflow: hidden;
-    border: 0 none var(--ds-gray-200);
-    border-radius: 6px;
-    background: var(--ds-background-100);
-    box-shadow: 0 0 0 1px transparent;
-    color: var(--ds-gray-800);
-    font-size: 14px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    cursor: pointer;
-    transition-property: box-shadow, color;
-    transition-duration: 0.2s;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-@media (hover: hover) {
-    .timezoneSelect:hover {
-        box-shadow: 0 0 0 1px var(--ds-gray-alpha-500);
-    }
-}
-
-.timezoneSelect:focus {
-    outline-style: none;
-    box-shadow: var(--ds-focus-border);
-}
-
-@media (max-width: 400px) {
-    .timezoneSelect {
-        font-size: 16px;
-        line-height: 24px;
-    }
-}
-
-.timezoneOption {
-    color: var(--ds-gray-1000);
-}
-
-.timezoneChevron {
-    position: absolute;
-    right: 12px;
-    display: inline-flex;
-    color: var(--ds-gray-700);
-    pointer-events: none;
-    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
-    transition-duration: 0.15s;
-    transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
-}
-
-@media (hover: hover) {
-    .timezone:hover > .timezoneChevron {
-        color: var(--oxobz-foreground);
-    }
+    color: var(--ds-gray-800) !important;
 }
 
 .pinnedTimezone {
@@ -910,6 +855,16 @@
     display: flex;
     align-items: flex-end;
     pointer-events: none;
+}
+
+/* Over another drawer it only catches the taps, and does not darken it. */
+.drawerBackdrop:has(+ .drawerViewport > [data-nested]) {
+    z-index: calc(var(--ds-z-modal) + 1);
+    background-color: transparent;
+}
+
+.drawerViewport:has(> [data-nested]) {
+    z-index: calc(var(--ds-z-modal) + 1);
 }
 
 .drawer {
@@ -1099,15 +1054,13 @@
     .comboboxInput,
     .comboboxButton,
     .presetPopover,
-    .popover,
-    .timezoneSelect {
+    .popover {
         outline: 1px solid CanvasText;
         outline-offset: 0;
     }
 
     .comboboxInput:focus,
-    .comboboxButton:focus-visible,
-    .timezoneSelect:focus {
+    .comboboxButton:focus-visible {
         outline: 2px solid CanvasText;
         outline-offset: 2px;
     }

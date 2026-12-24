@@ -2,10 +2,10 @@
 
 import { useId, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { DateTime } from 'luxon';
-import { ChevronDown } from '@oxobz/icons';
 import { Button } from '../Button';
 import { Input } from '../Input';
 import { Label } from '../Label';
+import { Select } from '../Select';
 import { startOf, type RangeValue } from './calendar-dates';
 import styles from './Calendar.module.css';
 
@@ -111,7 +111,6 @@ export function CalendarInputs({
     showTimeInput,
     pinnedTimezone,
 }: CalendarInputsProps) {
-    const selectId = useId();
     const [timezone, setTimezone] = useState(() => pinnedTimezone ?? localTimezone());
     const read = (zone: string): Record<`${Side}${Part}`, string> => ({
         startDate: formatDate(startValue, zone),
@@ -121,6 +120,8 @@ export function CalendarInputs({
     });
     const [fields, setFields] = useState(() => read(timezone));
     const [errors, setErrors] = useState<Errors>({});
+    const id = useId();
+    const errorId = (side: Side) => `${id}-${side}`;
 
     const edit = (side: Side, part: Part, text: string) => {
         setFields((previous) => ({ ...previous, [`${side}${part}`]: text }));
@@ -177,7 +178,7 @@ export function CalendarInputs({
 
     // Production names the fields after ids that are nowhere in the page. Not copied.
     const field = (side: Side, part: Part, failed: boolean) => ({
-        'aria-describedby': failed ? `${selectId}-${side}` : undefined,
+        'aria-describedby': failed ? errorId(side) : undefined,
         'aria-label': `${side === 'start' ? 'Start' : 'End'} ${part.toLowerCase()}`,
         size: 'small' as const,
         value: fields[`${side}${part}`],
@@ -189,7 +190,6 @@ export function CalendarInputs({
         },
     });
 
-    const errorId = (side: Side) => `${selectId}-${side}`;
     const header = (side: Side, label: string) => {
         const error =
             errors[`${side}OutOfRange`] ?? errors[`${side}Date`] ?? errors[`${side}Time`];
@@ -234,32 +234,21 @@ export function CalendarInputs({
             {pinnedTimezone ? (
                 <span className={styles.pinnedTimezone}>{timezoneName(pinnedTimezone)}</span>
             ) : (
-                /* Production's Select in its `ghost` type, which our Select does not have. */
-                <label data-version="v1" htmlFor={selectId} style={{ width: '100%' }}>
-                    <div className={styles.timezone} data-oxobz-select="" data-version="v1">
-                        <select
-                            aria-invalid="false"
-                            aria-label="Timezone"
-                            className={styles.timezoneSelect}
-                            id={selectId}
-                            onChange={(event) => {
-                                setTimezone(event.target.value);
-                                setFields(read(event.target.value));
-                            }}
-                            value={timezone}
-                        >
-                            <option className={styles.timezoneOption} value="UTC">
-                                UTC
-                            </option>
-                            <option className={styles.timezoneOption} value={localTimezone()}>
-                                {`Local (${timezoneName(localTimezone())})`}
-                            </option>
-                        </select>
-                        <span className={styles.timezoneChevron}>
-                            <ChevronDown className={styles.icon} />
-                        </span>
-                    </div>
-                </label>
+                <Select
+                    aria-label="Timezone"
+                    onChange={(event) => {
+                        setTimezone(event.target.value);
+                        setFields(read(event.target.value));
+                    }}
+                    selectClassName={styles.timezoneSelect}
+                    size="small"
+                    type="ghost"
+                    value={timezone}
+                    width="100%"
+                >
+                    <option value="UTC">UTC</option>
+                    <option value={localTimezone()}>{`Local (${timezoneName(localTimezone())})`}</option>
+                </Select>
             )}
         </div>
     );

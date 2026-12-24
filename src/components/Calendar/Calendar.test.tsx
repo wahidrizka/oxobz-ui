@@ -2,6 +2,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef, useState } from 'react';
 import { I18nProvider } from 'react-aria';
+import { DialogContext } from '../../utils/dialog-context';
+import { DisabledContext } from '../../utils/disabled-context';
+import { Drawer } from '../Drawer';
 import { Calendar, type CalendarProps } from './Calendar';
 import {
     formatRangeLabel,
@@ -386,6 +389,21 @@ describe('Calendar', () => {
         expect(dialog()).toHaveAttribute('data-side', 'bottom');
     });
 
+    it('opens in the modal Sheet around it, which takes the focus back from anywhere else', () => {
+        const portalContainer = { current: document.body.appendChild(document.createElement('div')) };
+        render(
+            <DialogContext.Provider value={{ portalContainer }}>
+                <Page presets={PRESETS} />
+            </DialogContext.Provider>,
+        );
+        fireEvent.click(trigger());
+        expect(portalContainer.current).toContainElement(dialog());
+        fireEvent.click(trigger());
+        fireEvent.click(combobox());
+        expect(portalContainer.current).toContainElement(screen.getByRole('listbox'));
+        portalContainer.current.remove();
+    });
+
     it('takes a size and a placeholder state', () => {
         const { rerender } = render(<Calendar />);
         const root = find('[data-oxobz-calendar]');
@@ -397,12 +415,28 @@ describe('Calendar', () => {
         expect(skeleton.className).toContain('show');
     });
 
-    it('disables the trigger', () => {
+    it('is out of use altogether when disabled, by itself or by the fieldset around it', () => {
         const onChange = vi.fn();
-        render(<Calendar disabled onChange={onChange} value={days(december(10))} />);
-        expect(trigger()).toBeDisabled();
-        fireEvent.keyDown(trigger(), { key: '[' });
-        expect(onChange).not.toHaveBeenCalled();
+        const calendar = (disabled?: boolean) => (
+            <Calendar
+                allowClear
+                disabled={disabled}
+                onChange={onChange}
+                presets={PRESETS}
+                value={days(december(10))}
+            />
+        );
+        const expectDisabled = () => {
+            expect(trigger()).toBeDisabled();
+            expect(combobox()).toBeDisabled();
+            expect(screen.getByLabelText('Clear input value')).toBeDisabled();
+            fireEvent.keyDown(trigger(), { key: '[' });
+            expect(onChange).not.toHaveBeenCalled();
+        };
+        const { rerender } = render(calendar(true));
+        expectDisabled();
+        rerender(<DisabledContext.Provider value={true}>{calendar()}</DisabledContext.Provider>);
+        expectDisabled();
     });
 
     it('moves the range with the bracket keys, but not while typing', () => {
@@ -947,14 +981,26 @@ describe('Calendar presets', () => {
         expect(trigger()).toHaveTextContent('Dec 21 - 24');
     });
 
-    it('starts on the preset of presetIndex and keeps showing its name', () => {
+    it('starts on the preset of presetIndex, until another one is picked', () => {
         render(<Page presetIndex={1} presets={PRESETS} />);
         expect(combobox().value).toBe('Last 7 Days');
         expect(trigger()).toHaveTextContent('Dec 17 - 24');
         fireEvent.click(combobox());
         fireEvent.click(screen.getByText('Last 3 Days'));
         expect(trigger()).toHaveTextContent('Dec 21 - 24');
+        expect(combobox().value).toBe('Last 3 Days');
+    });
+
+    it('shows the name of the preset that the page goes to after a pick', () => {
+        const { rerender } = render(<Calendar presets={PRESETS} />);
+        fireEvent.click(combobox());
+        fireEvent.click(screen.getByText('Last 7 Days'));
+        rerender(<Calendar presets={PRESETS} value={days(december(17), december(24))} />);
         expect(combobox().value).toBe('Last 7 Days');
+        rerender(<Calendar presets={PRESETS} value={days(december(21), december(24))} />);
+        expect(combobox().value).toBe('Last 3 Days');
+        rerender(<Calendar presets={PRESETS} value={days(december(1))} />);
+        expect(combobox().value).toBe('Select Period');
     });
 
     it('falls back to "Select Period" for a range from the grid', () => {
@@ -1078,12 +1124,49 @@ describe('Calendar on a phone', () => {
         expect(button).toHaveTextContent('Dec 10 - 14');
     });
 
+    it('opens in the modal Sheet around it', async () => {
+        const portalContainer = { current: document.body.appendChild(document.createElement('div')) };
+        render(
+            <DialogContext.Provider value={{ portalContainer }}>
+                <Page />
+            </DialogContext.Provider>,
+        );
+        fireEvent.click(screen.getByText('Select Date Range'));
+        expect(portalContainer.current).toContainElement(await screen.findByRole('dialog'));
+        portalContainer.current.remove();
+    });
+
+    it('is all that closes with a tap beside it, in a drawer of the page', async () => {
+        const onDismiss = vi.fn();
+        render(
+            <Drawer onDismiss={onDismiss} show>
+                <Page />
+            </Drawer>,
+        );
+        fireEvent.click(screen.getByText('Select Date Range'));
+        const dates = await screen.findByRole('dialog', { name: 'Select Date Range' });
+        // Base UI listens a moment later.
+        await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+        const beside = find('.drawerBackdrop');
+        fireEvent.pointerDown(beside);
+        fireEvent.mouseDown(beside);
+        fireEvent.mouseUp(beside);
+        fireEvent.click(beside);
+        await waitFor(() => expect(dates).not.toBeInTheDocument());
+        expect(onDismiss).not.toHaveBeenCalled();
+    });
+
     it('names the drawer after the single mode and tells about the click', async () => {
         const onClick = vi.fn();
         render(<Page onClick={onClick} selectionMode="single" />);
         fireEvent.click(screen.getByText('Select Date'));
         expect(onClick).toHaveBeenCalledOnce();
         expect(await screen.findByRole('dialog', { name: 'Select Date' })).toBeInTheDocument();
+    });
+
+    it('has no way to the presets when it is disabled', () => {
+        render(<Calendar disabled presets={PRESETS} />);
+        expect(screen.getByRole('button', { name: 'Select Period' })).toBeDisabled();
     });
 
     it('opens the presets in a drawer of their own', async () => {

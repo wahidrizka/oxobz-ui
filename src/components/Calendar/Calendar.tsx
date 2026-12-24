@@ -13,6 +13,8 @@ import * as Popover from '@radix-ui/react-popover';
 import { useLocale } from 'react-aria';
 import { Calendar as CalendarIcon, Cross } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { useDialogContainer } from '../../utils/dialog-context';
+import { useDisabled } from '../../utils/disabled-context';
 import { useHydrating } from '../../utils/use-hydrating';
 import { useIsMobile } from '../../utils/use-is-mobile';
 import { Button, type ButtonProps } from '../Button';
@@ -72,7 +74,7 @@ export interface CalendarProps
 
     /** Trigger size. Default `"medium"`. */
     size?: CalendarSize;
-    /** Disable the trigger. */
+    /** Neither the dates nor the presets can be changed. */
     disabled?: boolean;
     /** Show a loading placeholder over the trigger. Default `false`. */
     skeleton?: boolean;
@@ -164,7 +166,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
             onChange,
             selectionMode = 'range',
             size = 'medium',
-            disabled = false,
+            disabled: disabledProp = false,
             skeleton = false,
             minValue,
             maxValue,
@@ -196,6 +198,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
         },
         ref,
     ) => {
+        const disabled = useDisabled() || disabledProp;
         const isMobile = useIsMobile();
         const isHydrating = useHydrating();
         const weekStart = weekStartOf(useLocale().locale);
@@ -205,6 +208,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
         // Compact without the trigger leaves a preset box with the full look.
         const isCompactBox = compact && !hideDateButton;
         const [isOpen, setOpen] = useState(defaultOpen);
+        const sheet = useDialogContainer(isOpen);
 
         const allPresets = listPresets(presets);
         const defaultPreset =
@@ -397,6 +401,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
                                 aria-label="Clear input value"
                                 className={styles.clearButton}
                                 data-clear-button="true"
+                                disabled={disabled}
                                 onClick={(event) => {
                                     // This button goes away. An open preset list keeps the focus in its box.
                                     if (!box.isOpen) {
@@ -413,7 +418,8 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
                         ) : null}
                     </div>
                 </Skeleton>
-                <Popover.Portal>
+                {/* On Geist it lies outside a modal Sheet, too, where the keyboard cannot get to it. */}
+                <Popover.Portal container={sheet}>
                     <Popover.Content
                         align={popoverAlignment}
                         aria-label={prompt}
@@ -473,6 +479,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
                     <PresetCombobox
                         box={box}
                         compact={isCompactBox}
+                        disabled={disabled}
                         fillsRow={isCompactBox && width === '100%'}
                         isMobile={isMobile}
                         minValue={minValue}

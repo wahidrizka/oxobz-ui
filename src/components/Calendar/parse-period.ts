@@ -85,22 +85,41 @@ const parser = casual.clone();
 parser.parsers.push(unixTime, shorthand);
 parser.refiners.push(wholeDays);
 
+export interface ReadPeriodOptions {
+    /** The text must hold nothing else. */
+    isAll?: boolean;
+    now?: Date;
+    /** For a clock other than the visitor's own: the moment at which that one shows the same. */
+    toMoment?: (date: Date) => Date;
+}
+
 /**
- * Typed period text as a range, or `null` when it cannot be read. Ported from
+ * Typed period text as two moments, or `null` when it cannot be read. Ported from
  * the live bundle, with one exception: "1/1 - 1/2" is one of the examples under
  * the field, but chrono takes its middle for the hours 1 to 1. With names of
  * months it reads well.
  */
-export function parsePeriod(text: string): RangeValue<Date> | null {
-    const named = text.replace(/^(\d+\/\d+) - (\d+\/\d+)$/, (_, from: string, to: string) =>
+export function readPeriod(
+    text: string,
+    { isAll = false, now, toMoment = (date) => date }: ReadPeriodOptions = {},
+): RangeValue<Date> | null {
+    const named = text.replace(/^(\d+\/\d+) ?- ?(\d+\/\d+)$/, (_, from: string, to: string) =>
         [from, to].map((day) => DateTime.fromFormat(day, 'M/d').toFormat('LLL d')).join(' - '),
     );
-    const results = parser.parse(named);
+    const results = parser.parse(named, now);
     // Of two readings production takes the last, more than two are too many.
     const result = results[results.length - 1];
-    if (!result?.end || results.length > 2) return null;
-    const range = { start: result.start.date(), end: result.end.date() };
-    return /\d+[dw]|\d+\s*(?:day|week|month)/i.test(text)
+    if (!result?.end || results.length > 2 || (isAll && result.text !== named)) return null;
+    const [start, end] = [result.start, result.end].map((part) =>
+        part.isCertain('timezoneOffset') ? part.date() : toMoment(part.date()),
+    );
+    return { start, end };
+}
+
+/** A typed period as the Calendar takes it: in whole days, unless it is one of hours or minutes. */
+export function parsePeriod(text: string): RangeValue<Date> | null {
+    const range = readPeriod(text);
+    return range && /\d+[dw]|\d+\s*(?:day|week|month)/i.test(text)
         ? { start: startOf(range.start, 'day'), end: endOf(range.end, 'day') }
         : range;
 }

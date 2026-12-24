@@ -6,6 +6,7 @@ import { Command } from 'cmdk';
 import { useFocusRing } from 'react-aria';
 import { ChevronDown, ChevronUp, Clock, LockClosed, MagnifyingGlass } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { useDialogContainer } from '../../utils/dialog-context';
 import { CalendarDrawer } from './CalendarDrawer';
 import { startOf, type RangeValue } from './calendar-dates';
 import { parsePeriod } from './parse-period';
@@ -106,20 +107,22 @@ function suggest(typed: string, presetTexts: string[]): string[] {
 /* ------------------------------------------------------------------ */
 
 /**
- * Key of the preset that starts and ends in the same minutes as the range. One
- * without an end is recognised by its start alone.
+ * The presets that start and end in the same minutes as the range. One without
+ * an end is recognised by its start alone.
  */
-export function matchPreset(
-    presets: CalendarPresets | undefined,
-    range: RangeValue<Date>,
-): string | null {
+function matchPresets(presets: CalendarPresets | undefined, range: RangeValue<Date>): KeyedPreset[] {
     const minute = (date: Date) => +startOf(date, 'minute');
-    const match = listPresets(presets).find(
+    return listPresets(presets).filter(
         ({ start, end }) =>
             minute(start) === minute(range.start) && (!end || minute(end) === minute(range.end)),
     );
-    return match?.key ?? null;
 }
+
+/** Key of the preset that the range is. */
+export const matchPreset = (
+    presets: CalendarPresets | undefined,
+    range: RangeValue<Date>,
+): string | null => matchPresets(presets, range)[0]?.key ?? null;
 
 const sameRange = (a: RangeValue<Date> | null, b: RangeValue<Date> | null): boolean =>
     a?.start.getTime() === b?.start.getTime() && a?.end.getTime() === b?.end.getTime();
@@ -156,18 +159,22 @@ export function usePresetBox({
     const focusProps: HTMLAttributes<HTMLInputElement> = ring.focusProps;
     const { isFocused } = ring;
 
-    // Production writes the label of the default preset back whenever it gets a
-    // new object for it. With `presetIndex` that is on every render, so the box
-    // keeps showing it whatever range is chosen later.
+    // Production does this on every render. With `presetIndex` the box then keeps
+    // the name of that preset, whichever one is picked. Not copied.
+    const defaultText = defaultPreset?.text;
     useEffect(() => {
-        if (defaultPreset?.text && !isDirty) setText(defaultPreset.text);
-    }, [defaultPreset, isDirty]);
+        if (defaultText) setText(defaultText);
+    }, [defaultText]);
 
-    // A range that came from neither a preset nor this box, e.g. from the grid.
     const { value } = calendar;
-    const isCustom = !(value && matchPreset(presets, value)) && !sameRange(value, lastRange);
-    const shown = isDirty ? typed : text;
-    const inputValue = !isCustom || isDirty || typed || disabled ? shown : PLACEHOLDER;
+    const names = value ? matchPresets(presets, value).map((preset) => preset.text) : [];
+    // Without a name when the range came from neither a preset nor this box, e.g. from the grid.
+    let inputValue = disabled ? text : PLACEHOLDER;
+    if (isDirty) inputValue = typed;
+    else if (sameRange(value, lastRange) || names.includes(text)) inputValue = text;
+    // The page or the bracket keys went to another preset. Production keeps the old name.
+    // As there, the box shows none before anything was picked in it.
+    else if (names.length > 0) inputValue = text && names[0];
 
     return {
         text,
@@ -301,6 +308,7 @@ export interface PresetComboboxProps extends Pick<PresetListProps, 'minValue' | 
     box: PresetBox;
     presets: CalendarPresets;
     compact: boolean;
+    disabled: boolean;
     /** Compact layout while the trigger is the wide one: only the chevron is left. */
     minimized: boolean;
     /** Compact layout that is as wide as its parent. */
@@ -322,6 +330,7 @@ export function PresetCombobox({
     box,
     presets,
     compact,
+    disabled,
     minimized,
     fillsRow,
     small,
@@ -331,6 +340,7 @@ export function PresetCombobox({
     onLockedClick,
 }: PresetComboboxProps) {
     const inputRef = useRef<HTMLInputElement>(null);
+    const sheet = useDialogContainer(box.isOpen);
     const isFilled = box.inputValue !== '' && box.inputValue !== PLACEHOLDER;
     const minimizedWidth = small ? 'var(--ds-size-small)' : 'var(--ds-size-medium)';
     const byKeyboard = useRef(false);
@@ -365,6 +375,7 @@ export function PresetCombobox({
                 >
                     <button
                         className={cn(styles.comboboxButton, isFilled && styles.comboboxFilled)}
+                        disabled={disabled}
                         onClick={() => box.setOpen(true)}
                         style={{
                             textAlign: 'left',
@@ -442,6 +453,8 @@ export function PresetCombobox({
                                 )}
                                 data-error={box.hasError}
                                 data-testid="calendar/combobox-input"
+                                /* Production leaves the box and the clear button in use. */
+                                disabled={disabled}
                                 onMouseDown={() => {
                                     setTimeout(() => inputRef.current?.select());
                                 }}
@@ -463,7 +476,7 @@ export function PresetCombobox({
                         {icons}
                     </div>
                 </Popover.Anchor>
-                <Popover.Portal>
+                <Popover.Portal container={sheet}>
                     <Popover.Content
                         align="start"
                         aria-label={PLACEHOLDER}
