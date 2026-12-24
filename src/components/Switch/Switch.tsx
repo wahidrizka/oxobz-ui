@@ -1,116 +1,129 @@
 'use client';
 
 import {
+    Children,
+    cloneElement,
     createContext,
     forwardRef,
+    isValidElement,
     useContext,
+    type CSSProperties,
     type HTMLAttributes,
     type InputHTMLAttributes,
+    type MouseEventHandler,
     type ReactNode,
 } from 'react';
 import { useObjectRef } from 'react-aria';
 import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
 import { useResetValue } from '../../utils/use-reset-value';
 import styles from './Switch.module.css';
 
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
-
+/** Height: 32, 36 (default) or 40 pixels. */
 export type SwitchSize = 'small' | 'medium' | 'large';
 
-/* ------------------------------------------------------------------ */
-/*  Context                                                            */
-/* ------------------------------------------------------------------ */
-
-interface SwitchContextValue {
-    /** Radio group name shared by every Switch.Control */
-    name?: string;
-    /** Size inherited by every Switch.Control */
-    size: SwitchSize;
-}
-
-const SwitchContext = createContext<SwitchContextValue | null>(null);
-
-function useSwitchContext() {
-    return useContext(SwitchContext);
-}
-
-/* ------------------------------------------------------------------ */
-/*  Switch.Control                                                     */
-/* ------------------------------------------------------------------ */
+const SwitchNameContext = createContext<string | undefined>(undefined);
+SwitchNameContext.displayName = 'SwitchNameContext';
 
 export interface SwitchControlProps
-    extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'children'> {
-    /**
-     * Text label of the option. Always provide one — for icon-only
-     * controls it is rendered as sr-only text for screen readers.
-     */
-    label?: string;
+    extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'children' | 'onClick'> {
+    /** Text of the option. Next to an `icon` only screen readers get it: always give one. */
+    label?: ReactNode;
 
-    /** Icon rendered instead of the visible text label */
+    /** Takes the place of the text. Its `size` is set by the control. */
     icon?: ReactNode;
 
-    /** Size override for this control (defaults to the Switch size) */
+    /** Set by the Switch around it, on every control that is a direct child. */
     size?: SwitchSize;
+
+    /** Background while selected. Set by the Switch around it, like `size`. @default 'var(--ds-gray-100)' */
+    checkedColor?: string;
+
+    /** Makes the option a link. Then `checked` marks the current one, and there is no radio. */
+    href?: string;
+
+    onClick?: MouseEventHandler<HTMLInputElement | HTMLAnchorElement>;
+
+    /** Class for the visible part of the option. `className` is for the `<label>` around it. */
+    innerDivClassName?: string;
 }
 
-/**
- * A single option inside a Switch (radio semantics).
- *
- * Rendered DOM (Geist production structure):
- * ```html
- * <label class="container" data-disabled="false">
- *   <input class="oxobz-sr-only input" type="radio" value="..." name="..." />
- *   <div class="control text">Source</div>
- * </label>
- * ```
- */
+/** One option of a Switch. */
 const SwitchControl = forwardRef<HTMLInputElement, SwitchControlProps>(
     (
         {
+            checked,
+            checkedColor = 'var(--ds-gray-100)',
             className,
-            disabled,
+            disabled: disabledProp,
+            href,
             icon,
+            innerDivClassName,
             label,
-            name: nameProp,
-            size: sizeProp,
+            name,
+            onClick,
+            size,
             ...rest
         },
         ref,
     ) => {
-        const ctx = useSwitchContext();
-
-        const size = sizeProp ?? ctx?.size ?? 'medium';
-        const name = nameProp ?? ctx?.name;
-        const isIconOnly = icon != null;
+        const groupName = useContext(SwitchNameContext);
+        // On Geist a disabled Fieldset leaves it on: the keyboard still changes it.
+        const disabled = useDisabled() || disabledProp;
         const inputRef = useObjectRef(ref);
-        useResetValue(inputRef, rest.checked);
+        useResetValue(inputRef, checked);
+
+        const look = cn(
+            styles.control,
+            icon ? styles.icon : styles.text,
+            size && size !== 'medium' && styles[size],
+            checked && styles.checked,
+            disabled && styles.disabled,
+        );
+        const style: CSSProperties & Record<`--${string}`, string> = { '--switch-checked-color': checkedColor };
+        const content = icon ? (
+            <>
+                {isValidElement<{ size?: number }>(icon)
+                    ? cloneElement(icon, { size: size === 'large' ? 20 : 16 })
+                    : icon}
+                <span className="oxobz-sr-only">{label}</span>
+            </>
+        ) : (
+            label
+        );
+
+        if (href !== undefined) {
+            return disabled ? (
+                <span className={cn('text-copy-14', look, className)} style={style}>
+                    {content}
+                </span>
+            ) : (
+                <a
+                    aria-current={checked || undefined}
+                    className={cn(look, className)}
+                    href={href}
+                    onClick={onClick}
+                    style={style}
+                >
+                    {content}
+                </a>
+            );
+        }
 
         return (
-            <label
-                className={cn(styles.container, className)}
-                data-disabled={disabled ? 'true' : 'false'}
-            >
+            <label className={cn(styles.container, className)} data-disabled={disabled ? 'true' : 'false'}>
                 <input
                     {...rest}
+                    checked={checked}
                     className={cn('oxobz-sr-only', styles.input)}
                     disabled={disabled}
-                    name={name}
+                    name={name ?? groupName}
+                    onClick={onClick}
                     ref={inputRef}
                     type="radio"
                 />
-                <div
-                    className={cn(
-                        styles.control,
-                        isIconOnly ? styles.icon : styles.text,
-                        size !== 'medium' && styles[size],
-                    )}
-                >
-                    {isIconOnly ? icon : label}
-                    {isIconOnly && (
-                        <span className="oxobz-sr-only">{label}</span>
-                    )}
+                <div className={cn(look, innerDivClassName)} style={style}>
+                    {content}
                 </div>
             </label>
         );
@@ -119,75 +132,55 @@ const SwitchControl = forwardRef<HTMLInputElement, SwitchControlProps>(
 
 SwitchControl.displayName = 'Switch.Control';
 
-/* ------------------------------------------------------------------ */
-/*  Switch (root)                                                      */
-/* ------------------------------------------------------------------ */
-
 export interface SwitchProps extends HTMLAttributes<HTMLDivElement> {
-    /**
-     * Name grouping the underlying radios. Without it, more than one
-     * option can appear selected at once (matches Geist behaviour).
-     */
+    /** Groups the options. Without it more than one can be selected at once. */
     name?: string;
 
-    /** Size of the switch and (by default) all of its controls */
+    /** @default 'medium' */
     size?: SwitchSize;
 
-    /** Children — should contain Switch.Control elements */
-    children?: ReactNode;
+    /** Background of the selected option. @default 'var(--ds-gray-100)' */
+    checkedColor?: string;
 
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
+    /** Leaves out the line around the switch. */
+    hideBorder?: boolean;
+
+    /** The SwitchControls, each of them directly or in a Tooltip. */
+    children?: ReactNode;
 }
 
-/**
- * Segmented control to choose between a set of mutually exclusive
- * options (radio semantics). For a boolean on/off setting use Toggle.
- *
- * Rendered DOM (Geist production structure):
- * ```html
- * <div class="switch" data-oxobz-switch="" data-version="v1">
- *   {children}
- * </div>
- * ```
- */
+/** A choice between two or three views. For a setting that is on or off use `Toggle`. */
 const SwitchRoot = forwardRef<HTMLDivElement, SwitchProps>(
-    (
-        {
-            children,
-            className,
-            name,
-            size = 'medium',
-            'data-version': dataVersion = 'v1',
-            ...rest
-        },
-        ref,
-    ) => {
-        return (
-            <SwitchContext.Provider value={{ name, size }}>
-                <div
-                    {...rest}
-                    className={cn(
-                        styles.switch,
-                        size !== 'medium' && styles[size],
-                        className,
-                    )}
-                    data-oxobz-switch=""
-                    data-version={dataVersion}
-                    ref={ref}
-                >
-                    {children}
-                </div>
-            </SwitchContext.Provider>
-        );
-    },
+    ({ checkedColor, children, className, hideBorder, name, size, ...rest }, ref) => (
+        // Geist gives the name to its direct children only. In a Tooltip two options could then be
+        // selected at once.
+        <SwitchNameContext.Provider value={name}>
+            <div
+                className={cn(
+                    styles.switch,
+                    !hideBorder && styles.bordered,
+                    size && size !== 'medium' && styles[size],
+                    className,
+                )}
+                {...rest}
+                ref={ref}
+            >
+                {Children.map(children, (child) =>
+                    isValidElement<SwitchControlProps>(child)
+                        ? cloneElement(child, {
+                              name: name ?? child.props.name,
+                              size,
+                              // React complains about this one on the element of a Tooltip, even when it is undefined.
+                              ...(checkedColor !== child.props.checkedColor && { checkedColor }),
+                          })
+                        : child,
+                )}
+            </div>
+        </SwitchNameContext.Provider>
+    ),
 );
 
 SwitchRoot.displayName = 'Switch';
-
-/* ------------------------------------------------------------------ */
-/*  Compound export                                                    */
-/* ------------------------------------------------------------------ */
 
 const Switch = Object.assign(SwitchRoot, {
     Control: SwitchControl,

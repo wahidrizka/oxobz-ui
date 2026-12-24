@@ -1,117 +1,68 @@
 /**
- * Switch — CSS Module (segmented control, radio semantics)
- *
- * Production sources:
- * - _nextstatic/chunks/b4b9d0dd5348b0c3.css
- *   Modules: switch-module__idkRsq (root) + switch-control-module__WvDOda (control)
- * - _nextstatic/component-inspect-element/switch.html
- *   Current production DOM uses Tailwind arbitrary-value classes; where the
- *   snapshot and the (older) chunk modules disagree, the snapshot values win:
- *   checked radius 4px (6px large, was 2px/4px), icon padding medium 8px 8px
- *   (was 6px 12px), transition-colors 150ms (was color .15s only).
- *
- * No .dark-theme override exists in production — all colors are semantic
- * --ds-* tokens that flip with the theme automatically.
+ * Switch. Rules read off modules 789476 and 468605 of Geist's live bundle (24 Dec 2026), where they are
+ * Tailwind utilities.
  */
 
-/* ---- Root (switch-module __switch) ---- */
 .switch {
-    background: var(--ds-background-100);
-    height: var(--ds-size-medium);
-    padding: 4px;
-    box-shadow: 0 0 0 1px var(--ds-gray-alpha-400);
-    border-radius: 6px;
     display: flex;
+    height: var(--ds-size-medium);
+    padding: 0.25rem;
+    border-radius: 6px;
+    background-color: var(--ds-background-100);
 }
 
 .switch.small {
-    height: var(--ds-size-small);
+    height: 2rem;
 }
 
 .switch.large {
-    border-radius: 8px;
     height: var(--ds-size-large);
+    border-radius: 8px;
 }
 
-/* ---- Control container (switch-control-module __container) ---- */
+/* As in Radio.module.css: without it the page jumps when the switch is in a box that scrolls. */
+.switch:focus-within {
+    position: relative;
+}
+
+/* Twice the class, to win from the height of a Tooltip around an option. */
+.switch.switch > * {
+    height: 100%;
+}
+
+.bordered {
+    box-shadow: 0 0 0 1px var(--ds-gray-alpha-400);
+}
+
+/* ---- Option ---- */
+
 .container {
+    display: flex;
     flex: 1;
     align-self: stretch;
-    display: flex;
 }
 
 .container[data-disabled='true'] {
     cursor: not-allowed;
 }
 
-/* ---- Control content (switch-control-module __control) ---- */
 .control {
-    /* Set inline on the content div in production; kept here so consumers
-       can still override the checked pill color contextually. */
-    --switch-checked-color: var(--ds-gray-100);
-
-    color: var(--ds-gray-900);
-    cursor: pointer;
+    display: flex;
     flex: 1;
     justify-content: center;
     align-items: center;
-    display: flex;
-    /* Snapshot: transition-colors duration-150 (Tailwind v4) */
-    transition-property: color, background-color, border-color,
-        text-decoration-color, fill, stroke;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    color: var(--ds-gray-900);
+    text-decoration-line: none;
+    cursor: pointer;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
     transition-duration: 0.15s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ---- Hover (Tailwind v4 hover variant is gated on hover-capable input) ---- */
-@media (hover: hover) {
-    .control:hover {
-        color: var(--ds-gray-1000);
-    }
-}
-
-/* ---- Focus ---- */
-.control:focus-visible {
-    outline: 0;
-    box-shadow: var(--ds-focus-ring);
-}
-
-.input:focus-visible+.control {
-    box-shadow: var(--ds-focus-ring);
-}
-
-/* ---- Checked (peer-checked) ---- */
-.input:checked+.control {
-    color: var(--ds-gray-1000);
-    background: var(--switch-checked-color);
-    border-radius: 4px;
-}
-
-.input:checked+.control.large {
-    border-radius: 6px;
-}
-
-/* ---- Disabled (peer-disabled; after checked so text color wins) ---- */
-.input:disabled+.control {
-    color: var(--ds-gray-800);
-    cursor: not-allowed;
-    pointer-events: none;
-}
-
-.input:disabled+.control>* {
-    cursor: not-allowed;
-}
-
-/* ---- Text label (switch-control-module __text) ---- */
 .text {
     padding: 0 12px;
     font-size: 14px;
     font-weight: 500;
-    text-decoration: none;
-}
-
-.text.small {
-    padding: 0 12px;
 }
 
 .text.large {
@@ -119,36 +70,68 @@
     font-size: 16px;
 }
 
-/* ---- Icon-only (switch-control-module __icon) ---- */
 .icon {
-    padding: 8px 8px;
-}
-
-.icon.small {
-    padding: 4px 8px;
+    padding: 8px;
 }
 
 .icon.large {
-    padding: 12px 12px;
+    padding: 12px;
 }
 
-/* Production renders the icon at 16px (small/medium) and 20px (large)
-   via svg attributes; enforced here via CSS for identical output. */
-.icon svg {
-    width: 16px;
-    height: 16px;
+.disabled {
+    pointer-events: none;
 }
 
-.icon.large svg {
-    width: 20px;
-    height: 20px;
+/* ---- Selected ---- */
+
+/* A link. The radio below has rounder corners. */
+.checked {
+    border-radius: 2px;
+    color: var(--ds-gray-1000);
+    background-color: var(--switch-checked-color);
 }
+
+.checked.large {
+    border-radius: 4px;
+}
+
+.input:checked + .control {
+    border-radius: 4px;
+    color: var(--ds-gray-1000);
+    background-color: var(--switch-checked-color);
+}
+
+.input:checked + .large {
+    border-radius: 6px;
+}
+
+.input:disabled + .control {
+    color: var(--ds-gray-800);
+}
+
+@media (hover: hover) {
+    .control:hover {
+        color: var(--ds-gray-1000);
+    }
+}
+
+.control:focus-visible,
+.input:focus-visible + .control {
+    box-shadow: var(--ds-focus-ring);
+}
+
+.control:focus-visible {
+    outline-style: solid;
+    outline-width: 0;
+}
+
+/* ---- High contrast ---- */
 
 @media (forced-colors: active) {
-    .switch,
+    .bordered,
+    .checked,
     .input:checked + .control {
         outline: 1px solid CanvasText;
-        outline-offset: 0;
     }
 
     .control:focus-visible,
