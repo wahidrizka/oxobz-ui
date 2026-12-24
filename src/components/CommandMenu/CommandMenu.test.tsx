@@ -107,6 +107,44 @@ describe('CommandMenu', () => {
         expect(labels()).toEqual(['Turbo', 'Checkbox', 'Code Block', 'Badge']);
     });
 
+    it('puts everything back as it was written once the field is empty again', () => {
+        const item = (name: string, disabled = false) => (
+            <CommandMenuItem callback={() => {}} disabled={disabled}>
+                {name}
+            </CommandMenuItem>
+        );
+        render(
+            <CommandMenu open setOpen={() => {}}>
+                <CommandMenuInput placeholder="Search..." />
+                <CommandMenuList>
+                    {item('Toggle theme')}
+                    <CommandMenuDivider />
+                    <CommandMenuGroup heading="One">
+                        {item('Beta')}
+                        {item('Bravo', true)}
+                        {item('Badge')}
+                    </CommandMenuGroup>
+                    <CommandMenuDivider />
+                    <CommandMenuGroup heading="Two">{item('Turbo')}</CommandMenuGroup>
+                    {item('Last')}
+                </CommandMenuList>
+            </CommandMenu>,
+        );
+        const order = () =>
+            [...document.querySelectorAll('[cmdk-item], [cmdk-separator], [cmdk-group-heading]')].map(
+                (part) => part.textContent || '---',
+            );
+        const written = ['Toggle theme', '---', 'One', 'Beta', 'Bravo', 'Badge', '---', 'Two', 'Turbo', 'Last'];
+        expect(order()).toEqual(written);
+        for (const typed of [['b', 'ba'], ['t', 'tu', 't'], ['zzz']]) {
+            typed.forEach(type);
+            expect(order()).not.toEqual(written);
+            type('');
+            expect(order()).toEqual(written);
+            expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Toggle theme');
+        }
+    });
+
     it('quotes the query when nothing matches', async () => {
         render(<Harness />);
         type('zzzq');

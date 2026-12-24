@@ -3,6 +3,7 @@
 import {
     createContext,
     forwardRef,
+    Fragment,
     useContext,
     useEffect,
     useLayoutEffect,
@@ -139,16 +140,27 @@ CommandMenuInput.displayName = 'CommandMenuInput';
 export function CommandMenuList({ children }: { children?: ReactNode }) {
     const query = useQuery();
     const listRef = useRef<HTMLDivElement>(null);
-    const groupsRef = useRef<Element[] | null>(null);
+    const writtenRef = useRef<Element[]>([]);
+
+    // A search moves the elements themselves, and cmdk never moves them back. Made anew once the
+    // field is empty again, they are in the order they were written in.
+    const [made, setMade] = useState({ query, times: 0 });
+    if (made.query !== query) setMade({ query, times: query ? made.times : made.times + 1 });
 
     /*
-     * Searching puts the group with the best match first; an empty field puts
-     * them back. cmdk means to do this too, but 1.1.1 looks its groups up by the
-     * wrong attribute. It has to happen before cmdk selects the first item, which
-     * it does in the layout effect of its root.
+     * Searching puts the group with the best match first. cmdk means to do this
+     * too, but 1.1.1 looks its groups up by the wrong attribute. It has to happen
+     * before cmdk selects the first item, which it does in the layout effect of
+     * its root.
      */
     useLayoutEffect(() => {
-        const groups = (groupsRef.current ??= [...(listRef.current?.querySelectorAll('[cmdk-group]') ?? [])]);
+        const box = listRef.current?.querySelector('[cmdk-list-sizer]');
+        if (!box) return;
+        if (!query) {
+            writtenRef.current = [...box.children];
+            return;
+        }
+
         const best = (group: Element) =>
             Math.max(
                 0,
@@ -156,8 +168,10 @@ export function CommandMenuList({ children }: { children?: ReactNode }) {
                     defaultFilter(item.getAttribute('data-value') ?? '', query),
                 ),
             );
-        const ordered = query ? [...groups].sort((a, b) => best(b) - best(a)) : groups;
-        ordered.forEach((group) => group.parentElement?.append(group));
+        const groups = [...new Set([...writtenRef.current, ...box.children])].filter(
+            (child) => child.parentElement === box && child.hasAttribute('cmdk-group'),
+        );
+        box.append(...groups.sort((a, b) => best(b) - best(a)));
     }, [query]);
 
     useEffect(() => {
@@ -174,7 +188,7 @@ export function CommandMenuList({ children }: { children?: ReactNode }) {
                     No results found for <span className={styles.emptyQuery}>&quot;{query}&quot;</span>.
                 </p>
             </Command.Empty>
-            {children}
+            <Fragment key={made.times}>{children}</Fragment>
         </Command.List>
     );
 }

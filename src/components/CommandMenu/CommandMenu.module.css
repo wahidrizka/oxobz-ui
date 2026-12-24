@@ -135,6 +135,7 @@
     border-radius: 4px;
     background: var(--ds-background-100);
     box-shadow: var(--ds-shadow-border);
+    color: inherit;
     font-size: 12px;
     line-height: 16px;
     cursor: pointer;
@@ -220,6 +221,12 @@
 
 .item:focus {
     background: var(--ds-gray-alpha-100);
+}
+
+/* On Geist it looks like any other item. */
+.item[aria-disabled='true'] {
+    color: var(--ds-gray-700);
+    cursor: not-allowed;
 }
 
 .itemPrefix {
