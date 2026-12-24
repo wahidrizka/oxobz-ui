@@ -10,8 +10,8 @@ export { cn } from './utils/cn';
 export type { Size, ColorVariant, BaseComponentProps } from './utils/types';
 
 // Components — Verified ✅
-export { Badge } from './components/Badge';
-export type { BadgeProps, BadgeVariant, BadgeSize, BadgeContrast } from './components/Badge';
+export { Badge, badgeVariants } from './components/Badge';
+export type { BadgeProps, BadgeVariantsOptions, BadgeVariant, BadgeSize, BadgeContrast } from './components/Badge';
 
 export { Avatar, AvatarGroup, AvatarWithIcon, GitHubAvatar, GitLabAvatar, BitbucketAvatar } from './components/Avatar';
 export type { AvatarProps, AvatarGroupProps, AvatarWithIconProps, GitAvatarProps } from './components/Avatar';

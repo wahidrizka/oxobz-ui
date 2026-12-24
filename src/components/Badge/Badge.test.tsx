@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { Badge } from './Badge';
+import { Badge, badgeVariants } from './Badge';
 
 describe('Badge', () => {
     it('renders with children', () => {
@@ -185,5 +185,60 @@ describe('Badge', () => {
         const ref = { current: null } as React.RefObject<HTMLDivElement | null>;
         render(<Badge ref={ref}>ref test</Badge>);
         expect(ref.current).toBeInstanceOf(HTMLDivElement);
+    });
+
+    it('marks the label span with data-slot="badge-label"', () => {
+        render(<Badge>label</Badge>);
+        expect(screen.getByText('label')).toHaveAttribute('data-slot', 'badge-label');
+    });
+
+    it('keeps data-glyph on a custom icon wrapper and places it before the label', () => {
+        render(<Badge icon={<span data-glyph="circular" data-testid="wrapper" />}>label</Badge>);
+        const wrapper = screen.getByTestId('wrapper');
+        expect(wrapper).toHaveAttribute('data-glyph', 'circular');
+        expect(wrapper).toHaveAttribute('data-slot', 'icon');
+        expect(wrapper.nextElementSibling).toHaveAttribute('data-slot', 'badge-label');
+    });
+
+    it('drops the label span and turns into a circle when there are no children', () => {
+        const { container } = render(<Badge icon={<svg />} title="Protected" />);
+        expect(container.firstElementChild?.className).toContain('iconOnly');
+        expect(container.querySelector('[data-slot="badge-label"]')).toBeNull();
+    });
+
+
+    // ── asChild, numerical and badgeVariants ──
+
+    it('asChild puts the badge on its child and ignores the icon', () => {
+        const { container } = render(
+            <Badge asChild variant="pill" className="extra" icon={<svg data-testid="icon" />}>
+                <a href="/plan" className="own">
+                    Pro
+                </a>
+            </Badge>,
+        );
+        const root = container.firstElementChild;
+        expect(root?.tagName).toBe('A');
+        expect(root).toHaveAttribute('href', '/plan');
+        for (const name of ['badge', 'pill', 'extra', 'own']) expect(root).toHaveClass(name);
+        expect(screen.queryByTestId('icon')).toBeNull();
+        expect(root?.innerHTML).toBe('Pro');
+    });
+
+    it('numerical adds its minimum-width class', () => {
+        const { container } = render(<Badge numerical>7</Badge>);
+        expect(container.firstElementChild).toHaveClass('numerical');
+    });
+
+    it('badgeVariants returns the classes a Badge would have', () => {
+        expect(badgeVariants().split(' ')).toEqual(expect.arrayContaining(['badge', 'gray', 'md']));
+        const { container } = render(
+            <Badge variant="blue" size="lg" contrast="low">
+                x
+            </Badge>,
+        );
+        expect(container.firstElementChild?.className).toBe(
+            badgeVariants({ variant: 'blue', size: 'lg', contrast: 'low' }),
+        );
     });
 });
