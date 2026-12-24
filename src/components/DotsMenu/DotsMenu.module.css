@@ -1,0 +1,47 @@
+/**
+ * DotsMenu. Rules read off module 57215 (dl) of Geist's live bundle (24 Dec 2026),
+ * each with the utilities production writes beside it.
+ */
+
+/* flex shrink-0 [&>span]:shrink-0 */
+.button {
+    flex-shrink: 0;
+}
+
+.button > span {
+    flex-shrink: 0;
+}
+
+/* aria-expanded:bg-gray-alpha-100. Twice the class, to win over the button's own. */
+.button.button[aria-expanded='true'] {
+    background-color: var(--ds-gray-alpha-100);
+}
+
+/* relative flex items-center */
+.dots {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+/* size-4 inline-flex shrink-0 cursor-pointer items-center justify-center text-[var(--ds-gray-1000)] */
+.icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--ds-gray-1000);
+    cursor: pointer;
+}
+
+/* cursor-not-allowed around, pointer-events-none text-[var(--accents-3)] within */
+.disabled {
+    cursor: not-allowed;
+}
+
+.disabled .icon {
+    color: var(--accents-3);
+    pointer-events: none;
+}
