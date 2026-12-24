@@ -1,6 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { createRef } from 'react';
+import { createRef, StrictMode } from 'react';
 import { JsonView, makeJsonViewHighlightPattern, type JsonValue } from './JsonView';
 
 const sampleData: JsonValue = {
@@ -231,6 +231,32 @@ describe('JsonView', () => {
         expect(root).toHaveAttribute('id', 'json-1');
         expect(root).toHaveAttribute('aria-hidden', 'true');
         expect(root).toHaveStyle({ marginTop: '4px' });
+    });
+
+    it('leaves the focus where it is when it mounts, also in StrictMode', () => {
+        render(
+            <StrictMode>
+                <JsonView data={sampleData} />
+            </StrictMode>,
+        );
+        expect(document.body).toHaveFocus();
+    });
+
+    it('leaves the focus in a field next to it when new data comes in', () => {
+        const page = (id: number) => (
+            <>
+                <input aria-label="Name" />
+                <JsonView data={{ id, tags: ['a'] }} defaultExpandDepth={2} />
+            </>
+        );
+        const { rerender } = render(page(1));
+        const tree = screen.getByRole('tree');
+        tree.querySelector<HTMLElement>('[tabindex="0"]')!.focus();
+        fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+        expect(tree).toContainElement(document.activeElement as HTMLElement);
+        screen.getByRole('textbox').focus();
+        rerender(page(2));
+        expect(screen.getByRole('textbox')).toHaveFocus();
     });
 
     // ── displayName ──

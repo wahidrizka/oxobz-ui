@@ -64,7 +64,7 @@ export interface JsonViewProps extends HTMLAttributes<HTMLSpanElement> {
 /**
  * Builds the `highlightPattern` prop from a list of search terms. Matches
  * are case-insensitive substrings (e.g. `"request"` matches inside
- * `"requestId"`), mirroring the `<mark>` spans in json-view.html.
+ * `"requestId"`).
  */
 export function makeJsonViewHighlightPattern(terms: string[]): RegExp {
     const escaped = terms
@@ -478,7 +478,6 @@ const JsonView = forwardRef<HTMLSpanElement, JsonViewProps>(
         const [focusedPath, setFocusedPath] = useState<string>(ROOT_PATH);
         const nodeRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
         const isFirstRender = useRef(true);
-        const isFirstFocusEffect = useRef(true);
 
         // Recompute default expand state when the data itself (or the requested
         // depth) changes — the lazy useState initializer only runs once.
@@ -498,14 +497,11 @@ const JsonView = forwardRef<HTMLSpanElement, JsonViewProps>(
         // update has committed. Doing this synchronously inside the keydown/
         // click handler (before React re-renders) fires a nested native
         // "focus" event mid-render and drops the pending update — deferring
-        // to an effect keyed on `focusedPath` sidesteps that entirely. Skips
-        // the very first render so mounting never steals page focus.
+        // to an effect keyed on `focusedPath` sidesteps that entirely. Only while
+        // the focus is in the tree: mounting and new data change the path as well.
         useEffect(() => {
-            if (isFirstFocusEffect.current) {
-                isFirstFocusEffect.current = false;
-                return;
-            }
-            nodeRefs.current.get(focusedPath)?.focus();
+            const node = nodeRefs.current.get(focusedPath);
+            if (node?.closest('[role="tree"]')?.contains(document.activeElement)) node.focus();
         }, [focusedPath]);
 
         const toggleNode = useCallback((path: string) => {
