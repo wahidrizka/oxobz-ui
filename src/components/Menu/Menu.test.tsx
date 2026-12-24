@@ -59,6 +59,18 @@ describe('Menu', () => {
         expect(menu).toHaveAttribute('data-state', 'open');
     });
 
+    it('opens at once and takes the focus, even when a frame comes before the list', () => {
+        const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
+            run(0);
+            return 0;
+        });
+        renderMenu();
+        open();
+        expect(screen.getByRole('menu')).toHaveFocus();
+        expect(screen.getByRole('menu')).not.toHaveAttribute('style');
+        frame.mockRestore();
+    });
+
     it('toggles closed on a second trigger click (deferred unmount: data-state flips to closed)', () => {
         renderMenu();
         open();

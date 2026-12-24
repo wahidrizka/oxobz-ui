@@ -12,16 +12,7 @@
  *   -row-radius): _nextstatic/chunks/20v_289ahbeyd.css and
  *   _nextstatic/chunks/3qv8jvk0udmxc.css (geistcn Tailwind v4 utilities —
  *   both chunks agree). Added to oxobz-ui/src/tokens/spacing.css.
- * - Exit animation: production also plays
- *   `data-[state='closed']:animate-fade-popover-out` (chunk
- *   `2dd69db0a79ce415.css`) — a plain opacity fade
- *   (`@keyframes fade-out{0%{opacity:1}to{opacity:0}}`) using the existing
- *   `--ds-motion-popover-duration` / `--ds-motion-popover-timing` tokens.
- *   NOT implemented here: the shared Menu popover (Menu.tsx /
- *   Menu.module.css) unmounts immediately on close and exposes no hook to
- *   defer that unmount for an exit transition. That gap belongs to Menu
- *   (already documented in its own header) and is out of scope for this
- *   SplitButton-only pass.
+ * - Opening and fading out: in Menu.module.css, the same on both pages.
  *
  * The two buttons and the popover already get their variant / size / hover /
  * focus / motion styling from Button.module.css and Menu.module.css — this
@@ -136,10 +127,8 @@
 /* `bottom-start` re-alignment: shift the menu left by the primary button's
    measured width (--split-button-menu-offset, set in SplitButton.tsx) so it
    visually spans the whole joined pair instead of just the narrow toggle
-   trigger. Uses the standalone `translate` property (not `transform`) so it
-   composes independently of Menu's own `transform: scale(...)` enter
-   animation. Matches production's `md:` gate exactly (omitted below it —
-   see Menu.module.css's own mobile bottom-sheet handling). */
+   trigger. Matches production's `md:` gate exactly (omitted below it — see
+   Menu.module.css's own mobile bottom-sheet handling). */
 @media (min-width: 601px) {
     .menuOffsetStart {
         translate: var(--split-button-menu-offset) 0;

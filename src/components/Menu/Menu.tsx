@@ -16,11 +16,12 @@ import {
     type MouseEventHandler,
     type MutableRefObject,
     type ReactNode,
-    type Ref,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { mergeRefs } from 'react-aria';
 import { ChevronDown, LockClosed } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { useLayoutEffect } from '../../utils/use-layout-effect';
 import { Button, type ButtonProps } from '../Button';
 import styles from './Menu.module.css';
 
@@ -30,21 +31,12 @@ import styles from './Menu.module.css';
 
 /** Gap between the trigger and the popover, in px. */
 const POPOVER_GAP = 8;
-/** Closed-state scale for the popover enter animation. */
-const POPOVER_SCALE = 0.96;
 /**
- * Duration (ms) the popover stays mounted after closing, so the exit fade
- * (`data-state="closed"` -> `fadePopoverOut`, Menu.module.css) has time to
- * play before the panel is actually removed. Mirrors
- * `--ds-motion-popover-duration` (200ms, motion.css) plus a small margin, the
- * same "JS timer matching a CSS duration" approach `Feedback` already uses
- * for its own popover (`POPOVER_EXIT_MS`) — deliberately not a real
- * `animationend` listener: jsdom has no `AnimationEvent` implementation, so
- * a CSS-animation completion event can't be dispatched in tests at all (only
- * `TransitionEvent` exists there), making a timer the only mechanism that is
- * reliable in both real browsers and this test environment.
+ * How long the popover stays in the page after closing (ms): the fade of
+ * `data-state="closed"` (150ms, Menu.module.css) and a frame or two. A timer,
+ * because jsdom has no `AnimationEvent` that could end it in the tests.
  */
-const POPOVER_EXIT_FALLBACK_MS = 250;
+const POPOVER_EXIT_FALLBACK_MS = 180;
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -53,7 +45,7 @@ const POPOVER_EXIT_FALLBACK_MS = 250;
 /**
  * Popover placement relative to the trigger. Mirrors the Geist `position`
  * prop; the popover auto-flips vertically when it would overflow the viewport.
- * Default = `bottom-start` (matches the snapshot `data-popper-placement`).
+ * Default = `bottom-start`.
  */
 export type MenuPosition =
     | 'top'
@@ -83,17 +75,6 @@ export type MenuPosition =
 function prefersReducedMotion(): boolean {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-/** Merge several refs into a single ref callback. */
-function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): (node: T | null) => void {
-    return (node: T | null) => {
-        for (const r of refs) {
-            if (!r) continue;
-            if (typeof r === 'function') r(node);
-            else (r as MutableRefObject<T | null>).current = node;
-        }
-    };
 }
 
 /** Compute viewport (position: fixed) coordinates for the popover. */
@@ -409,7 +390,6 @@ const Menu = forwardRef<HTMLUListElement, MenuProps>(
         const ctx = useMenuContext('Menu');
         const listRef = useRef<HTMLUListElement | null>(null);
         const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-        const [visible, setVisible] = useState(false);
         const [activeId, setActiveId] = useState<string | null>(null);
         // Deferred-unmount gate — see the lifecycle note above.
         const [mounted, setMounted] = useState(false);
@@ -418,15 +398,8 @@ const Menu = forwardRef<HTMLUListElement, MenuProps>(
             listRef.current = node;
         });
 
-        // Enter animation (opacity + scale). Reset when closed.
         useEffect(() => {
-            if (!ctx.open) {
-                setVisible(false);
-                setActiveId(null);
-                return;
-            }
-            const raf = requestAnimationFrame(() => setVisible(true));
-            return () => cancelAnimationFrame(raf);
+            if (!ctx.open) setActiveId(null);
         }, [ctx.open]);
 
         // Mount immediately on open. On close, keep the popover mounted long
@@ -459,7 +432,8 @@ const Menu = forwardRef<HTMLUListElement, MenuProps>(
         // the popover then renders `position: fixed` at the viewport's
         // top-left corner instead of anchored under the trigger. Adding
         // `mounted` here makes the effect re-run once the list node exists.
-        useEffect(() => {
+        // A layout effect, or a slow machine shows it in that corner for one frame.
+        useLayoutEffect(() => {
             if (!ctx.open || !mounted) return;
             const trigger = ctx.triggerRef.current;
             const list = listRef.current;
@@ -467,12 +441,13 @@ const Menu = forwardRef<HTMLUListElement, MenuProps>(
             setCoords(computePosition(ctx.position, trigger.getBoundingClientRect(), list.getBoundingClientRect()));
         }, [ctx.open, mounted, ctx.position, width]);
 
-        // Move focus to the list on open so key events are captured.
+        // Move focus to the list on open so key events are captured. Waits for `mounted`
+        // as well: the first frame after a click comes before the list is in the page.
         useEffect(() => {
-            if (!ctx.open) return;
+            if (!ctx.open || !mounted) return;
             const raf = requestAnimationFrame(() => listRef.current?.focus());
             return () => cancelAnimationFrame(raf);
-        }, [ctx.open]);
+        }, [ctx.open, mounted]);
 
         const highlight = useCallback((el: HTMLElement | null) => {
             const list = listRef.current;
@@ -556,12 +531,7 @@ const Menu = forwardRef<HTMLUListElement, MenuProps>(
                     data-version="v1"
                     data-state={ctx.open ? 'open' : 'closed'}
                     className={cn(styles.menu, className)}
-                    style={{
-                        width: width !== undefined ? `${width}px` : undefined,
-                        opacity: visible ? 1 : 0,
-                        transform: `scale(${visible ? 1 : POPOVER_SCALE})`,
-                        ...style,
-                    }}
+                    style={{ width: width !== undefined ? `${width}px` : undefined, ...style }}
                     onKeyDown={handleKeyDown}
                 >
                     {children}
@@ -596,8 +566,8 @@ export interface MenuItemProps extends Omit<HTMLAttributes<HTMLElement>, 'prefix
 
 /**
  * MenuItem — a single row. Renders `<li role="menuitem">` by default, or
- * `<li role="none"><a role="menuitem"></a></li>` when `href` is provided (per
- * the snapshot). Activating a non-disabled item closes the menu.
+ * `<li role="none"><a role="menuitem"></a></li>` when `href` is provided.
+ * Activating a non-disabled item closes the menu.
  */
 const MenuItem = forwardRef<HTMLLIElement, MenuItemProps>(
     (
@@ -737,9 +707,8 @@ export interface MenuLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEleme
 }
 
 /**
- * MenuLink — a link row. Structure matches the snapshot link item
- * (`<li role="none"><a role="menuitem"></a></li>`). Forwards the ref to the
- * anchor.
+ * MenuLink — a link row, `<li role="none"><a role="menuitem"></a></li>`.
+ * Forwards the ref to the anchor.
  */
 const MenuLink = forwardRef<HTMLAnchorElement, MenuLinkProps>(
     ({ type, prefix, suffix, disabled = false, href, className, children, onClick, style, ...rest }, ref) => {
