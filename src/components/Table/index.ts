@@ -6,10 +6,11 @@ export {
     TableHeader,
     TableRow,
     TableHead,
-    TableBody,
     TableCell,
+    TableCellLink,
     TableFooter,
 } from './Table';
+export { TableBody } from './TableBody';
 
 export type {
     TableRootProps,
@@ -19,7 +20,8 @@ export type {
     TableHeaderProps,
     TableRowProps,
     TableHeadProps,
-    TableBodyProps,
     TableCellProps,
+    TableCellLinkProps,
     TableFooterProps,
 } from './Table';
+export type { TableBodyProps } from './TableBody';

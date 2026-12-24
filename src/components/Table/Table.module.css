@@ -1,70 +1,46 @@
 /**
- * Table — CSS Module
- *
- * Source: `_nextstatic/component-inspect-element/table.html` — geistcn
- * Tailwind snapshot (source of truth), all 6 documented examples (Basic,
- * Striped, Bordered, Interactive, Full Featured, Virtualized). No
- * `[data-slot]`-scoped rule exists in `_nextstatic/chunks/` for this
- * component (geistcn ships Table as plain Tailwind utilities, not a CSS
- * module) — every declaration below is a literal translation of the
- * Tailwind classes captured in the snapshot, cross-checked against the
- * resolved utility values in chunk 20v_289ahbeyd.css / 3qv8jvk0udmxc.css
- * (Tailwind v4 utilities: `--text-sm`, `--font-weight-medium`,
- * `.rounded-sm`, `.transition-colors`, `.px-2`, `.h-3`, ...).
- *
- * Not implemented (documented, not fabricated):
- * - `virtualize` on TableBody has no distinguishing Tailwind class anywhere
- *   in the snapshot — Geist's production render windows thousands of rows
- *   with dynamic-height spacer `<tr>`s, which is pure runtime/JS behavior,
- *   not CSS. A live scroll-interaction capture of the "Virtualized Table"
- *   example (not a static DOM snapshot) would be needed to derive the
- *   exact windowing algorithm. See {@link TableBodyProps.virtualize}.
- * - No sortable-header, sticky-header, or checkbox-selection example is
- *   present in table.html (the "Behavior" prose recommends composing a
- *   plain `<button>` inside TableHead for sorting, and a Checkbox inside
- *   TableCell/TableHead for selection — both already supported structurally
- *   below via the `:has([role="checkbox"])` / last-column rules, with no
- *   dedicated Table prop in production to replicate).
+ * Table. Rules read off module 957420 of Geist's live bundle (24 Dec 2026), each
+ * with the utilities production writes beside it.
  */
 
-/* ---- TableRoot (table-root) ---- */
+/* ---- TableRoot: relative w-full overflow-x-auto ---- */
 .root {
     position: relative;
     width: 100%;
     overflow-x: auto;
 }
 
-/* ---- Table (table) ---- */
+/* ---- Table: text-sm text-gray-900 w-full caption-bottom ---- */
 .table {
+    /* In a variable, because Lightning CSS writes a calc() here as 1.42857: a fraction of
+       a pixel too low for every line. */
+    --table-line-height: calc(1.25 / 0.875);
+
     width: 100%;
     /* Without these a page that has no Tailwind reset draws no lines on the rows. */
     border-collapse: collapse;
     text-indent: 0;
     caption-side: bottom;
-    /* Tailwind `text-sm`: font-size .875rem; line-height calc(1.25 / .875),
-       a unitless ratio (chunk 20v_289ahbeyd.css `--text-sm` / `--text-sm--line-height`). */
     font-size: 0.875rem;
-    line-height: 1.4286;
+    line-height: var(--table-line-height);
     color: var(--ds-gray-900);
 }
 
-/* ---- TableColgroup / TableCol (table-colgroup / table-col) ----
- * No default styling — column widths are supplied via TableCol's className
- * (production usage: `<TableCol className="w-[44%]" />`). */
-
-/* ---- TableHeader (table-header) ---- */
+/* ---- TableHeader: [&_tr]:border-gray-400 [&_tr]:border-b ---- */
 .header tr {
-    border-bottom: 1px solid var(--ds-gray-400);
+    border-color: var(--ds-gray-400);
+    border-bottom-style: solid;
+    border-bottom-width: 1px;
 }
 
-/* ---- TableRow (table-row) ---- */
+/* ---- TableRow: transition-colors ---- */
 .row {
-    transition-property: color, background-color, border-color;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 150ms;
+    transition-duration: 0.15s;
 }
 
-/* ---- TableHead (table-head) ---- */
+/* ---- TableHead: h-(--ds-size-medium) border-gray-400 px-2 font-medium text-gray-900 text-left align-middle whitespace-nowrap last:text-right ---- */
 .head {
     height: var(--ds-size-medium);
     border-color: var(--ds-gray-400);
@@ -76,81 +52,96 @@
     white-space: nowrap;
 }
 
-.head:last-child {
+/* ---- TableCell: px-2 py-2.5 align-middle whitespace-nowrap last:text-right ---- */
+.cell {
+    padding-inline: 0.5rem;
+    padding-block: 0.625rem;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.head:last-child,
+.cell:last-child {
     text-align: right;
 }
 
-/* ---- TableBody (table-body) ---- */
+/* Over the cells of its column on a page that runs from right to left, too. */
+:global([dir='rtl']) .head {
+    text-align: right;
+}
 
-/* Hidden spacer tbody rendered immediately before the real one — a 12px gap
-   between the header hairline and the first row, present in every example. */
+/* data-has-cell-link:p-0 */
+.cell[data-has-cell-link] {
+    padding: 0;
+}
+
+/* [&>[role=checkbox]]:-mr-2 [&>[role=checkbox]]:translate-y-[2px] */
+.head > [role='checkbox'],
+.cell > [role='checkbox'] {
+    margin-right: -0.5rem;
+    translate: 0 2px;
+}
+
+/* ---- TableCellLink: px-2 py-2.5 block ---- */
+.cellLink {
+    display: block;
+    padding-inline: 0.5rem;
+    padding-block: 0.625rem;
+}
+
+/* ---- TableBody ---- */
+
+/* The space between the line under the header and the first row: h-3 block */
 .spacer {
     display: block;
     height: 0.75rem;
 }
 
+/* [&_td:first-child]:rounded-l-md */
 .body td:first-child {
-    border-top-left-radius: 0.25rem;
-    border-bottom-left-radius: 0.25rem;
+    border-start-start-radius: 0.375rem;
+    border-end-start-radius: 0.375rem;
 }
 
+/* [&_td:last-child]:rounded-r-md */
 .body td:last-child {
-    border-top-right-radius: 0.25rem;
-    border-bottom-right-radius: 0.25rem;
+    border-start-end-radius: 0.375rem;
+    border-end-end-radius: 0.375rem;
 }
 
-/* `striped` — tint odd rows (table.html "Striped Table"). */
-.striped tr:nth-child(odd) {
-    background: var(--ds-background-200);
+/* [&_tr:where(:nth-child(odd))]:bg-background-200 */
+.striped tr:where(:nth-child(odd)) {
+    background-color: var(--ds-background-200);
 }
 
-/* `bordered` — 1px hairline between rows, omitted after the last row
-   (table.html "Bordered Table"). */
-.bordered tr:not(:last-child) {
-    border-bottom: 1px solid var(--ds-gray-400);
-}
-
-/* `interactive` — tint the hovered row (table.html "Interactive Table"). */
+/* [&_tr:hover]:bg-gray-100, without a question for (hover: hover) */
 .interactive tr:hover {
-    background: var(--ds-gray-100);
+    background-color: var(--ds-gray-100);
 }
 
-/* ---- TableCell (table-cell) ---- */
-.cell {
-    padding: 0.625rem 0.5rem;
-    vertical-align: middle;
-    white-space: nowrap;
+/* [&_tr:not(:last-child)]:border-b [&_tr:not(:last-child)]:border-gray-400 */
+.bordered tr:not(:last-child) {
+    border-color: var(--ds-gray-400);
+    border-bottom-style: solid;
+    border-bottom-width: 1px;
 }
 
-.cell:last-child {
-    text-align: right;
+/* [&_td]:py-[5px] [&_[data-cell-link=true]]:py-[5px] */
+.compact td,
+.compact [data-cell-link='true'] {
+    padding-block: 5px;
 }
 
-/* Full-cell link pattern: a `data-cell-link="true"` descendant removes all
-   cell padding so the link fills the cell. */
-.cell:has([data-cell-link='true']) {
-    padding: 0;
-}
-
-/* ---- Shared: TableHead + TableCell checkbox adjustments ---- */
-.head:has([role='checkbox']),
-.cell:has([role='checkbox']) {
-    padding-inline-end: 0;
-}
-
-.head > [role='checkbox'],
-.cell > [role='checkbox'] {
-    transform: translateY(2px);
-}
-
-/* ---- TableFooter (table-footer) ---- */
+/* ---- TableFooter: border-gray-400 font-medium border-t [&>tr]:last:border-b-0 ---- */
 .footer {
-    border-top: 1px solid var(--ds-gray-400);
+    border-color: var(--ds-gray-400);
+    border-top-style: solid;
+    border-top-width: 1px;
     font-weight: 500;
 }
 
 .footer > tr:last-child {
-    border-bottom: 0;
+    border-bottom-width: 0;
 }
 
 @media (forced-colors: active) {

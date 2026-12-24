@@ -1,307 +1,146 @@
 import {
+    Children,
     forwardRef,
+    Fragment,
+    isValidElement,
     type ColHTMLAttributes,
     type HTMLAttributes,
+    type ReactNode,
     type TableHTMLAttributes,
     type TdHTMLAttributes,
     type ThHTMLAttributes,
 } from 'react';
 import { cn } from '../../utils/cn';
+import { Link, type LinkProps } from '../Link';
 import styles from './Table.module.css';
-
-/* ------------------------------------------------------------------ */
-/*  Shared                                                             */
-/* ------------------------------------------------------------------ */
-
-/** data-version attribute matching Geist production output. */
-interface Versioned {
-    'data-version'?: string;
-}
 
 /* ------------------------------------------------------------------ */
 /*  TableRoot                                                          */
 /* ------------------------------------------------------------------ */
 
-export interface TableRootProps extends HTMLAttributes<HTMLDivElement>, Versioned {}
+export type TableRootProps = HTMLAttributes<HTMLDivElement>;
 
-/**
- * TableRoot — the horizontal-scroll wrapper around {@link Table}
- * (table.html, `data-slot="table-root"`: `relative w-full overflow-x-auto`).
- * Always the outermost element; every documented example starts with it.
- */
-const TableRoot = forwardRef<HTMLDivElement, TableRootProps>(
-    ({ className, children, 'data-version': dataVersion = 'v1', ...rest }, ref) => (
-        <div
-            {...rest}
-            ref={ref}
-            className={cn(styles.root, className)}
-            data-oxobz-table-root=""
-            data-version={dataVersion}
-        >
-            {children}
-        </div>
-    ),
-);
+/** The outermost element: lets a table that is wider than the page scroll sideways. */
+const TableRoot = forwardRef<HTMLDivElement, TableRootProps>(({ className, ...rest }, ref) => (
+    <div data-slot="table-root" {...rest} className={cn(styles.root, className)} ref={ref} />
+));
 TableRoot.displayName = 'TableRoot';
 
 /* ------------------------------------------------------------------ */
-/*  Table                                                               */
+/*  Table                                                              */
 /* ------------------------------------------------------------------ */
 
-export interface TableProps extends TableHTMLAttributes<HTMLTableElement>, Versioned {}
+export type TableProps = TableHTMLAttributes<HTMLTableElement>;
 
 /**
- * Table — the `<table>` element itself (table.html, `data-slot="table"`:
- * `text-sm text-gray-900 w-full caption-bottom`). Direct children follow the
- * Show-code order: optional {@link TableColgroup}, {@link TableHeader},
- * {@link TableBody}, optional {@link TableFooter}.
+ * The `<table>` itself. Holds an optional {@link TableColgroup}, a
+ * {@link TableHeader}, a `TableBody` and an optional {@link TableFooter}.
  */
-const Table = forwardRef<HTMLTableElement, TableProps>(
-    ({ className, children, 'data-version': dataVersion = 'v1', ...rest }, ref) => (
-        <table
-            {...rest}
-            ref={ref}
-            className={cn(styles.table, className)}
-            data-oxobz-table=""
-            data-version={dataVersion}
-        >
-            {children}
-        </table>
-    ),
-);
+const Table = forwardRef<HTMLTableElement, TableProps>(({ className, ...rest }, ref) => (
+    <table data-slot="table" {...rest} className={cn(styles.table, className)} ref={ref} />
+));
 Table.displayName = 'Table';
 
 /* ------------------------------------------------------------------ */
 /*  TableColgroup / TableCol                                           */
 /* ------------------------------------------------------------------ */
 
-export interface TableColgroupProps extends HTMLAttributes<HTMLTableColElement>, Versioned {}
+export type TableColgroupProps = HTMLAttributes<HTMLTableColElement>;
 
-/**
- * TableColgroup — `<colgroup>` (table.html "Full Featured Table" /
- * "Virtualized Table", `data-slot="table-colgroup"`). Holds one
- * {@link TableCol} per column, used to pin explicit column widths.
- */
-const TableColgroup = forwardRef<HTMLTableColElement, TableColgroupProps>(
-    ({ className, children, 'data-version': dataVersion = 'v1', ...rest }, ref) => (
-        <colgroup
-            {...rest}
-            ref={ref}
-            className={cn(styles.colgroup, className)}
-            data-oxobz-table-colgroup=""
-            data-version={dataVersion}
-        >
-            {children}
-        </colgroup>
-    ),
-);
+/** Holds one {@link TableCol} per column, to give the columns a width. */
+const TableColgroup = forwardRef<HTMLTableColElement, TableColgroupProps>((props, ref) => (
+    <colgroup data-slot="table-colgroup" {...props} ref={ref} />
+));
 TableColgroup.displayName = 'TableColgroup';
 
-export interface TableColProps extends ColHTMLAttributes<HTMLTableColElement>, Versioned {}
+export type TableColProps = ColHTMLAttributes<HTMLTableColElement>;
 
-/**
- * TableCol — `<col>` (table.html, `data-slot="table-col"`). Carries no
- * default styling of its own; column width comes from the consumer's
- * `className` (production usage: `<TableCol className="w-[44%]" />`).
- */
-const TableCol = forwardRef<HTMLTableColElement, TableColProps>(
-    ({ className, 'data-version': dataVersion = 'v1', ...rest }, ref) => (
-        <col
-            {...rest}
-            ref={ref}
-            /* Dikirim apa adanya, bukan lewat cn(): dengan satu argumen yang
-               kosong cn() mengembalikan string kosong dan React menuliskannya
-               sebagai `class=""`, atribut yang tidak seharusnya ada. Kasus
-               yang sama sudah terbukti memunculkan beda di nav Breadcrumbs. */
-            className={className}
-            data-oxobz-table-col=""
-            data-version={dataVersion}
-        />
-    ),
-);
+/** One column. Its width comes from your `className` or `style`. */
+const TableCol = forwardRef<HTMLTableColElement, TableColProps>((props, ref) => (
+    <col data-slot="table-col" {...props} ref={ref} />
+));
 TableCol.displayName = 'TableCol';
 
 /* ------------------------------------------------------------------ */
 /*  TableHeader                                                        */
 /* ------------------------------------------------------------------ */
 
-export interface TableHeaderProps extends HTMLAttributes<HTMLTableSectionElement>, Versioned {}
+export type TableHeaderProps = HTMLAttributes<HTMLTableSectionElement>;
 
-/**
- * TableHeader — `<thead>` (table.html, `data-slot="table-header"`:
- * `[&_tr]:border-gray-400 [&_tr]:border-b` — every descendant row gets a
- * 1px bottom hairline).
- */
-const TableHeader = forwardRef<HTMLTableSectionElement, TableHeaderProps>(
-    ({ className, children, 'data-version': dataVersion = 'v1', ...rest }, ref) => (
-        <thead
-            {...rest}
-            ref={ref}
-            className={cn(styles.header, className)}
-            data-oxobz-table-header=""
-            data-version={dataVersion}
-        >
-            {children}
-        </thead>
-    ),
-);
+/** The `<thead>`, with a line under its row. */
+const TableHeader = forwardRef<HTMLTableSectionElement, TableHeaderProps>(({ className, ...rest }, ref) => (
+    <thead data-slot="table-header" {...rest} className={cn(styles.header, className)} ref={ref} />
+));
 TableHeader.displayName = 'TableHeader';
 
 /* ------------------------------------------------------------------ */
-/*  TableRow                                                            */
+/*  TableRow                                                           */
 /* ------------------------------------------------------------------ */
 
-export interface TableRowProps extends HTMLAttributes<HTMLTableRowElement>, Versioned {}
+export type TableRowProps = HTMLAttributes<HTMLTableRowElement>;
 
-/**
- * TableRow — `<tr>`. Its colors fade when they change.
- *
- * (table.html, `data-slot="table-row"`: `transition-colors`
- * — color/background/border transition, 150ms `cubic-bezier(.4,0,.2,1)`,
- * so hover/striped background changes animate instead of snapping).
- */
-const TableRow = forwardRef<HTMLTableRowElement, TableRowProps>(
-    ({ className, children, 'data-version': dataVersion = 'v1', ...rest }, ref) => (
-        <tr
-            {...rest}
-            ref={ref}
-            className={cn(styles.row, className)}
-            data-oxobz-table-row=""
-            data-version={dataVersion}
-        >
-            {children}
-        </tr>
-    ),
-);
+/** A `<tr>`. Its colors fade when they change. */
+const TableRow = forwardRef<HTMLTableRowElement, TableRowProps>(({ className, ...rest }, ref) => (
+    <tr data-slot="table-row" {...rest} className={cn(styles.row, className)} ref={ref} />
+));
 TableRow.displayName = 'TableRow';
 
 /* ------------------------------------------------------------------ */
-/*  TableHead                                                           */
+/*  TableHead                                                          */
 /* ------------------------------------------------------------------ */
 
-export interface TableHeadProps extends ThHTMLAttributes<HTMLTableCellElement>, Versioned {}
+export type TableHeadProps = ThHTMLAttributes<HTMLTableCellElement>;
 
-/**
- * TableHead — `<th>`, 40px high. The last one is aligned to the right.
- *
- * (table.html, `data-slot="table-head"`: fixed
- * `--ds-size-medium` (40px) row height, `text-gray-900`, left-aligned,
- * last column right-aligned, and padding/translate adjustments when it
- * holds a `role="checkbox"` control).
- */
-const TableHead = forwardRef<HTMLTableCellElement, TableHeadProps>(
-    ({ className, children, 'data-version': dataVersion = 'v1', ...rest }, ref) => (
-        <th
-            {...rest}
-            ref={ref}
-            className={cn(styles.head, className)}
-            data-oxobz-table-head=""
-            data-version={dataVersion}
-        >
-            {children}
-        </th>
-    ),
-);
+/** The title of a column. The last one is aligned to the right. */
+const TableHead = forwardRef<HTMLTableCellElement, TableHeadProps>(({ className, ...rest }, ref) => (
+    <th data-slot="table-head" {...rest} className={cn(styles.head, className)} ref={ref} />
+));
 TableHead.displayName = 'TableHead';
 
 /* ------------------------------------------------------------------ */
-/*  TableBody                                                           */
+/*  TableCell / TableCellLink                                          */
 /* ------------------------------------------------------------------ */
 
-export interface TableBodyProps extends HTMLAttributes<HTMLTableSectionElement>, Versioned {
-    /**
-     * Tint odd rows with `--ds-background-200` (table.html "Striped Table":
-     * `<TableBody striped>`).
-     */
-    striped?: boolean;
+export type TableCellLinkProps = LinkProps;
 
-    /**
-     * Draw a 1px bottom hairline between rows, omitted on the last row
-     * (table.html "Bordered Table": `<TableBody bordered>`).
-     */
-    bordered?: boolean;
+/** A {@link Link} that fills its {@link TableCell}, so that all of the cell can be clicked. */
+const TableCellLink = forwardRef<HTMLElement, TableCellLinkProps>(({ className, ...rest }, ref) => (
+    <Link
+        data-cell-link
+        data-slot="table-cell-link"
+        {...rest}
+        className={cn(styles.cellLink, className)}
+        ref={ref}
+    />
+));
+TableCellLink.displayName = 'TableCellLink';
 
+export interface TableCellProps extends TdHTMLAttributes<HTMLTableCellElement> {
     /**
-     * Tint the hovered row with `--ds-gray-100` (table.html
-     * "Interactive Table": `<TableBody interactive>`).
+     * Whether the cell leaves its padding to a {@link TableCellLink}. Found out on
+     * its own when the link is a direct child; say it when it is inside something else.
      */
-    interactive?: boolean;
-
-    /**
-     * Marks the body as backed by a large dataset: sets `data-virtualized`
-     * for whoever wires up their own windowing. It leaves out no rows itself.
-     *
-     * Geist's own render measures a scroll-driven window of rows padded by
-     * spacer `<tr>`s, runtime behavior that no reference chunk shows (see the
-     * component's module-level doc comment).
-     */
-    virtualize?: boolean;
+    hasCellLink?: boolean;
 }
 
-/**
- * TableBody — `<tbody>` (table.html, `data-slot="table-body"`). Renders an
- * extra `aria-hidden` spacer `<tbody>` immediately before the real one
- * (`h-3 block`, i.e. a 12px gap) — present verbatim in every documented
- * example, including "Basic Table" — to separate the header hairline from
- * the first row.
- */
-const TableBody = forwardRef<HTMLTableSectionElement, TableBodyProps>(
-    (
-        {
-            striped = false,
-            bordered = false,
-            interactive = false,
-            virtualize = false,
-            className,
-            children,
-            'data-version': dataVersion = 'v1',
-            ...rest
-        },
-        ref,
-    ) => (
-        <>
-            <tbody aria-hidden="true" className={styles.spacer} />
-            <tbody
-                {...rest}
-                ref={ref}
-                className={cn(
-                    styles.body,
-                    striped && styles.striped,
-                    bordered && styles.bordered,
-                    interactive && styles.interactive,
-                    className,
-                )}
-                data-oxobz-table-body=""
-                data-version={dataVersion}
-                data-virtualized={virtualize ? '' : undefined}
-            >
-                {children}
-            </tbody>
-        </>
-    ),
-);
-TableBody.displayName = 'TableBody';
+function holdsCellLink(children: ReactNode): boolean {
+    return Children.toArray(children).some(
+        (child) =>
+            isValidElement<{ children?: ReactNode }>(child) &&
+            (child.type === TableCellLink ||
+                (child.type === Fragment && holdsCellLink(child.props.children))),
+    );
+}
 
-/* ------------------------------------------------------------------ */
-/*  TableCell                                                           */
-/* ------------------------------------------------------------------ */
-
-export interface TableCellProps extends TdHTMLAttributes<HTMLTableCellElement>, Versioned {}
-
-/**
- * TableCell — `<td>` (table.html, `data-slot="table-cell"`). Loses all
- * padding when it wraps a `data-cell-link="true"` element (full-cell link
- * pattern), and shares the checkbox/last-column adjustments with
- * {@link TableHead}.
- */
+/** A `<td>`. The last one of a row is aligned to the right. */
 const TableCell = forwardRef<HTMLTableCellElement, TableCellProps>(
-    ({ className, children, 'data-version': dataVersion = 'v1', ...rest }, ref) => (
+    ({ className, children, hasCellLink = holdsCellLink(children), ...rest }, ref) => (
         <td
+            data-has-cell-link={hasCellLink ? '' : undefined}
+            data-slot="table-cell"
             {...rest}
-            ref={ref}
             className={cn(styles.cell, className)}
-            data-oxobz-table-cell=""
-            data-version={dataVersion}
+            ref={ref}
         >
             {children}
         </td>
@@ -310,33 +149,19 @@ const TableCell = forwardRef<HTMLTableCellElement, TableCellProps>(
 TableCell.displayName = 'TableCell';
 
 /* ------------------------------------------------------------------ */
-/*  TableFooter                                                         */
+/*  TableFooter                                                        */
 /* ------------------------------------------------------------------ */
 
-export interface TableFooterProps extends HTMLAttributes<HTMLTableSectionElement>, Versioned {}
+export type TableFooterProps = HTMLAttributes<HTMLTableSectionElement>;
 
-/**
- * TableFooter — `<tfoot>` (table.html "Full Featured Table" /
- * "Virtualized Table", `data-slot="table-footer"`: top hairline + medium
- * font-weight, e.g. a Subtotal row).
- */
-const TableFooter = forwardRef<HTMLTableSectionElement, TableFooterProps>(
-    ({ className, children, 'data-version': dataVersion = 'v1', ...rest }, ref) => (
-        <tfoot
-            {...rest}
-            ref={ref}
-            className={cn(styles.footer, className)}
-            data-oxobz-table-footer=""
-            data-version={dataVersion}
-        >
-            {children}
-        </tfoot>
-    ),
-);
+/** The `<tfoot>`, for example with a total. */
+const TableFooter = forwardRef<HTMLTableSectionElement, TableFooterProps>(({ className, ...rest }, ref) => (
+    <tfoot data-slot="table-footer" {...rest} className={cn(styles.footer, className)} ref={ref} />
+));
 TableFooter.displayName = 'TableFooter';
 
 /* ------------------------------------------------------------------ */
-/*  Exports                                                             */
+/*  Exports                                                            */
 /* ------------------------------------------------------------------ */
 
 export {
@@ -347,7 +172,7 @@ export {
     TableHeader,
     TableRow,
     TableHead,
-    TableBody,
     TableCell,
+    TableCellLink,
     TableFooter,
 };
