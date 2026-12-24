@@ -1,4 +1,4 @@
-import { forwardRef, type HTMLAttributes, type MouseEventHandler } from 'react';
+import { forwardRef, type HTMLAttributes, type MouseEventHandler, type ReactNode } from 'react';
 import { ChevronDownSmall } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import { Button } from '../Button';
@@ -27,6 +27,15 @@ export interface ShowMoreProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onC
      * (live Show-code: `<ShowMore noBorder />`). Default false.
      */
     noBorder?: boolean;
+
+    /**
+     * The expanded content is still on its way: the button shows its spinner
+     * and keeps saying "Show More". Does nothing while collapsed.
+     */
+    loading?: boolean;
+
+    /** Replaces the text and the arrow. */
+    label?: ReactNode;
 
     /** Called when the trigger button is clicked. */
     onClick?: MouseEventHandler<HTMLButtonElement>;
@@ -71,7 +80,7 @@ export interface ShowMoreProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onC
  * from live (an inline style, not a class).
  */
 const ShowMore = forwardRef<HTMLDivElement, ShowMoreProps>(
-    ({ expanded = false, noBorder = false, onClick, className, ...rest }, ref) => {
+    ({ expanded = false, noBorder = false, loading, label, onClick, className, ...rest }, ref) => {
         return (
             <div
                 {...rest}
@@ -85,14 +94,17 @@ const ShowMore = forwardRef<HTMLDivElement, ShowMoreProps>(
                         variant="secondary"
                         size="small"
                         shape="rounded"
+                        loading={expanded && loading}
                         onClick={onClick}
                     >
-                        <div style={{ display: 'flex', alignItems: 'center' }}>
-                            {expanded ? 'Show Less' : 'Show More'}
-                            <span className={cn(styles.chevron, expanded && styles.expanded)}>
-                                <ChevronDownSmall size={16} />
-                            </span>
-                        </div>
+                        {label || (
+                            <div style={{ display: 'flex', alignItems: 'center' }}>
+                                {expanded && !loading ? 'Show Less' : 'Show More'}
+                                <span className={cn(styles.chevron, expanded && styles.expanded)}>
+                                    <ChevronDownSmall size={16} />
+                                </span>
+                            </div>
+                        )}
                     </Button>
                 </div>
                 <div className={styles.line} data-line="true" />

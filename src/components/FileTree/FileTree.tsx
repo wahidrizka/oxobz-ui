@@ -40,7 +40,7 @@ function IndentGuides({ depth }: { depth: number }): ReactNode {
     if (depth <= 0) return null;
     return Array.from({ length: depth }, (_, i) => (
         // eslint-disable-next-line react/no-array-index-key -- depth is stable per row
-        <span key={i} data-tree-indent="" />
+        <span key={i} className={styles.indent} data-tree-indent="" />
     ));
 }
 
@@ -50,6 +50,8 @@ function IndentGuides({ depth }: { depth: number }): ReactNode {
 
 export interface TreeProps extends HTMLAttributes<HTMLDivElement> {
     children?: ReactNode;
+    /** Puts the tree on a card and sets its text at 16px instead of 13px. */
+    card?: boolean;
 }
 
 /**
@@ -61,11 +63,11 @@ export interface TreeProps extends HTMLAttributes<HTMLDivElement> {
  * An older build here had all five; they are gone.
  */
 const Tree = forwardRef<HTMLDivElement, TreeProps>(
-    ({ className, children, ...rest }, ref) => (
+    ({ className, children, card = false, ...rest }, ref) => (
         <div
             {...rest}
             ref={ref}
-            className={cn(styles.tree, className)}
+            className={cn(styles.tree, card && styles.card, className)}
         >
             <TreeDepthContext.Provider value={0}>
                 {children}
@@ -79,15 +81,20 @@ Tree.displayName = 'Tree';
 /*  Folder                                                             */
 /* ------------------------------------------------------------------ */
 
-export interface FolderProps extends Omit<HTMLAttributes<HTMLLIElement>, 'children'> {
+export interface FolderProps
+    extends Omit<HTMLAttributes<HTMLLIElement>, 'children' | 'onToggle'> {
     /** Folder name, rendered as the row label and the `title` attribute. */
     name: string;
+    /** Shown in both places instead of `name`. */
+    label?: string;
     /** Uncontrolled initial expanded state. Default `false`. */
     defaultOpen?: boolean;
     /** Controlled expanded state. When provided, the Folder is fully controlled. */
     open?: boolean;
-    /** Called whenever the expanded state changes (click on the row). */
-    onOpenChange?: (open: boolean) => void;
+    /** Called with the new state whenever the row is clicked. */
+    onToggle?: (open: boolean) => void;
+    /** Class for the label, as in production, not for the row. */
+    className?: string;
     /** Nested `Folder` / `File` rows. */
     children?: ReactNode;
 }
@@ -100,15 +107,16 @@ export interface FolderProps extends Omit<HTMLAttributes<HTMLLIElement>, 'childr
  * folder above it uses the open-folder path).
  *
  * Supports both uncontrolled (`defaultOpen`) and controlled (`open` +
- * `onOpenChange`) usage, following the same pattern as `Collapse`.
+ * `onToggle`) usage.
  */
 const Folder = forwardRef<HTMLLIElement, FolderProps>(
     (
         {
             name,
+            label = name,
             defaultOpen = false,
-            open: controlledOpen,
-            onOpenChange,
+            open,
+            onToggle,
             className,
             children,
             ...rest
@@ -117,22 +125,19 @@ const Folder = forwardRef<HTMLLIElement, FolderProps>(
     ) => {
         const depth = useContext(TreeDepthContext);
         const [internalOpen, setInternalOpen] = useState(defaultOpen);
-        const isControlled = controlledOpen !== undefined;
-        const isOpen = isControlled ? controlledOpen : internalOpen;
-        const hasChildren = children != null;
+        const isOpen = open ?? internalOpen;
 
         const handleToggle = useCallback(() => {
-            const next = !isOpen;
-            if (!isControlled) setInternalOpen(next);
-            onOpenChange?.(next);
-        }, [isOpen, isControlled, onOpenChange]);
+            onToggle?.(!isOpen);
+            if (open === undefined) setInternalOpen(!isOpen);
+        }, [isOpen, open, onToggle]);
 
         return (
             <li
                 {...rest}
                 ref={ref}
-                className={cn(styles.folderItem, className)}
-                title={name}
+                className={styles.folderItem}
+                title={label}
             >
                 {/* Production writes the full-bleed width inline, not in a class. */}
                 <button
@@ -145,9 +150,9 @@ const Folder = forwardRef<HTMLLIElement, FolderProps>(
                     <span className={styles.icon}>
                         {isOpen ? <FolderOpen size={16} /> : <FolderClosed size={16} />}
                     </span>
-                    <span className={styles.label}>{name}</span>
+                    <span className={cn(styles.label, className)}>{label}</span>
                 </button>
-                {hasChildren && isOpen && (
+                {isOpen && (
                     <ul>
                         <TreeDepthContext.Provider value={depth + 1}>
                             {children}
@@ -175,14 +180,20 @@ Folder.displayName = 'Folder';
  * the row's icon to a distinct `@oxobz/icons` component — see
  * FILE_TYPE_ICONS below for the per-type mapping and match evidence.
  */
-export type FileType = 'edge-function' | 'lambda' | 'middleware';
+export type FileType = 'file' | 'edge-function' | 'lambda' | 'middleware';
 
 export interface FileProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'children'> {
     /** File name, rendered as the row label and the `title` attribute. */
     name: string;
+    /** Shown in both places instead of `name`. */
+    label?: string;
+    /** Marks the file at hand: bolder text and a darker icon. */
+    active?: boolean;
+    /** `false` leaves the icon out. Default `true`. */
+    showIcon?: boolean;
     /** Optional link target. When omitted, the row renders as a plain (non-navigating) row, matching `index.js` in the snapshot. */
     href?: string;
-    /** Function runtime this file deploys as — swaps the row's icon. See FILE_TYPE_ICONS. */
+    /** Function runtime this file deploys as, which swaps the row's icon. Default `file`. See FILE_TYPE_ICONS. */
     type?: FileType;
 }
 
@@ -208,7 +219,7 @@ export interface FileProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>,
  * ruled out by comparing `d=` path data coordinate-by-coordinate, not by
  * name association.
  */
-const FILE_TYPE_ICONS: Record<FileType, ComponentType<IconProps>> = {
+const FILE_TYPE_ICONS: Partial<Record<FileType, ComponentType<IconProps>>> = {
     'edge-function': FunctionEdgeColor,
     lambda: FunctionSquare,
     middleware: FunctionMiddleware,
@@ -233,29 +244,32 @@ const FILE_TYPE_ICONS: Record<FileType, ComponentType<IconProps>> = {
  * nested file only highlights from its icon onward, matching production.
  *
  * The icon swaps per `type` via FILE_TYPE_ICONS, falling back to the
- * generic `FileIcon` when `type` is omitted — matching `index.js` /
- * `.vc-config.json` in the snapshot. Both cases share the same wrapper
- * span/classes (`.icon.fileIcon`); only the inner `<svg>` differs.
+ * generic `FileIcon`. Both cases share the same wrapper span/classes
+ * (`.icon.fileIcon`); only the inner `<svg>` differs.
  */
 const File = forwardRef<HTMLAnchorElement, FileProps>(
-    ({ name, href, type, className, style, ...rest }, ref) => {
+    (
+        { name, label = name, active, type = 'file', showIcon = true, className, style, ...rest },
+        ref,
+    ) => {
         const depth = useContext(TreeDepthContext);
-        const TypeIcon = type ? FILE_TYPE_ICONS[type] : undefined;
+        const TypeIcon = FILE_TYPE_ICONS[type] ?? FileIcon;
 
         return (
-            <li className={styles.item} title={name}>
+            <li className={styles.item} title={label}>
                 <IndentGuides depth={depth} />
                 <a
                     {...rest}
                     ref={ref}
-                    href={href}
-                    className={cn(styles.fileLink, className)}
+                    className={cn(styles.fileLink, active && styles.active, className)}
                     style={{ width: 'calc(100% + 8px)', ...style }}
                 >
-                    <span className={cn(styles.icon, styles.fileIcon)}>
-                        {TypeIcon ? <TypeIcon size={14} /> : <FileIcon size={14} />}
-                    </span>
-                    <span className={styles.label}>{name}</span>
+                    {showIcon && (
+                        <span className={cn(styles.icon, styles.fileIcon)}>
+                            <TypeIcon size={14} />
+                        </span>
+                    )}
+                    <span className={styles.label}>{label}</span>
                 </a>
             </li>
         );
@@ -263,17 +277,4 @@ const File = forwardRef<HTMLAnchorElement, FileProps>(
 );
 File.displayName = 'File';
 
-/* ------------------------------------------------------------------ */
-/*  Compound export                                                    */
-/* ------------------------------------------------------------------ */
-
-/**
- * `FileTree` — compound alias of `Tree` for import-site discoverability
- * (`FileTree`, `FileTree.Folder`, `FileTree.File`). The flat names `Tree`,
- * `Folder`, `File` are exported directly too, matching the Geist Show-code
- * import (`import { Tree, Folder, File } from '@vercel/geistcn/components'`)
- * 1:1.
- */
-const FileTree = Object.assign(Tree, { Folder, File });
-
-export { FileTree, Tree, Folder, File };
+export { Tree, Folder, File };

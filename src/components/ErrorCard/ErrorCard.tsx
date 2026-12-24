@@ -1,6 +1,7 @@
-import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, type HTMLAttributes, type MouseEventHandler, type ReactNode } from 'react';
 import { Stop } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { Button } from '../Button';
 import styles from './ErrorCard.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -30,6 +31,18 @@ export interface ErrorCardProps
      * footprint, the same way `label` behaves on Feedback.
      */
     message?: ReactNode;
+
+    /**
+     * The error behind the card. It is not shown either: production only
+     * writes it to the console, and that is not copied.
+     */
+    error?: Error & { digest?: string };
+
+    /** Puts a "Retry" button under the title and runs when it is pressed. */
+    retry?: MouseEventHandler<HTMLButtonElement>;
+
+    /** Accessible name of the "Retry" button, for saying what is tried again. */
+    retryLabel?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -50,11 +63,12 @@ export interface ErrorCardProps
  *     <svg data-slot="oxobz-icon">...</svg>
  *     <h3 class="text-copy-16 title">No credits left</h3>
  *   </div>
+ *   <!-- with retry: an unstyled Button that says "Retry" -->
  * </div>
  * ```
  */
 const ErrorCard = forwardRef<HTMLDivElement, ErrorCardProps>(
-    ({ className, message: _message, title, ...rest }, ref) => {
+    ({ className, error: _error, message: _message, retry, retryLabel, title, ...rest }, ref) => {
         return (
             <div {...rest} className={cn(styles.root, className)} ref={ref}>
                 <div className={styles.content}>
@@ -63,6 +77,11 @@ const ErrorCard = forwardRef<HTMLDivElement, ErrorCardProps>(
                         {title}
                     </h3>
                 </div>
+                {retry ? (
+                    <Button aria-label={retryLabel} onClick={retry} variant="unstyled">
+                        <span className={styles.retry}>Retry</span>
+                    </Button>
+                ) : null}
             </div>
         );
     },

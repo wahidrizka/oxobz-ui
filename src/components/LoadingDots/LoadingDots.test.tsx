@@ -58,10 +58,10 @@ describe('LoadingDots', () => {
         });
     });
 
-    it('defaults to the sm size when size is omitted', () => {
+    it('defaults to the lg size when size is omitted', () => {
         const { container } = render(<LoadingDots />);
         const dot = container.querySelector('[data-testid="geistcn/loading-dots"] > span');
-        expect(dot?.className).toContain('sm');
+        expect(dot?.className).toBe('dot lg');
     });
 
     // ── Trailing label ──
@@ -88,8 +88,10 @@ describe('LoadingDots', () => {
         expect(screen.getByText('Loading').tagName).toBe('P');
     });
 
-    it('renders no label div when no children are provided', () => {
-        const { container } = render(<LoadingDots />);
+    it('renders no label div without children, nor for an empty text', () => {
+        const { container, rerender } = render(<LoadingDots />);
+        expect(container.querySelector('[data-testid="geistcn/loading-dots"] > div')).toBeNull();
+        rerender(<LoadingDots>{''}</LoadingDots>);
         expect(container.querySelector('[data-testid="geistcn/loading-dots"] > div')).toBeNull();
     });
 

@@ -1,23 +1,11 @@
 /**
  * Skeleton — CSS Module
  *
- * Production source:
- * - _nextstatic/chunks/1c419a75d7e589ae.css
- *   Module: skeleton-module__uXTLWW — .skeleton, .loaded, .wrapper, .show,
- *   .noAnimation, .inline, .pill, .squared, .rounded + @keyframes …__loading.
- * - _nextstatic/component-inspect-element/skeleton.html
- *   Snapshot (docs preview) renders the same behaviour with Tailwind
- *   utilities; used to confirm DOM structure, inline width/min-height/
- *   margin-bottom, and the `button` prop offset (after:-top-px
- *   after:-bottom-px after:-left-px) which is NOT in the chunk module.
+ * Source: the Tailwind classes of production's Skeleton (turbopack module
+ * 371183, read 24 Dec 2026). The sections below still carry the class names of
+ * its predecessor, skeleton-module__uXTLWW in 1c419a75d7e589ae.css.
  *
- * Notes:
- * - Source base radius is `var(--geist-radius, 5px)`; --geist-radius is
- *   unset in production so it resolves to 5px (snapshot uses rounded-[5px]).
- *   Hard-coded to 5px here — mapping to the defined --oxobz-radius (6px)
- *   would deviate from production.
- * - Shimmer gradient keeps the semantic --ds-gray-100/--ds-gray-200 tokens.
- * - `.no-skeleton-animations` global escape hatch preserved via :global().
+ * The radius is production's own `rounded-[5px]`, not --oxobz-radius (6px).
  */
 
 /* ---- Shimmer keyframes (skeleton-module __loading) ---- */
@@ -50,6 +38,13 @@
     animation: 1.5s ease-in-out infinite reverse loading;
 }
 
+/* ---- `block={false}` (production: !inline-block) ----
+   Without its !important, which in production keeps a skeleton with
+   `show={false}` on the page. */
+.skeleton.inline {
+    display: inline-block;
+}
+
 /* ---- Hidden when not shown and not wrapping children ---- */
 .skeleton:not(.wrapper):not(.show) {
     display: none;
@@ -61,7 +56,8 @@
     overflow: hidden;
 }
 
-.skeleton:not(.wrapper):not(.loaded)::after {
+/* :where() keeps this as weak as .button::after below, which moves its edges. */
+.skeleton:where(:not(.wrapper):not(.loaded))::after {
     content: '';
     background: linear-gradient(
             to right in oklab,
@@ -75,20 +71,15 @@
     inset: 0 -200% 0 0;
 }
 
-:global(.no-skeleton-animations)
-    .skeleton:not(.wrapper):not(.loaded)::after {
-    background-color: var(--ds-gray-100);
-    background: 0 0;
-    animation: none;
-}
-
 /* ---- No animation (skeleton-module __noAnimation) ---- */
 .noAnimation::after {
     animation: none !important;
 }
 
-.noAnimation.wrapper::after {
-    animation: none;
+/* Around children production swaps the gradient for one flat color; without them it keeps it. */
+.noAnimation:is(.wrapper, .loaded)::after {
+    background-color: var(--ds-gray-100);
+    background-image: none;
 }
 
 /* ---- Wrapper: measures its children (skeleton-module __wrapper) ---- */
@@ -124,17 +115,6 @@
     inset: 0 -200% 0 0;
 }
 
-:global(.no-skeleton-animations) .wrapper::after {
-    background-color: var(--ds-gray-100);
-    background: 0 0;
-    animation: none;
-}
-
-/* ---- Inline layout (skeleton-module __inline) ---- */
-.inline {
-    display: inline-block !important;
-}
-
 /* ---- Shapes (skeleton-module __pill / __squared / __rounded) ----
  * Live geistcn measured 10 Sep 2026: `pill` AND `rounded` both compute to
  * `rounded-full` (calc(infinity * 1px), clamped to 3.35544e7px), on the
@@ -158,10 +138,18 @@
 }
 
 /* ---- Button: extend the shimmer 1px past the button border ----
-   Snapshot-only (Tailwind after:-top-px after:-bottom-px after:-left-px);
-   not present in the chunk module. */
+   (after:-top-px after:-bottom-px after:-left-px) */
 .button::after {
     top: -1px;
     bottom: -1px;
     left: -1px;
+}
+
+/* The shimmer is a background, which high contrast drops: paint it solid. */
+@media (forced-colors: active) {
+    .skeleton:not(.wrapper):not(.loaded)::after,
+    .wrapper:not(.loaded)::after {
+        animation: none !important;
+        background-color: GrayText;
+    }
 }

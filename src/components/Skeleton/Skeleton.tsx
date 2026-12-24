@@ -1,7 +1,7 @@
 import {
-    Children,
     forwardRef,
     type CSSProperties,
+    type ElementType,
     type HTMLAttributes,
     type ReactNode,
 } from 'react';
@@ -13,31 +13,42 @@ import styles from './Skeleton.module.css';
 /* ------------------------------------------------------------------ */
 
 export interface SkeletonProps extends HTMLAttributes<HTMLSpanElement> {
-    /** Width of the placeholder. Numbers are treated as pixels. */
+    /** Element or component rendered as the root. Default `'span'`. */
+    as?: ElementType;
+
+    /** Width of the placeholder. Numbers are treated as pixels. Default 24. */
     width?: number | string;
 
     /** Height of the placeholder (min-height). Numbers are pixels. Default 24. */
     height?: number | string;
 
     /**
-     * Total reserved box height. The extra space below the placeholder is
-     * added as `margin-bottom` (boxHeight − height), so the shimmer stays at
-     * `height` while the layout reserves `boxHeight`.
+     * Total height to reserve. What it has more than `height` becomes a margin
+     * below the placeholder.
      */
     boxHeight?: number | string;
+
+    /** Splits the margin of `boxHeight` between above and below. */
+    vcenter?: boolean;
+
+    /** Takes the size of the children, also when a width or height is given. */
+    autoSize?: boolean;
+
+    /** `false` puts it in a line of text (inline-block). Default `true`. */
+    block?: boolean;
 
     /** Fully rounded shape (border-radius: 50%). */
     rounded?: boolean;
 
-    /** Square corners (border-radius: 0). */
+    /** Square corners (border-radius: 0). Wins over `rounded`. */
     squared?: boolean;
 
-    /** Pill shape (border-radius: 9999px). */
+    /** Pill shape (border-radius: 9999px). Wins over the other two. */
     pill?: boolean;
 
     /**
-     * Whether the skeleton is shown (loading). Default `true`. When wrapping
-     * children, `false` reveals the children and removes the shimmer.
+     * Whether the skeleton is shown (loading). Default `true`. `false` reveals
+     * the children it takes its size from, and hides any other skeleton.
      */
     show?: boolean;
 
@@ -49,17 +60,7 @@ export interface SkeletonProps extends HTMLAttributes<HTMLSpanElement> {
 
     /** Children measured/covered by the skeleton while loading. */
     children?: ReactNode;
-
-    /** data-version attribute matching Geist production output. */
-    'data-version'?: string;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-const toNumeric = (value: number | string): number =>
-    typeof value === 'number' ? value : Number.parseFloat(value);
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
@@ -68,15 +69,14 @@ const toNumeric = (value: number | string): number =>
 /**
  * Display a placeholder whilst another component is loading.
  *
- * Three rendering modes (verified against skeleton.html):
- * - **plain** — no children: a shimmering block sized by `width`/`height`.
- * - **wrapper** — children without a fixed `width`: measures the children,
+ * Three rendering modes, as in production (turbopack module 371183):
+ * - **plain**: no children, a shimmering block sized by `width`/`height`.
+ * - **wrapper**: children and no size, or `autoSize`. Measures the children,
  *   hides them, and shows the shimmer over their footprint (`show` toggles
  *   the reveal).
- * - **loaded** — children with a fixed `width`: keeps the reserved
- *   `min-height`, drops the width to fit the children, and reveals them.
+ * - **loaded**: children and a size. Keeps the reserved `min-height`, drops
+ *   the width to fit the children, and reveals them.
  *
- * Rendered DOM (Geist production structure):
  * ```html
  * <span class="skeleton show" data-oxobz-skeleton="" data-version="v1"
  *       style="width: 160px; min-height: 24px;"></span>
@@ -85,74 +85,61 @@ const toNumeric = (value: number | string): number =>
 const Skeleton = forwardRef<HTMLSpanElement, SkeletonProps>(
     (
         {
-            animated = true,
-            boxHeight,
-            button = false,
-            children,
-            className,
-            height = 24,
-            pill = false,
-            rounded = false,
-            show = true,
-            squared = false,
-            style,
+            as: Root = 'span',
             width,
-            'data-version': dataVersion = 'v1',
+            height,
+            boxHeight,
+            vcenter,
+            autoSize = false,
+            block = true,
+            rounded,
+            squared,
+            pill,
+            show = true,
+            animated = true,
+            button,
+            className,
+            style,
+            children,
             ...rest
         },
         ref,
     ) => {
-        const hasChildren = Children.count(children) > 0;
-        const hasFixedWidth = width != null;
-        // Children without a fixed width are measured by the wrapper; children
-        // with a fixed width keep the reserved box but reveal (loaded).
-        const isWrapper = hasChildren && !hasFixedWidth;
-        const isLoaded = hasChildren && hasFixedWidth;
-
-        // The wrapper derives its size from the children, so no inline
-        // dimensions are emitted (matches the snapshot). Plain and loaded
-        // modes carry width / min-height (+ boxHeight margin) inline.
-        let mergedStyle: CSSProperties | undefined = style;
-        if (!isWrapper) {
-            const marginBottom =
-                boxHeight != null
-                    ? toNumeric(boxHeight) - toNumeric(height)
-                    : Number.NaN;
-            mergedStyle = {
-                width,
-                minHeight: height,
-                ...(Number.isFinite(marginBottom) && marginBottom !== 0
-                    ? { marginBottom }
-                    : {}),
-                ...style,
-            };
-        }
+        const isWrapper = autoSize || !!(children && !(width || height));
+        const minHeight = height || 24;
+        const spare = Number(boxHeight || minHeight) - Number(minHeight);
+        const margin = (vcenter ? spare / 2 : spare) || undefined;
+        const box: CSSProperties = {
+            width: width || 24,
+            minHeight,
+            marginBottom: margin,
+            marginTop: vcenter ? margin : undefined,
+            ...style,
+        };
 
         return (
-            <span
+            <Root
                 {...rest}
                 className={cn(
                     styles.skeleton,
                     show && styles.show,
                     isWrapper && styles.wrapper,
-                    isLoaded && styles.loaded,
+                    !isWrapper && !!children && styles.loaded,
+                    !block && styles.inline,
                     !animated && styles.noAnimation,
-                    pill && styles.pill,
-                    squared && styles.squared,
-                    rounded && styles.rounded,
+                    pill ? styles.pill : squared ? styles.squared : rounded && styles.rounded,
                     button && styles.button,
                     className,
                 )}
                 data-oxobz-skeleton=""
-                /* Produksi menuliskan data-testid="legacy/skeleton" pada setiap
-                   Skeleton; nilainya disalin apa adanya supaya DOM-nya sama. */
+                /* Production puts this test id on every Skeleton. */
                 data-testid="legacy/skeleton"
-                data-version={dataVersion}
+                data-version="v1"
                 ref={ref}
-                style={mergedStyle}
+                style={isWrapper ? style : box}
             >
                 {children}
-            </span>
+            </Root>
         );
     },
 );

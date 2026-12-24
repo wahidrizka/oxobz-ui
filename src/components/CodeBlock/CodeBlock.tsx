@@ -2,19 +2,23 @@
 
 import {
     forwardRef,
-    useCallback,
-    useEffect,
-    useMemo,
+    useLayoutEffect,
     useRef,
-    useState,
     type CSSProperties,
+    type ElementType,
     type HTMLAttributes,
+    type MouseEvent,
     type ReactNode,
 } from 'react';
-import { Highlight, type PrismTheme } from 'prism-react-renderer';
-import { mergeProps, useFocusRing, useHover, usePress } from 'react-aria';
-import { Copy, Check, ChevronDown } from '@oxobz/icons';
+import { Highlight, Prism, type PrismTheme } from 'prism-react-renderer';
+import { ChevronDown, LogoV0 } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { ButtonLink, type ButtonVariant } from '../Button';
+import { CopyButton } from '../CopyButton';
+import { SplitButton, SplitButtonMenuItem } from '../SplitButton';
+import { Tabs } from '../Tabs';
+import { LanguageIcon } from './LanguageIcon';
+import { v0Url } from './v0';
 import styles from './CodeBlock.module.css';
 import switcherStyles from './Switcher.module.css';
 
@@ -29,33 +33,47 @@ import switcherStyles from './Switcher.module.css';
 /* prism-setup sets globalThis.Prism — MUST come before prismjs imports */
 import './prism-setup';
 
-/* Additional languages loaded from prismjs.
+/* The languages production adds, loaded from prismjs. Any other one is plain text.
    Explicit .js extension is required: prismjs has no exports map, so
    extensionless subpaths fail to resolve for Node ESM consumers. */
 import 'prismjs/components/prism-lua.js';
 import 'prismjs/components/prism-bash.js';
-import 'prismjs/components/prism-java.js';
 import 'prismjs/components/prism-sql.js';
-import 'prismjs/components/prism-markup-templating.js'; /* required by PHP */
-import 'prismjs/components/prism-php.js';
-import 'prismjs/components/prism-ruby.js';
-import 'prismjs/components/prism-scss.js';
-import 'prismjs/components/prism-diff.js';
 import 'prismjs/components/prism-docker.js';
 import 'prismjs/components/prism-toml.js';
+import 'prismjs/components/prism-wgsl.js';
+
+/* What production highlights Markdown with: the same grammar without tables. */
+Prism.languages['markdown-source'] = Object.fromEntries(
+    Object.entries(Prism.languages.markdown).filter(([token]) => token !== 'table'),
+);
+
+/** Languages that production highlights with the grammar of another one. */
+const GRAMMAR = new Map(
+    Object.entries({
+        astro: 'jsx',
+        markdown: 'markdown-source',
+        md: 'markdown-source',
+        mdx: 'markdown-source',
+        next: 'jsx',
+        svelte: 'jsx',
+        vue: 'markup',
+    }),
+);
+
+function grammarFor(language: string, filename?: string): string {
+    const name = language.toLowerCase();
+    if ((name === 'text' || name === 'plaintext') && filename?.toLowerCase().endsWith('.toml')) return 'toml';
+    return GRAMMAR.get(name) ?? language;
+}
+
+/** Empty theme: all colors come from our CSS module, not from inline styles. */
+const EMPTY_THEME: PrismTheme = { plain: {}, styles: [] };
+
+const NO_LIGATURES: CSSProperties = { fontFeatureSettings: '"liga" off' };
 
 /* ------------------------------------------------------------------ */
-/*  Empty theme — all colors come from our CSS module, not inline      */
-/* ------------------------------------------------------------------ */
-
-const emptyTheme: PrismTheme = {
-    plain: {},
-    styles: [],
-};
-
-
-/* ------------------------------------------------------------------ */
-/*  Switcher sub-component                                             */
+/*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
 export interface SwitcherOption {
@@ -65,82 +83,34 @@ export interface SwitcherOption {
     label: string;
 }
 
-/**
- * Config object for the language switcher / tabs, matching the official
- * Geist `switcher` / `tabs` prop shape: `{ options, value, onChange }`.
- */
+/** Config object of the `switcher` and `tabs` props, in production's shape. */
 export interface SwitcherConfig {
+    /** Accessible name of the select or of the tab list. */
+    ariaLabel?: string;
     options: SwitcherOption[];
     value: string;
     onChange: (value: string) => void;
 }
-
-/** Select-based language switcher (default variant). */
-function Switcher({ options, value, onChange }: SwitcherConfig) {
-    const currentLabel = options.find((o) => o.value === value)?.label ?? value;
-
-    return (
-        <div className={switcherStyles.container}>
-            <div aria-hidden="true" className={switcherStyles.visible}>
-                <span>{currentLabel}</span>
-                <ChevronDown size={16} />
-            </div>
-            <select
-                className={switcherStyles.select}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-            >
-                {options.map((opt) => (
-                    <option
-                        key={opt.value}
-                        value={opt.value}
-                        className="text-gray-1000"
-                    >
-                        {opt.label}
-                    </option>
-                ))}
-            </select>
-        </div>
-    );
-}
-
-/** Tabbed language switcher (`tabs` variant). */
-function Tabs({ options, value, onChange }: SwitcherConfig) {
-    return (
-        <div className={switcherStyles.tabs} role="tablist">
-            {options.map((opt) => (
-                <button
-                    key={opt.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={opt.value === value}
-                    className={switcherStyles.tab}
-                    onClick={() => onChange(opt.value)}
-                >
-                    {opt.label}
-                </button>
-            ))}
-        </div>
-    );
-}
-
-/* ------------------------------------------------------------------ */
-/*  CodeBlock Props                                                     */
-/* ------------------------------------------------------------------ */
 
 export interface CodeBlockProps
     extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
     /** Code content as children (string) */
     children: string;
 
+    /** Element or component rendered as the root. Default `'div'`. */
+    as?: ElementType;
+
     /** Language for prism class (e.g. 'jsx', 'tsx', 'js') */
     language?: string;
 
-    /** Filename to display in header */
+    /** Filename to display in header, behind an icon picked by the language */
     filename?: string;
 
-    /** Optional icon element to display next to filename */
+    /** Replaces the icon in front of the filename */
     filenameIcon?: ReactNode;
+
+    /** What the copy button copies. Default: the code itself. */
+    textToCopy?: string;
 
     /** Line numbers to highlight (1-based) */
     highlightedLinesNumbers?: number[];
@@ -151,168 +121,180 @@ export interface CodeBlockProps
     /** Line numbers marked as removed (1-based) */
     removedLinesNumbers?: number[];
 
-    /** Hide line numbers entirely (default: false). Mirrors the Geist API. */
+    /** Leaves the line numbers out, and with them the links to a line. */
     hideLineNumbers?: boolean;
 
     /**
      * Drops the border around the code so the block can sit flush inside
-     * another frame. Mirrors the Geist API.
+     * another frame.
      */
     borderless?: boolean;
 
-    /** Extra class for the inner `<pre>`. Mirrors the Geist API. */
+    /** Indents the code by 20px, for content without line numbers. */
+    custom?: boolean;
+
+    /** Renders the highlighted `<pre>` alone: no frame, header or copy button. */
+    pure?: boolean;
+
+    /** Largest height of the code before it scrolls. */
+    maxHeight?: CSSProperties['maxHeight'];
+
+    /** Extra class for the inner `<pre>`. */
     preClassName?: string;
 
-    /**
-     * Select-based language switcher, rendered in the header.
-     * Shape matches the official Geist `switcher` prop.
-     */
+    /** Select-based language switcher, shown in the header next to the filename. */
     switcher?: SwitcherConfig;
 
     /**
-     * Tabbed language switcher, rendered in the header.
-     * Shape matches the official Geist `tabs` prop. When both `tabs` and
-     * `switcher` are supplied, `tabs` takes precedence.
+     * Tabbed language switcher, shown in a row above the block. With more than
+     * `maxItems` options it becomes a select in the header instead.
      */
     tabs?: SwitcherConfig;
 
+    /** Most options that `tabs` shows as tabs, never more than 5. Default 4. */
+    maxItems?: number;
+
+    /** Extra content for the header, in front of the copy button. */
+    headerActions?: ReactNode;
+
     /**
-     * Adds an "Open in v0" toolbar action ('ask' | 'build').
-     * Accepted for API parity with Geist; the v0.dev integration itself is a
-     * Vercel-product-specific feature and is intentionally not wired here.
-     * Declared so the value never leaks onto the DOM via {...rest}.
+     * `overlay` floats the copy button over the code, also when there is a
+     * header to hold it. Default `'header'`.
      */
+    copyButtonPlacement?: 'header' | 'overlay';
+
+    /** Called after every click on the copy button. */
+    trackCopy?: () => void;
+
+    /** Lets the code fill the height that is left in a flex column. */
+    fill?: boolean;
+
+    /** Adds a button below the code that takes it to v0.app. */
     v0?: 'ask' | 'build';
 }
 
 /* ------------------------------------------------------------------ */
-/*  Copy button sub-component                                          */
+/*  Parts                                                              */
 /* ------------------------------------------------------------------ */
 
-interface CopyButtonProps {
-    text: string;
-    floating?: boolean;
-}
-
-function CopyButton({ text, floating }: CopyButtonProps) {
-    const [copied, setCopied] = useState(false);
-    const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-    const handleCopy = useCallback(() => {
-        navigator.clipboard.writeText(text).then(() => {
-            setCopied(true);
-            if (timeoutRef.current) clearTimeout(timeoutRef.current);
-            timeoutRef.current = setTimeout(() => setCopied(false), 1500);
-        });
-    }, [text]);
-
-    /*
-     * Production's copy button is the geistcn Button (react-aria pressable), so
-     * this uses the same hooks and renders the same markers: data-oxobz-button
-     * (pairs with production's data-ds-button), data-version, data-prefix/suffix,
-     * tabindex, an inline style, and data-react-aria-pressable (+ data-hover /
-     * data-focus while interacting). data-testid mirrors production's copy/button.
-     */
-    const { hoverProps, isHovered } = useHover({});
-    const { pressProps } = usePress({ onPress: handleCopy });
-    const { focusProps, isFocusVisible } = useFocusRing();
-    const stateAttrs: Record<string, string> = { 'data-react-aria-pressable': 'true' };
-    if (isHovered) stateAttrs['data-hover'] = '';
-    if (isFocusVisible) stateAttrs['data-focus'] = '';
+/** Select-based language switcher. */
+function Switcher({ ariaLabel, options, value, onChange }: SwitcherConfig) {
+    const current = options.find((option) => option.value === value) ?? options[0];
 
     return (
-        <button
-            aria-label="Copy to clipboard"
-            data-testid="copy/button"
-            className={cn(
-                styles.copyButton,
-                floating ? styles.copyFloatingButton : styles.copyHeaderButton,
-                copied && styles.copyButtonCopied,
-            )}
-            type="button"
-            tabIndex={0}
-            data-oxobz-button=""
-            data-prefix="false"
-            data-suffix="false"
-            data-version="v1"
-            style={{ '--oxobz-icon-size': '16px' } as CSSProperties}
-            {...stateAttrs}
-            {...mergeProps(hoverProps, pressProps, focusProps)}
+        <div className={switcherStyles.container}>
+            <div aria-hidden="true" className={switcherStyles.visible}>
+                <span>{current?.label}</span>
+                <ChevronDown size={16} />
+            </div>
+            <select
+                aria-label={ariaLabel}
+                className={switcherStyles.select}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+            >
+                {options.map((option) => (
+                    <option key={option.value} className={switcherStyles.option} value={option.value}>
+                        {option.label}
+                    </option>
+                ))}
+            </select>
+        </div>
+    );
+}
+
+/** The buttons that take the code to v0.app. */
+function V0Button({ action, code }: { action: 'ask' | 'build'; code: string }) {
+    if (action === 'ask') {
+        return (
+            <ButtonLink href={v0Url('explain', code)} size="small" target="_blank" variant="secondary">
+                <span aria-hidden="true" className={styles.v0Label}>
+                    Ask
+                    <LogoV0 size={20} />
+                </span>
+                <span className="oxobz-sr-only">Ask v0</span>
+            </ButtonLink>
+        );
+    }
+
+    return (
+        <SplitButton
+            buttonProps={{
+                /* A link in production. Our SplitButton only takes a button there. */
+                onClick: () => window.open(v0Url('build-minimal', code), '_blank', 'noopener,noreferrer'),
+                size: 'small',
+                typeName: 'button',
+                variant: 'secondary',
+            }}
+            menuAlignment="bottom-end"
+            menuButtonLabel="open in v0"
+            menuItems={
+                <>
+                    <SplitButtonMenuItem
+                        description="A minimal example using just this code"
+                        menuItemProps={{ href: v0Url('build-minimal', code), target: '_blank' }}
+                        title="MVP Example"
+                    />
+                    <SplitButtonMenuItem
+                        description="A full example app using this code"
+                        menuItemProps={{ href: v0Url('build-full', code), target: '_blank' }}
+                        title="Full Example"
+                    />
+                </>
+            }
+            menuProps={{ width: 264 }}
         >
-            {/*
-             * Cross-fade icon stack, verbatim production structure:
-             * span.px-1.5 > div.size-4 > (div.absolute.transition-all)×2.
-             * Layer order matches the live resting state: first layer (Check)
-             * is opacity-0/scale-.5 at rest, second layer (Copy) is
-             * opacity-1/scale-1; the `copied` class swaps them.
-             */}
-            <span className={styles.copyIconBox}>
-                <div className={styles.copyIconInner}>
-                    <div className={cn(styles.copyIconLayer, styles.copyLayerCheck)}>
-                        <Check size={16} />
-                    </div>
-                    <div className={cn(styles.copyIconLayer, styles.copyLayerCopy)}>
-                        <Copy size={16} />
-                    </div>
-                </div>
+            <span aria-hidden="true" className={styles.v0Label}>
+                Open in
+                <LogoV0 size={20} />
             </span>
-        </button>
+            <span className="oxobz-sr-only">Open in v0</span>
+        </SplitButton>
     );
 }
 
 /* ------------------------------------------------------------------ */
-/*  Referenced lines — stable per-block id from code content           */
+/*  Links to a line                                                    */
 /* ------------------------------------------------------------------ */
 
-/**
- * Deterministic 32-bit FNV-1a hash of the code, rendered as 8 hex chars.
- * Used to build the per-line anchor ids (`C<hash>-L<n>`) that back the
- * "Referenced lines" feature, so a shared URL resolves to the same line.
- */
-function hashCode(input: string): string {
-    let hash = 0x811c9dc5;
-    for (let i = 0; i < input.length; i++) {
-        hash ^= input.charCodeAt(i);
-        hash = Math.imul(hash, 0x01000193);
-    }
-    return (hash >>> 0).toString(16).padStart(8, '0');
+/** Production's own hash, so that a link to a line reads the same there and here. */
+function hash(text: string): string {
+    let value = 0;
+    for (let i = 0; i < text.length; i++) value = ((value << 5) - value + text.charCodeAt(i)) | 0;
+    return Math.abs(value).toString(16).padStart(8, '0').slice(0, 8);
+}
+
+/** Puts the clicked line in the address bar, without a jump, and marks only that one. */
+function linkToLine(event: MouseEvent<HTMLButtonElement>) {
+    const line = event.currentTarget.parentElement;
+    if (!line) return;
+    window.history.pushState(null, '', `#${line.id}`);
+    document
+        .querySelectorAll('[data-oxobz-code-block-line]')
+        .forEach((other) => other.removeAttribute('data-active'));
+    line.setAttribute('data-active', 'true');
 }
 
 /* ------------------------------------------------------------------ */
-/*  CodeBlock                                                           */
+/*  CodeBlock                                                          */
 /* ------------------------------------------------------------------ */
 
 /**
- * Code Block component — syntax-highlighted code display.
+ * Syntax-highlighted code with a copy button, line numbers that link to their
+ * line, and an optional header. Port of production's CodeBlock and the frame
+ * around it (turbopack modules 275067 and 434039, read 24 Dec 2026).
  *
- * Production DOM structure:
  * ```html
- * <div aria-label="..." class="relative wrapper [hasFileName]"
- *      data-oxobz-code-block="">
- *   <!-- With filename: header with copy button -->
- *   <div class="header">
- *     <div class="fileName">
- *       <div class="iconWrapper">...</div>
- *       <span class="filenameP">Table.jsx</span>
- *     </div>
- *     <div class="actions">
- *       [Switcher?]
- *       <button class="copyButton">...</button>
- *     </div>
+ * <div class="wrapper" data-oxobz-code-block="">
+ *   [tabs row]
+ *   [<div class="header" data-section="tabs">filename, actions, copy</div>]
+ *   [floating copy button, when there is no header]
+ *   <div class="content" data-section="content">
+ *     <pre><code>
+ *       <div class="line"><button class="lineNumber">1</button><div class="token-line">…</div></div>
+ *     </code></pre>
  *   </div>
- *   <!-- Without filename: floating copy button -->
- *   <button class="copyButton copyFloatingButton">...</button>
- *   <!-- Code content -->
- *   <pre class="prism-code language-jsx pre">
- *     <code class="code" data-oxobz-code-block="true">
- *       <div class="line" data-oxobz-code-block-line="true" ...>
- *         <button class="lineNumber">1</button>
- *         <div class="token-line">
- *           <span class="token keyword">...</span>
- *         </div>
- *       </div>
- *     </code>
- *   </pre>
+ *   [v0 button]
  * </div>
  * ```
  */
@@ -320,186 +302,202 @@ const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(
     (
         {
             children,
+            as: Root = 'div',
             language = 'jsx',
             filename,
             filenameIcon,
-            highlightedLinesNumbers = [],
-            addedLinesNumbers = [],
-            removedLinesNumbers = [],
-            hideLineNumbers = false,
-            borderless = false,
-            preClassName: preClassNameProp,
+            textToCopy,
+            highlightedLinesNumbers,
+            addedLinesNumbers,
+            removedLinesNumbers,
+            hideLineNumbers,
+            borderless,
+            custom,
+            pure,
+            maxHeight,
+            preClassName,
             switcher,
             tabs,
+            maxItems = 4,
+            headerActions,
+            copyButtonPlacement = 'header',
+            trackCopy,
+            fill,
             v0,
             className,
             ...rest
         },
         ref,
     ) => {
-        const hasFileName = !!filename;
-        const codeText = children;
+        const codeRef = useRef<HTMLElement>(null);
+        const blockId = hash(filename ?? children);
 
-        /* Accepted for API parity; the v0.dev action is intentionally omitted. */
-        void v0;
-
-        const highlightSet = new Set(highlightedLinesNumbers);
-        const addedSet = new Set(addedLinesNumbers);
-        const removedSet = new Set(removedLinesNumbers);
-
-        /* Stable per-block id backing the referenced-lines anchors. */
-        const blockId = useMemo(() => `C${hashCode(codeText)}`, [codeText]);
-
-        /* Active (referenced) line, driven by the URL hash. */
-        const [activeLineId, setActiveLineId] = useState<string | null>(null);
-
-        useEffect(() => {
-            const sync = () => {
-                setActiveLineId(window.location.hash.slice(1) || null);
-            };
-            sync();
-            window.addEventListener('hashchange', sync);
-            return () => window.removeEventListener('hashchange', sync);
+        /* Opened through a link to a line: show that line. */
+        useLayoutEffect(() => {
+            const { hash: anchor } = window.location;
+            if (!/^#C[a-zA-Z0-9]*-L\d*$/.test(anchor)) return;
+            const line = codeRef.current?.querySelector(anchor);
+            line?.scrollIntoView({ block: 'center' });
+            line?.setAttribute('data-active', 'true');
         }, []);
 
-        const handleLineAnchor = useCallback((lineId: string) => {
-            if (typeof window !== 'undefined') {
-                window.location.hash = lineId;
-            }
-            setActiveLineId(lineId);
-        }, []);
-
-        return (
-            <div
-                {...rest}
-                ref={ref}
-                aria-label={rest['aria-label']}
-                className={cn(
-                    'relative',
-                    styles.wrapper,
-                    hasFileName && styles.hasFileName,
-                    hideLineNumbers && styles.hideLineNumbers,
-                    borderless && styles.borderless,
-                    className,
-                )}
-                /* Production labels every code block for agents (measured
-                   10 Nov 2026): the content kind, the filename when there is
-                   one, and the language, where a filename containing
-                   "tailwind" wins over the language itself. */
-                data-agent-content="code"
-                data-agent-filename={filename}
-                data-agent-language={filename?.includes('tailwind') ? 'tailwind' : language}
-                data-oxobz-code-block=""
-            >
-                {/* Header (with filename) */}
-                {hasFileName && (
-                    <div className={styles.header}>
-                        <div className={styles.fileName}>
-                            {filenameIcon && (
-                                <div aria-hidden="true" className={styles.iconWrapper}>
-                                    {filenameIcon}
-                                </div>
-                            )}
-                            <span className={styles.filenameP}>{filename}</span>
-                        </div>
-                        <div className={styles.actions}>
-                            {tabs ? (
-                                <Tabs {...tabs} />
-                            ) : switcher ? (
-                                <Switcher {...switcher} />
-                            ) : null}
-                            <CopyButton text={codeText} />
-                        </div>
-                    </div>
-                )}
-
-                {/* Floating copy button (without filename) */}
-                {!hasFileName && <CopyButton text={codeText} floating />}
-
-                {/* Border wrapper around the code — production relocated the
-                    block border here (border-x + border-b, plus border-t only
-                    when there's no header), leaving the outer wrapper borderless
-                    with just rounded-lg + overflow-hidden. */}
-                <div className={styles.borderWrap} data-section="content">
-                {/* Code content — tokenized by prism-react-renderer */}
-                <Highlight
-                    code={codeText.replace(/\n$/, '')}
-                    language={language}
-                    theme={emptyTheme}
-                >
-                    {({ className: preClassName, tokens, getLineProps, getTokenProps }) => (
-                        <pre className={cn(preClassName, styles.pre, preClassNameProp)}>
-                            <code
-                                className={styles.code}
-                                data-oxobz-code-block="true"
-                                style={{ fontFeatureSettings: '"liga" 0' }}
-                            >
-                                {tokens.map((line, i) => {
-                                    const lineNum = i + 1;
-                                    const lineId = `${blockId}-L${lineNum}`;
-                                    const isHighlighted = highlightSet.has(lineNum);
-                                    const isAdded = addedSet.has(lineNum);
-                                    const isRemoved = removedSet.has(lineNum);
-                                    const isActive = activeLineId === lineId;
-                                    const lineProps = getLineProps({ line });
-
-                                    return (
-                                        <div
-                                            key={lineNum}
-                                            {...lineProps}
-                                            id={lineId}
-                                            className="line"
-                                            style={{
-                                                fontFeatureSettings: '"liga" 0',
-                                            }}
-                                            data-oxobz-code-block-line="true"
-                                            data-highlighted={
-                                                isHighlighted ? 'true' : undefined
-                                            }
-                                            data-added={isAdded ? 'true' : undefined}
-                                            data-removed={isRemoved ? 'true' : undefined}
-                                            data-active={isActive ? 'true' : undefined}
-                                        >
+        const code = (
+            <Highlight code={children} language={grammarFor(language, filename)} theme={EMPTY_THEME}>
+                {({ className: prismClassName, tokens, getLineProps, getTokenProps }) => (
+                    <pre className={cn(prismClassName, styles.pre, preClassName)} style={{ maxHeight }}>
+                        <code
+                            ref={codeRef}
+                            className={styles.code}
+                            data-oxobz-code-block="true"
+                            style={NO_LIGATURES}
+                        >
+                            {tokens.map((line, index) => {
+                                const number = index + 1;
+                                return (
+                                    <div
+                                        key={number}
+                                        id={`C${blockId}-L${number}`}
+                                        className="line"
+                                        data-oxobz-code-block-line="true"
+                                        data-highlighted={highlightedLinesNumbers?.includes(number)}
+                                        data-added={addedLinesNumbers?.includes(number)}
+                                        data-removed={removedLinesNumbers?.includes(number)}
+                                        style={NO_LIGATURES}
+                                    >
+                                        {!hideLineNumbers && (
                                             <button
                                                 aria-hidden="true"
                                                 tabIndex={-1}
                                                 type="button"
                                                 aria-label="Add line anchor to the URL"
                                                 className={styles.lineNumber}
-                                                onClick={() => handleLineAnchor(lineId)}
+                                                onClick={linkToLine}
                                             >
-                                                {lineNum}
+                                                {number}
                                             </button>
-                                            <div className="token-line">
-                                                {line.map((token, j) => {
-                                                    const tokenProps = getTokenProps({ token });
-                                                    return (
-                                                        <span
-                                                            key={j}
-                                                            {...tokenProps}
-                                                            /* The style comes straight from
-                                                               prism-react-renderer, as in
-                                                               production. With an empty theme
-                                                               the only style it ever emits is
-                                                               `display: inline-block` on the
-                                                               empty token of a blank line, and
-                                                               only for some token types (it
-                                                               does for `plain`, it does not for
-                                                               `plain-text`). Both cases were
-                                                               measured on the live page. */
-                                                        />
-                                                    );
-                                                })}
-                                            </div>
+                                        )}
+                                        <div {...getLineProps({ line })}>
+                                            {/* The only inline style this emits is inline-block on
+                                                the empty token of a blank "plain" line. */}
+                                            {line.map((token, i) => (
+                                                <span key={i} {...getTokenProps({ token })} />
+                                            ))}
                                         </div>
-                                    );
-                                })}
-                            </code>
-                        </pre>
+                                    </div>
+                                );
+                            })}
+                        </code>
+                    </pre>
+                )}
+            </Highlight>
+        );
+
+        if (pure) return code;
+
+        const text = textToCopy || children;
+        /* A filename containing "tailwind" wins over the language. */
+        const agentLanguage = filename?.includes('tailwind') ? 'tailwind' : language;
+
+        const showTabs = !!tabs && tabs.options.length <= Math.min(maxItems, 5);
+        const hasBar = !!(filename || headerActions);
+        const hasHeader = hasBar || (!!tabs && !showTabs);
+        const floats = !(hasBar || tabs) || copyButtonPlacement === 'overlay';
+        const floatsBesideHeader = floats && !!(hasBar || tabs);
+
+        const copyButton = (buttonClassName: string, variant: ButtonVariant) => (
+            <CopyButton
+                className={buttonClassName}
+                label="Copy to clipboard"
+                onClick={() => trackCopy?.()}
+                textToCopy={text}
+                variant={variant}
+            />
+        );
+
+        return (
+            <Root
+                {...rest}
+                ref={ref}
+                className={cn(styles.wrapper, custom && styles.custom, className)}
+                data-agent-content="code"
+                data-agent-filename={filename}
+                data-agent-language={agentLanguage}
+                data-oxobz-code-block=""
+            >
+                {showTabs && (
+                    <div
+                        className={cn(styles.tabsRow, !hasBar && styles.tabsRowEdge)}
+                        style={{ scrollbarWidth: 'none' }}
+                    >
+                        <Tabs
+                            aria-label={tabs.ariaLabel}
+                            className={styles.tabs}
+                            selected={tabs.value}
+                            setSelected={tabs.onChange}
+                            tabs={tabs.options.map((option) => ({ title: option.label, value: option.value }))}
+                            variant="secondary"
+                        />
+                        {!hasBar && !floats && copyButton(styles.copyButton, 'tertiary')}
+                    </div>
+                )}
+
+                {hasHeader && (
+                    <div
+                        className={cn(
+                            styles.header,
+                            !!(filename || tabs) && styles.headerFramed,
+                            floatsBesideHeader && styles.headerBesideCopy,
+                        )}
+                        data-section="tabs"
+                    >
+                        {filename && (
+                            <div className={styles.fileName}>
+                                <div aria-hidden="true" className={styles.iconWrapper}>
+                                    {filenameIcon ?? <LanguageIcon language={agentLanguage} />}
+                                </div>
+                                <span className={styles.filenameP}>{filename}</span>
+                            </div>
+                        )}
+                        <div
+                            className={cn(
+                                styles.actions,
+                                !!headerActions && styles.actionsWide,
+                                !hasBar && styles.actionsEnd,
+                            )}
+                        >
+                            {headerActions}
+                            {tabs && !showTabs && <Switcher {...tabs} />}
+                            {switcher && <Switcher {...switcher} />}
+                            {!floats && copyButton(styles.copyButton, 'tertiary')}
+                        </div>
+                    </div>
+                )}
+
+                {floats &&
+                    copyButton(
+                        cn(styles.floatingCopy, floatsBesideHeader && styles.floatingBesideHeader),
+                        floatsBesideHeader ? 'tertiary' : 'secondary',
                     )}
-                </Highlight>
+
+                <div
+                    className={cn(
+                        styles.content,
+                        !(filename || tabs) && styles.contentTop,
+                        !v0 && styles.contentBottom,
+                        borderless && styles.borderless,
+                        fill && styles.fill,
+                    )}
+                    data-section="content"
+                >
+                    {code}
                 </div>
-            </div>
+
+                {v0 && (
+                    <div className={styles.footer}>
+                        <V0Button action={v0} code={text} />
+                    </div>
+                )}
+            </Root>
         );
     },
 );

@@ -25,13 +25,6 @@ describe('LoadMoreButton', () => {
         expect(screen.getByText('Load More')).toBeInTheDocument();
     });
 
-    it('allows a custom data-version', () => {
-        const { container } = render(
-            <LoadMoreButton data-version="v2">Load More</LoadMoreButton>,
-        );
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
-    });
-
     it('renders the secondary Button variant styling', () => {
         const { container } = render(<LoadMoreButton>Load More</LoadMoreButton>);
         expect(getRoot(container)?.className).toContain('secondary');
@@ -42,6 +35,22 @@ describe('LoadMoreButton', () => {
     it('renders arbitrary children as the label', () => {
         render(<LoadMoreButton>Show More Results</LoadMoreButton>);
         expect(screen.getByText('Show More Results')).toBeInTheDocument();
+    });
+
+    it('says "Load More" without children', () => {
+        const { container } = render(<LoadMoreButton />);
+        expect(getRoot(container)).toHaveTextContent(/^Load More$/);
+    });
+
+    // ── placeholder ──
+
+    it('draws an empty box instead of the button with placeholder', () => {
+        const { container, rerender } = render(<LoadMoreButton placeholder />);
+        expect(getRoot(container)).not.toBeInTheDocument();
+        expect(container.firstElementChild).toBeEmptyDOMElement();
+        expect(container.firstElementChild?.className).toBe('placeholder');
+        rerender(<LoadMoreButton noGap placeholder />);
+        expect(container.firstElementChild?.className).toBe('placeholder noGap');
     });
 
     // ── loading ──

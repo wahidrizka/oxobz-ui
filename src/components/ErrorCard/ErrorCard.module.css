@@ -61,3 +61,11 @@
     color: inherit;
     text-align: center;
 }
+
+/* ---- Text of the retry button: font-medium text-red-900 text-[16px] leading-[24px] ---- */
+.retry {
+    color: var(--ds-red-900);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 24px;
+}

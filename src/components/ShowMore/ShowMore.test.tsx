@@ -66,6 +66,29 @@ describe('ShowMore', () => {
         expect(expandedChevron?.className).toContain('expanded');
     });
 
+    // ── loading ──
+
+    it('spins and keeps saying "Show More" while the expanded content loads', () => {
+        const { container } = render(<ShowMore expanded loading />);
+        expect(getTrigger(container)).toBeDisabled();
+        expect(container.querySelector('[class*="spinner"]')).toBeInTheDocument();
+        expect(screen.getByText('Show More')).toBeInTheDocument();
+    });
+
+    it('ignores loading while collapsed', () => {
+        const { container } = render(<ShowMore loading />);
+        expect(getTrigger(container)).toBeEnabled();
+        expect(screen.getByText('Show More')).toBeInTheDocument();
+    });
+
+    // ── label ──
+
+    it('puts the label in place of the text and the arrow', () => {
+        const { container } = render(<ShowMore label="Show 12 More" />);
+        expect(getTrigger(container)).toHaveTextContent(/^Show 12 More$/);
+        expect(container.querySelector('span[class*="chevron"]')).not.toBeInTheDocument();
+    });
+
     // ── noBorder ──
 
     it('applies the noBorder modifier class to the root when set', () => {

@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { FileTree, Tree, Folder, File, type FileType } from './FileTree';
+import { Tree, Folder, File, type FileType } from './FileTree';
 
 describe('Tree (root)', () => {
     it('renders a plain root div with no marker or version attribute', () => {
@@ -29,6 +29,14 @@ describe('Tree (root)', () => {
         expect(ref.current).toBe(container.firstElementChild);
     });
 
+    it('becomes a card with card', () => {
+        const { container, rerender } = render(<Tree />);
+        expect(container.firstElementChild?.className).not.toContain('card');
+        rerender(<Tree card />);
+        expect(container.firstElementChild?.className).toBe('tree card');
+        expect(container.firstElementChild).not.toHaveAttribute('card');
+    });
+
     it('forwards extra HTML attributes', () => {
         const { container } = render(<Tree id="my-tree" aria-label="Project files" />);
         const root = container.firstElementChild;
@@ -46,6 +54,16 @@ describe('Folder', () => {
         );
         expect(screen.getByText('app')).toBeInTheDocument();
         expect(screen.getByTitle('app')).toBeInTheDocument();
+    });
+
+    it('shows the label instead of the name, in the row and in the title', () => {
+        render(<Folder label="Application" name="app" />);
+        expect(screen.getByTitle('Application')).toHaveTextContent(/^Application$/);
+    });
+
+    it('renders the list of an open folder that has nothing in it', () => {
+        render(<Folder defaultOpen name="app" />);
+        expect(screen.getByTitle('app').querySelector('ul')).toBeEmptyDOMElement();
     });
 
     it('is collapsed by default (children not rendered)', () => {
@@ -90,24 +108,25 @@ describe('Folder', () => {
         expect(screen.queryByText('main.tsx')).not.toBeInTheDocument();
     });
 
-    it('calls onOpenChange on toggle', () => {
-        const onOpenChange = vi.fn();
+    it('calls onToggle with the new state on every click', () => {
+        const onToggle = vi.fn();
         render(
             <Tree>
-                <Folder name="app" onOpenChange={onOpenChange}>
+                <Folder name="app" onToggle={onToggle}>
                     <File name="main.tsx" />
                 </Folder>
             </Tree>,
         );
         fireEvent.click(screen.getByRole('button', { name: /app/i }));
-        expect(onOpenChange).toHaveBeenCalledWith(true);
+        fireEvent.click(screen.getByRole('button', { name: /app/i }));
+        expect(onToggle.mock.calls).toEqual([[true], [false]]);
     });
 
     it('respects a controlled `open` prop and does not self-toggle', () => {
-        const onOpenChange = vi.fn();
+        const onToggle = vi.fn();
         const { rerender } = render(
             <Tree>
-                <Folder name="app" open={false} onOpenChange={onOpenChange}>
+                <Folder name="app" open={false} onToggle={onToggle}>
                     <File name="main.tsx" />
                 </Folder>
             </Tree>,
@@ -116,11 +135,11 @@ describe('Folder', () => {
         fireEvent.click(button);
         // Controlled: internal state does not flip without the prop changing.
         expect(screen.queryByText('main.tsx')).not.toBeInTheDocument();
-        expect(onOpenChange).toHaveBeenCalledWith(true);
+        expect(onToggle).toHaveBeenCalledWith(true);
 
         rerender(
             <Tree>
-                <Folder name="app" open onOpenChange={onOpenChange}>
+                <Folder name="app" open onToggle={onToggle}>
                     <File name="main.tsx" />
                 </Folder>
             </Tree>,
@@ -184,17 +203,18 @@ describe('Folder', () => {
         expect(fileLink?.querySelectorAll('[data-tree-indent]')).toHaveLength(0);
         const fileRow = fileLink?.closest('li');
         expect(fileRow?.querySelectorAll('[data-tree-indent]')).toHaveLength(2);
+        // The high contrast guide hangs off this class.
+        expect(fileRow?.querySelector('[data-tree-indent]')?.className).toContain('indent');
     });
 
-    it('appends a custom className after the module class', () => {
+    it('puts a custom className on the label, after the module class', () => {
         render(
             <Tree>
                 <Folder name="app" className="custom-folder" />
             </Tree>,
         );
-        const li = screen.getByTitle('app');
-        expect(li.className).toContain('folderItem');
-        expect(li.className).toContain('custom-folder');
+        expect(screen.getByText('app').className).toBe('label custom-folder');
+        expect(screen.getByTitle('app').className).toBe('folderItem');
     });
 
     it('forwards ref to the li', () => {
@@ -239,6 +259,25 @@ describe('File', () => {
         const link = screen.getByText('index.js').closest('a');
         expect(link).not.toHaveAttribute('href');
         expect(link?.tagName).toBe('A');
+    });
+
+    it('shows the label instead of the name, in the row and in the title', () => {
+        render(<File label="Entry" name="index.js" />);
+        expect(screen.getByTitle('Entry')).toHaveTextContent(/^Entry$/);
+    });
+
+    it('marks the file at hand with active', () => {
+        const { rerender } = render(<File name="index.js" />);
+        const link = screen.getByText('index.js').closest('a');
+        expect(link?.className).toBe('fileLink');
+        rerender(<File active name="index.js" />);
+        expect(link?.className).toBe('fileLink active');
+        expect(link).not.toHaveAttribute('active');
+    });
+
+    it('leaves the icon out with showIcon={false}', () => {
+        render(<File name="index.js" showIcon={false} />);
+        expect(screen.getByText('index.js').closest('a')?.children).toHaveLength(1);
     });
 
     // Every value documented in file-tree-expanded.html's Show-code JSX
@@ -345,24 +384,6 @@ describe('File', () => {
             </Tree>,
         );
         expect(ref.current).toBeInstanceOf(HTMLAnchorElement);
-    });
-});
-
-describe('Compound FileTree namespace', () => {
-    it('exposes Folder and File as members', () => {
-        expect(FileTree.Folder).toBe(Folder);
-        expect(FileTree.File).toBe(File);
-    });
-
-    it('renders the same output as Tree', () => {
-        render(
-            <FileTree>
-                <FileTree.Folder name=".vercel" defaultOpen>
-                    <FileTree.File name="index.js" />
-                </FileTree.Folder>
-            </FileTree>,
-        );
-        expect(screen.getByText('index.js')).toBeInTheDocument();
     });
 });
 

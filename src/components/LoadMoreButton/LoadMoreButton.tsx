@@ -9,6 +9,9 @@ import styles from './LoadMoreButton.module.css';
 
 export interface LoadMoreButtonProps
     extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'prefix'> {
+    /** An empty box of 32px high, with the same top margin, in place of the button. */
+    placeholder?: boolean;
+
     /**
      * Show the loading spinner and disable the button (forwarded to the
      * underlying Button, which swaps its prefix slot for a Spinner).
@@ -24,11 +27,8 @@ export interface LoadMoreButtonProps
     /** Render with square corners instead of the default 6px radius. */
     noBorderRadius?: boolean;
 
-    /** Button label. */
+    /** Button label. Default "Load More". */
     children?: ReactNode;
-
-    /** data-version attribute matching Geist production output. */
-    'data-version'?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -56,23 +56,24 @@ export interface LoadMoreButtonProps
 const LoadMoreButton = forwardRef<HTMLButtonElement, LoadMoreButtonProps>(
     (
         {
+            placeholder = false,
             loading = false,
             noGap = false,
             noBorderRadius = false,
             className,
             children,
-            'data-version': dataVersion = 'v1',
             ...rest
         },
         ref,
     ) => {
+        if (placeholder) return <div className={cn(styles.placeholder, noGap && styles.noGap)} />;
+
         return (
             <Button
                 {...rest}
                 ref={ref}
                 variant="secondary"
                 loading={loading}
-                data-version={dataVersion}
                 className={cn(
                     styles.loadMoreButton,
                     noGap && styles.noGap,
@@ -80,7 +81,7 @@ const LoadMoreButton = forwardRef<HTMLButtonElement, LoadMoreButtonProps>(
                     className,
                 )}
             >
-                {children}
+                {children || 'Load More'}
             </Button>
         );
     },

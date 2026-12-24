@@ -1,7 +1,7 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 import { InformationFillSmall } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
-import { Tooltip } from '../Tooltip';
+import { Tooltip, type TooltipProps } from '../Tooltip';
 import styles from './Description.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -23,6 +23,9 @@ export interface DescriptionProps
      */
     tooltip?: ReactNode;
 
+    /** Further props of that Tooltip, e.g. `{ position: 'bottom' }`. */
+    tooltipProps?: Omit<TooltipProps, 'children'>;
+
     /** Right-aligns the title and content. Default left. */
     right?: boolean;
 
@@ -31,9 +34,6 @@ export interface DescriptionProps
      * wrapping. Requires the parent to constrain the width.
      */
     ellipsis?: boolean;
-
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -68,10 +68,10 @@ const Description = forwardRef<HTMLDListElement, DescriptionProps>(
             title,
             content,
             tooltip,
+            tooltipProps,
             right = false,
             ellipsis = false,
             className,
-            'data-version': dataVersion = 'v1',
             ...rest
         },
         ref,
@@ -85,18 +85,18 @@ const Description = forwardRef<HTMLDListElement, DescriptionProps>(
                     ellipsis && styles.ellipsis,
                     className,
                 )}
-                data-version={dataVersion}
+                data-version="v1"
                 ref={ref}
             >
                 <dt className={styles.title} data-oxobz-description-title="">
                     {title}
-                    {tooltip != null && (
+                    {tooltip ? (
                         <span className={styles.icon}>
-                            <Tooltip text={tooltip}>
+                            <Tooltip text={tooltip} {...tooltipProps}>
                                 <InformationFillSmall size={14} />
                             </Tooltip>
                         </span>
-                    )}
+                    ) : null}
                 </dt>
                 <dd className={styles.content} data-oxobz-description-content="">
                     {content}

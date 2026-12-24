@@ -217,7 +217,7 @@ export type {
     TableRowProps, TableHeadProps, TableBodyProps, TableCellProps, TableFooterProps,
 } from './components/Table';
 
-export { FileTree, Tree, Folder, File } from './components/FileTree';
+export { Tree, Folder, File } from './components/FileTree';
 export type { TreeProps, FolderProps, FileProps, FileType } from './components/FileTree';
 
 export { JsonView, makeJsonViewHighlightPattern } from './components/JsonView';

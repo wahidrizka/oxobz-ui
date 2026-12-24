@@ -87,9 +87,8 @@ const EXIT_FALLBACK_MS = 400;
  *   </div>
  * </button>
  * ```
- * With `showTooltip`, production wraps the row in its Tooltip. That path has
- * no live example (both docs demos leave it off, and the tooltip then renders
- * no wrapper at all), so the enabled look is unverified against production.
+ * The row always sits inside the Tooltip. Without `showTooltip` its triggers
+ * are off, and it then draws no element of its own.
  */
 const TextWithCopyButton = forwardRef<HTMLButtonElement, TextWithCopyButtonProps>(
     (
@@ -145,25 +144,27 @@ const TextWithCopyButton = forwardRef<HTMLButtonElement, TextWithCopyButtonProps
         // Production renders nothing without something to copy.
         if (!textToCopy) return null;
 
-        const row = (
-            <div className={styles.row}>
-                <Label className={cn(ellipsis && styles.ellipsis, styles.label)} style={style}>
-                    {textLabel}
-                </Label>
-                <Swap active={copied ? 'check' : 'copy'} className={styles.swap} exitDuration={EXIT_FALLBACK_MS}>
-                    <Swap.State className={styles.state} id="copy">
-                        <Copy size={16} />
-                    </Swap.State>
-                    <Swap.State className={styles.state} id="check">
-                        <Check size={16} />
-                    </Swap.State>
-                </Swap>
-            </div>
-        );
-
         return (
             <button {...rest} ref={ref} className={cn(styles.button, className)} onClick={handleClick} type="button">
-                {showTooltip ? <Tooltip text={textToCopy}>{row}</Tooltip> : row}
+                <Tooltip disableTriggers={!showTooltip} text={textToCopy}>
+                    <div className={styles.row}>
+                        <Label className={cn(ellipsis && styles.ellipsis, styles.label)} style={style}>
+                            {textLabel}
+                        </Label>
+                        <Swap
+                            active={copied ? 'check' : 'copy'}
+                            className={styles.swap}
+                            exitDuration={EXIT_FALLBACK_MS}
+                        >
+                            <Swap.State className={styles.state} id="copy">
+                                <Copy size={16} />
+                            </Swap.State>
+                            <Swap.State className={styles.state} id="check">
+                                <Check size={16} />
+                            </Swap.State>
+                        </Swap>
+                    </div>
+                </Tooltip>
             </button>
         );
     },

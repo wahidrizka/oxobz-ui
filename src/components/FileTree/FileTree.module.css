@@ -14,7 +14,9 @@
  * under `.tree`, regardless of which element is its immediate parent).
  *
  * Values resolved from the Tailwind utility classes in the snapshot:
- * - Root: `flex flex-col gap-[1px] text-[13px]`.
+ * - Root: `flex flex-col gap-[1px] text-[13px]`; with `card` also
+ *   `bg-[var(--geist-background)] shadow-[var(--shadow-smallest)] rounded-lg
+ *   p-6 text-base`, which replaces the 13px.
  * - Indent guide (`[&_[data-tree-indent]]:*`): `inline-block w-[23px] h-7
  *   bg-[linear-gradient(to_right,transparent_11.5px,var(--indent-color)_11.5px,
  *   var(--indent-color)_12.5px,transparent_12.5px)] bg-no-repeat align-top
@@ -46,6 +48,15 @@
     flex-direction: column;
     gap: 1px;
     font-size: 13px;
+}
+
+.card {
+    padding: 24px;
+    border-radius: 8px;
+    background: var(--oxobz-background);
+    box-shadow: var(--shadow-smallest);
+    font-size: 16px;
+    line-height: 1.5;
 }
 
 /* ---- Indent guide (`data-tree-indent` spans) ---- */
@@ -97,6 +108,17 @@
     padding: 0;
 }
 
+/* The [&_a] utilities of the folder: any link below it, also one that is not a File. */
+.folderItem a {
+    display: block;
+    padding-right: 1em;
+    line-height: 1;
+    color: var(--accents-8);
+    text-decoration: none;
+    white-space: nowrap;
+    user-select: none;
+}
+
 /* ---- Folder trigger ---- */
 .folderButton {
     flex-grow: 1;
@@ -114,8 +136,10 @@
     font: inherit;
 }
 
-.folderButton:hover {
-    background: var(--ds-gray-200);
+@media (hover: hover) {
+    .folderButton:hover {
+        background: var(--ds-gray-200);
+    }
 }
 
 /* ---- File link ---- */
@@ -135,8 +159,14 @@
     user-select: none;
 }
 
-.fileLink:hover {
-    background: var(--ds-gray-200);
+@media (hover: hover) {
+    .fileLink:hover {
+        background: var(--ds-gray-200);
+    }
+}
+
+.active {
+    font-weight: 600;
 }
 
 /* ---- Icon ---- */
@@ -148,11 +178,16 @@
 }
 
 .icon svg {
+    display: block;
     vertical-align: middle;
 }
 
 .fileIcon {
     margin-left: 2px;
+}
+
+.active .icon {
+    color: var(--ds-gray-1000);
 }
 
 /* ---- Label ---- */
@@ -161,4 +196,21 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-family: var(--font-mono, var(--font-mono-fallback));
+}
+
+/* The guide is a gradient, which high contrast drops: draw it as a 1px box. */
+@media (forced-colors: active) {
+    .card {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .indent::before {
+        content: '';
+        display: block;
+        margin-inline: auto;
+        width: 1px;
+        height: 100%;
+        background-color: CanvasText;
+    }
 }

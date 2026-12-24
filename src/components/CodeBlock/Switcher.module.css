@@ -1,89 +1,77 @@
 /**
- * Switcher — language dropdown used inside CodeBlock header
+ * Switcher: language dropdown inside the CodeBlock header.
  *
- * 1:1 translation from production CSS (switcher-module__yG1vyW)
- * Source: _nextstatic/chunks/b4b9d0dd5348b0c3.css
- *
- * Renames: --geist-radius → --oxobz-radius
+ * Tailwind classes of the live switcher (turbopack module 434039), quoted per
+ * rule.
  */
 
-/* ── Container ─────────────────────────────────────────── */
+/* relative h-8 */
 .container {
+    height: 32px;
     position: relative;
 }
 
-.container:focus-within .visible {
-    box-shadow: var(--ds-focus-ring);
-}
-
-.container:hover .visible {
-    background: var(--ds-gray-200);
-}
-
-/* ── Visible display ───────────────────────────────────── */
+/* py-0 px-2 border-none rounded-md text-label-13 h-full flex items-center
+   leading-none gap-1 bg-background-200 transition-colors duration-200
+   cursor-pointer text-gray-900 whitespace-nowrap */
 .visible {
-    border-radius: var(--oxobz-radius);
+    border-style: none;
+    border-radius: 6px;
     background: var(--ds-background-200);
     cursor: pointer;
     height: 100%;
     color: var(--ds-gray-900);
+    font-family: var(--font-geist-sans);
     font-size: 13px;
+    font-weight: 400;
     line-height: 1;
-    font-family: var(--font-sans);
     white-space: nowrap;
-    border: none;
     align-items: center;
     gap: 4px;
     padding: 0 8px;
-    transition: background 0.2s, color 0.2s;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-duration: 0.2s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     display: flex;
 }
 
-/* ── Native select (overlaid transparent) ──────────────── */
+/* group-hover:bg-gray-200. Production's group is unnamed, so any `group` around
+   the block sets this off too, and the focus ring below with it: on its docs the
+   ring appears here while the copy button has the focus. Not copied. */
+@media (hover: hover) {
+    .container:hover .visible {
+        background: var(--ds-gray-200);
+    }
+}
+
+/* group-focus-within:shadow-[var(--ds-focus-ring)] */
+.container:focus-within .visible {
+    box-shadow: var(--ds-focus-ring);
+}
+
+/* absolute inset-0 outline-hidden opacity-0 cursor-pointer bg-gray-100: the
+   real control, invisible on top of the label */
 .select {
     opacity: 0;
     cursor: pointer;
     background-color: var(--ds-gray-100);
-    outline: none;
+    outline-style: none;
     position: absolute;
     inset: 0;
 }
 
-/* ── Tabs variant (tabbed language switcher) ────────────── */
-/* Values from production chunk b4b9d0dd5348b0c3.css:
-   tabs-module__Da1ZWG__tabs[data-variant=secondary] + __tab (secondary). */
-.tabs {
-    align-items: center;
-    gap: 8px;
-    display: flex;
-}
-
-.tab {
-    all: unset;
-    background: var(--ds-gray-alpha-200);
-    height: 24px;
+.option {
     color: var(--ds-gray-1000);
-    cursor: pointer;
-    border-radius: 6px;
-    padding: 0 6px;
-    font-size: 13px;
-    font-family: var(--font-sans);
-    align-items: center;
-    display: flex;
 }
 
-.tab[aria-selected='true'] {
-    background: var(--ds-gray-1000);
-    color: var(--ds-background-100);
-}
+@media (forced-colors: active) {
+    .container {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
 
-.tab:disabled {
-    background: var(--ds-gray-200);
-    color: var(--ds-gray-900);
-    cursor: not-allowed;
-}
-
-.tab:focus-visible {
-    box-shadow: var(--ds-focus-ring);
-    outline: none;
+    .container:focus-within {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
 }

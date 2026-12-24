@@ -9,10 +9,10 @@
  *         + size `size-0.5` / `size-[3px]` / `size-1` = 2 / 3 / 4px
  * - `--animate-blink: blink 1.4s infinite both`
  * - `@keyframes blink { 0%{opacity:.2} 20%{opacity:1} to{opacity:.2} }`
+ * - the second dot adds `animation-delay-200`, the third `animation-delay-400`
  *
- * The dots are NOT staggered in this generation (each dot carries only
- * `animate-blink`, no per-dot delay). rounded-full is Tailwind v4
- * `calc(infinity * 1px)`, emitted as 3.40282e38px (same value used in Badge).
+ * rounded-full is Tailwind v4 `calc(infinity * 1px)`, emitted as
+ * 3.40282e38px (same value used in Badge).
  */
 
 /* ---- Root (inline-flex items-center) ---- */
@@ -35,9 +35,7 @@
     animation: blink 1.4s infinite both;
 }
 
-/* Staggered blink: dot 2 = 0.2s, dot 3 = 0.4s. Measured live (the dots carry
-   no delay class, but their computed animation-delay is 0.2s / 0.4s). The label
-   is a <div>, so nth-of-type counts only the dot spans. */
+/* The label is a <div>, so nth-of-type counts only the dot spans. */
 .dot:nth-of-type(2) {
     animation-delay: 0.2s;
 }
@@ -71,5 +69,11 @@
     }
     100% {
         opacity: 0.2;
+    }
+}
+
+@media (forced-colors: active) {
+    .dot {
+        background-color: CanvasText;
     }
 }

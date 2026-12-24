@@ -64,8 +64,8 @@
     width: 100%;
 }
 
-.ellipsis dt,
-.ellipsis dd {
+.ellipsis > dt,
+.ellipsis > dd {
     text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;

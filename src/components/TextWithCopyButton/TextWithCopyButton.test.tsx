@@ -218,6 +218,17 @@ describe('TextWithCopyButton', () => {
         expect(container.querySelector('button [class*="row"]')).toBeInTheDocument();
     });
 
+    it('leaves an open tooltip up when showTooltip goes off', () => {
+        const { container, queryByRole, rerender } = render(<TextWithCopyButton {...baseProps} showTooltip />);
+        fireEvent.pointerEnter(getRoot(container)?.firstElementChild as HTMLElement);
+        act(() => {
+            vi.runOnlyPendingTimers();
+        });
+        expect(queryByRole('tooltip')).toHaveTextContent('lipsum');
+        rerender(<TextWithCopyButton {...baseProps} />);
+        expect(queryByRole('tooltip')).toBeInTheDocument();
+    });
+
     // ── Disabled state ──
 
     it('renders disabled and does not copy', () => {

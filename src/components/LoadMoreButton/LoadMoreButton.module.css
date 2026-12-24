@@ -16,10 +16,8 @@
  *                         supplied by the `secondary` variant) — `rounded-none`
  *                         in the "No Border Radius" example
  *
- * Override selectors below repeat the `[data-oxobz-button]` attribute to
- * match/exceed Button's own selector specificity (its `.button[data-oxobz-button]`
- * rule sets `border-radius: 6px`), so these reliably win regardless of CSS
- * import order.
+ * Override selectors below repeat the `[data-oxobz-button]` attribute, so that
+ * they win over Button's own rules regardless of CSS import order.
  */
 
 .loadMoreButton {
@@ -33,4 +31,14 @@
 
 .loadMoreButton.noBorderRadius[data-oxobz-button] {
     border-radius: 0;
+}
+
+/* placeholder: an empty `mt-4 h-8` box, `mt-0` with noGap (production source, Dec 2026). */
+.placeholder {
+    height: 32px;
+    margin-top: var(--ds-gap);
+}
+
+.placeholder.noGap {
+    margin-top: 0;
 }

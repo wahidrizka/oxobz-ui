@@ -110,6 +110,22 @@ describe('Video', () => {
         expect(video).not.toHaveAttribute('controls');
     });
 
+    it('shows the new video, stopped, when src changes', async () => {
+        const { container, rerender } = render(<Video {...base} />);
+        const video = getVideo(container) as HTMLVideoElement;
+        loadVideo(video);
+        fireEvent.click(video);
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(iconOf(container)).toBe('pause');
+        rerender(<Video {...base} src="https://example.com/other.mp4" />);
+        expect(getVideo(container)).toHaveAttribute('src', 'https://example.com/other.mp4');
+        // The browser drops the old video with this event and without a pause event.
+        fireEvent.emptied(video);
+        expect(iconOf(container)).toBe('play');
+    });
+
     it('mounts no <video> at all while lazy and not yet in view', () => {
         const { container } = render(<Video src={SRC} width={600} height={582} />);
         expect(getVideo(container)).toBeNull();
@@ -131,6 +147,13 @@ describe('Video', () => {
         expect(times?.[2].textContent).toBe('00:20');
         expect(bar?.querySelector('progress')).toHaveAttribute('value', '0');
         expect(bar?.querySelector('progress + div')).toHaveStyle({ left: '0%' });
+    });
+
+    it('mounts the control bar for a video that was ready before React came', () => {
+        const ready = vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(4);
+        const { container } = render(<Video {...base} />);
+        expect(getBar(container)).toBeInTheDocument();
+        ready.mockRestore();
     });
 
     it('never mounts the control bar when controls is false', () => {
@@ -242,6 +265,22 @@ describe('Video', () => {
         fireEvent.mouseUp(window, { clientX: 150 });
         expect(video.currentTime).toBe(5);
         expect(getBar(container)?.querySelector('progress')).toHaveAttribute('value', '25');
+        // A finger that is lifted is no longer in `touches`.
+        fireEvent.touchStart(strip, { touches: [{ pageX: 150 }] });
+        fireEvent.touchMove(window, { touches: [{ pageX: 250 }] });
+        fireEvent.touchEnd(window, { touches: [], changedTouches: [{ pageX: 250 }] });
+        expect(video.currentTime).toBe(15);
+        expect(getBar(container)?.querySelector('progress')).toHaveAttribute('value', '75');
+    });
+
+    it('drops a drag that is under way when the player goes away', () => {
+        const { container, unmount } = render(<Video {...base} />);
+        loadVideo(getVideo(container) as HTMLVideoElement);
+        fireEvent.mouseDown(getBar(container)?.querySelector('progress')?.previousElementSibling as HTMLElement);
+        expect(document.body.style.userSelect).toBe('none');
+        unmount();
+        expect(document.body.style.userSelect).toBe('');
+        expect(() => fireEvent.mouseMove(window)).not.toThrow();
     });
 
     // ── Misc ──

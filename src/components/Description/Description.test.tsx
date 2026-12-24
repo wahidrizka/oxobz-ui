@@ -23,13 +23,6 @@ describe('Description', () => {
         expect(root?.className).toContain('description');
     });
 
-    it('allows a custom data-version', () => {
-        const { container } = render(
-            <Description content="Data about this section." data-version="v2" title="Section Title" />,
-        );
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
-    });
-
     it('renders the title in a dt with data-oxobz-description-title', () => {
         const { container } = render(
             <Description content="Data about this section." title="Section Title" />,
@@ -116,6 +109,29 @@ describe('Description', () => {
         expect(await screen.findByRole('tooltip')).toHaveTextContent(
             /^A one-sentence definition$/,
         );
+    });
+
+    it('hands tooltipProps to the Tooltip', async () => {
+        const { container } = render(
+            <Description
+                content="Value"
+                title="Section Title"
+                tooltip="A one-sentence definition."
+                tooltipProps={{ className: 'trigger-class', tooltipClassName: 'box-class' }}
+            />,
+        );
+        const trigger = container.querySelector(
+            '[data-testid="legacy/tooltip-trigger"]',
+        ) as HTMLElement;
+        expect(trigger.className).toContain('trigger-class');
+        fireEvent.pointerEnter(trigger);
+        await screen.findByRole('tooltip');
+        expect(document.querySelector('.box-class')).toBeInTheDocument();
+    });
+
+    it('draws no icon for an empty tooltip', () => {
+        const { container } = render(<Description content="Value" title="Section Title" tooltip="" />);
+        expect(container.querySelector('dt > span')).not.toBeInTheDocument();
     });
 
     // ── Custom className ──

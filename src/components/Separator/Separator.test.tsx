@@ -83,6 +83,17 @@ describe('Separator', () => {
         expect(root).toHaveStyle({ marginTop: '4px' });
     });
 
+    it('draws another element through render, with everything a separator carries', () => {
+        const { container } = render(
+            <Separator className="custom-sep" orientation="vertical" render={<li />} />,
+        );
+        const root = getRoot(container);
+        expect(root?.tagName).toBe('LI');
+        expect(root).toHaveAttribute('role', 'separator');
+        expect(root).toHaveAttribute('data-orientation', 'vertical');
+        expect(root?.className).toBe('root custom-sep');
+    });
+
     // ── displayName ──
 
     it('has the correct displayName', () => {

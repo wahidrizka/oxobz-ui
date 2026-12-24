@@ -54,3 +54,9 @@
     margin-block: 1px;
     height: calc(100% - 2px);
 }
+
+@media (forced-colors: active) {
+    .root {
+        background: CanvasText;
+    }
+}

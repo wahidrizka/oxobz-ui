@@ -9,9 +9,6 @@ import {
     useRef,
     useState,
     type CSSProperties,
-    type MouseEvent as ReactMouseEvent,
-    type MouseEventHandler,
-    type TouchEvent as ReactTouchEvent,
     type VideoHTMLAttributes,
 } from 'react';
 import { Pause, Play } from '@oxobz/icons';
@@ -88,18 +85,11 @@ function prefersMotion(): boolean {
     );
 }
 
-type PointerLike =
-    | MouseEvent
-    | TouchEvent
-    | ReactMouseEvent<HTMLDivElement>
-    | ReactTouchEvent<HTMLDivElement>;
-
 interface RangeDragProps {
-    onDrag?: (ratio: number) => void;
-    onDragStart?: (ratio: number | null) => void;
-    onDragEnd?: (ratio: number | null) => void;
-    onIntent?: (ratio: number) => void;
-    onMouseLeave?: MouseEventHandler<HTMLDivElement>;
+    onDrag: (ratio: number) => void;
+    onDragStart: () => void;
+    /** `null` when the strip goes away in the middle of a drag. */
+    onDragEnd: (ratio: number | null) => void;
 }
 
 /**
@@ -108,46 +98,30 @@ interface RangeDragProps {
  * tracked on `window`, the body's text selection is switched off while it
  * lasts, and every move reports the horizontal ratio (0..1) of the pointer.
  */
-class RangeDrag extends ReactComponent<RangeDragProps, { isDragging: boolean }> {
-    state = { isDragging: false };
-
+class RangeDrag extends ReactComponent<RangeDragProps> {
     ref = createRef<HTMLDivElement>();
 
     componentWillUnmount() {
         this.endDrag();
     }
 
-    startDrag = (event?: PointerLike) => {
-        this.setState({ isDragging: true });
+    startDrag = () => {
         window.addEventListener('mousemove', this.triggerRangeChange);
         window.addEventListener('touchmove', this.triggerRangeChange);
         window.addEventListener('mouseup', this.endDrag);
         window.addEventListener('touchend', this.endDrag);
         this.toggleSelection('none');
-        this.props.onDragStart?.(event ? this.getValueFromEvent(event) : null);
+        this.props.onDragStart();
     };
 
-    endDrag = (event?: PointerLike) => {
+    endDrag = (event?: MouseEvent | TouchEvent) => {
         if (event) this.triggerRangeChange(event);
-        this.setState({ isDragging: false });
         window.removeEventListener('mousemove', this.triggerRangeChange);
         window.removeEventListener('touchmove', this.triggerRangeChange);
         window.removeEventListener('mouseup', this.endDrag);
         window.removeEventListener('touchend', this.endDrag);
         this.toggleSelection('');
-        this.props.onDragEnd?.(event ? this.getValueFromEvent(event) : null);
-    };
-
-    handleIntentMove = (event: ReactMouseEvent<HTMLDivElement>) => {
-        if (!this.state.isDragging) this.triggerIntent(event);
-    };
-
-    triggerIntent = (event: ReactMouseEvent<HTMLDivElement>) => {
-        if (!this.props.onIntent) return;
-        const { pageX } = event;
-        requestAnimationFrame(() => {
-            this.props.onIntent?.(this.getHorizontalValue(pageX));
-        });
+        this.props.onDragEnd(event ? this.getValueFromEvent(event) : null);
     };
 
     /* Production also writes the -moz-/-ms- prefixed properties; no current browser reads them. */
@@ -158,13 +132,15 @@ class RangeDrag extends ReactComponent<RangeDragProps, { isDragging: boolean }> 
         body.style.webkitUserSelect = value;
     };
 
-    getValueFromEvent = (event: PointerLike) => {
-        const pageX = 'touches' in event ? event.touches[0]?.pageX : event.pageX;
-        return this.getHorizontalValue(pageX ?? 0);
+    getValueFromEvent = (event: MouseEvent | TouchEvent) => {
+        /* A lifted finger is only in `changedTouches`. Production looks in `touches`
+           alone, so there every scrub by touch ends at the start of the video; not copied. */
+        const point = 'touches' in event ? (event.touches[0] ?? event.changedTouches[0]) : event;
+        return this.getHorizontalValue(point?.pageX ?? 0);
     };
 
-    triggerRangeChange = (event: PointerLike) => {
-        this.props.onDrag?.(this.getValueFromEvent(event));
+    triggerRangeChange = (event: MouseEvent | TouchEvent) => {
+        this.props.onDrag(this.getValueFromEvent(event));
     };
 
     getHorizontalValue = (pageX: number) => {
@@ -185,8 +161,6 @@ class RangeDrag extends ReactComponent<RangeDragProps, { isDragging: boolean }> 
             <div
                 className={styles.hit}
                 onMouseDown={this.startDrag}
-                onMouseLeave={this.props.onMouseLeave}
-                onMouseMove={this.handleIntentMove}
                 onTouchStart={this.startDrag}
                 ref={this.ref}
             />
@@ -199,7 +173,6 @@ class RangeDrag extends ReactComponent<RangeDragProps, { isDragging: boolean }> 
 /* ------------------------------------------------------------------ */
 
 interface VideoState {
-    src: string | undefined;
     videoPlaying: boolean;
     videoLoaded: boolean;
     handlePosition: number;
@@ -235,7 +208,8 @@ interface VideoState {
  * </figure>
  * ```
  * Production keeps a few more state fields (isPlayable, videoAutoplay,
- * videoIsReady, intentPosition) that nothing reads; they are left out.
+ * videoIsReady, intentPosition) that nothing reads; they are left out, and so
+ * is the part of the drag helper that fills the last one.
  */
 export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
     const {
@@ -259,7 +233,6 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
     } = props;
 
     const [state, setState] = useState<VideoState>({
-        src: lazy ? undefined : src,
         videoPlaying: false,
         videoLoaded: false,
         handlePosition: 0,
@@ -275,7 +248,9 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
     const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const { phase } = useSight({ ref: boxRef, observe: 'once', rootMargin: '20% 0px' });
-    const visible = phase === 'visible';
+    /* Production copies the first `src` into its state, so it goes on showing that
+       video when `src` changes; not copied. */
+    const source = lazy && phase !== 'visible' ? undefined : src;
 
     useEffect(
         () => () => {
@@ -283,10 +258,6 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
         },
         [],
     );
-
-    useEffect(() => {
-        if (visible && lazy && !state.src) setState((s) => ({ ...s, src }));
-    }, [visible, lazy, src, state.src]);
 
     const setVideoRef = useCallback(
         (node: HTMLVideoElement | null) => {
@@ -303,6 +274,10 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
             setState((s) => ({ ...s, videoLoaded: true, videoDuration: video.duration ?? 0 }));
         }
     }, []);
+
+    /* A server-rendered <video> can have its data before React listens for it.
+       Production misses the event then and never shows the controls; not copied. */
+    useEffect(onReady, [onReady]);
 
     const play = useCallback(() => {
         const video = videoRef.current;
@@ -390,7 +365,7 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
         >
             <div className={styles.wrapper}>
                 <div className={styles.box} ref={boxRef} style={{ paddingBottom: `${(height / width) * 100}%` }}>
-                    {state.src ? (
+                    {source ? (
                         <>
                             {/* suppressHydrationWarning: see `autoPlay`. The server renders no
                                 autoplay attribute, the client default may say otherwise, and
@@ -408,6 +383,8 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
                                     if (video.paused) play();
                                     else pause();
                                 }}
+                                /* a new `src` stops the video without a pause event */
+                                onEmptied={() => setState((s) => ({ ...s, videoPlaying: false, loops: 0 }))}
                                 onEnded={handleEnded}
                                 onLoadedData={onReady}
                                 onPause={pause}
@@ -416,21 +393,19 @@ export const Video = forwardRef<HTMLVideoElement, VideoProps>((props, ref) => {
                                 playsInline={playsInline}
                                 preload={preload}
                                 ref={setVideoRef}
-                                src={state.src}
+                                src={source}
                                 suppressHydrationWarning
                                 width={width}
                             />
                             {controls && state.videoLoaded ? (
                                 <div className={cn(styles.bar, state.controlsVisible && styles.barVisible)}>
-                                    {state.videoPlaying ? (
-                                        <button className={styles.playButton} onClick={pause} type="button">
-                                            <Pause color="gray-1000" />
-                                        </button>
-                                    ) : (
-                                        <button className={styles.playButton} onClick={play} type="button">
-                                            <Play color="gray-1000" />
-                                        </button>
-                                    )}
+                                    <button
+                                        className={styles.playButton}
+                                        onClick={state.videoPlaying ? pause : play}
+                                        type="button"
+                                    >
+                                        {state.videoPlaying ? <Pause color="gray-1000" /> : <Play color="gray-1000" />}
+                                    </button>
                                     <div className={cn(styles.time, styles.timeCurrent)}>
                                         {formatTime(state.videoCurrentTime)}
                                     </div>

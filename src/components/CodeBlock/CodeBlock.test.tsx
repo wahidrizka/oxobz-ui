@@ -20,15 +20,25 @@ beforeAll(() => {
     });
 });
 
+/* jsdom has no layout, so no scrollIntoView either */
+const scrollIntoViewMock = vi.fn();
+Element.prototype.scrollIntoView = scrollIntoViewMock;
+
 beforeEach(() => {
     writeTextMock.mockClear();
-    // Referenced-lines tests mutate window.location.hash — reset between tests.
-    window.location.hash = '';
+    scrollIntoViewMock.mockClear();
+    // The tests of links to a line change the address: reset between tests.
+    window.history.replaceState(null, '', '/');
 });
 
 /** Root wrapper has data-oxobz-code-block="" (the inner <code> has "true") */
 const getRoot = (container: HTMLElement) =>
     container.querySelector('div[data-oxobz-code-block=""]');
+
+const getContent = (container: HTMLElement) =>
+    container.querySelector('[data-section="content"]');
+
+const getCopy = () => screen.getByRole('button', { name: 'Copy to clipboard' });
 
 /** Every rendered code line carries data-oxobz-code-block-line="true" */
 const getLines = (container: HTMLElement) =>
@@ -44,12 +54,9 @@ describe('CodeBlock', () => {
         expect(pre?.textContent).toContain('hello world');
     });
 
-    it('root wrapper has data-oxobz-code-block="" and wrapper/relative classes', () => {
+    it('root wrapper has data-oxobz-code-block="" and the wrapper class', () => {
         const { container } = render(<CodeBlock>{'x'}</CodeBlock>);
-        const root = getRoot(container);
-        expect(root).toBeInTheDocument();
-        expect(root?.className).toContain('relative');
-        expect(root?.className).toContain('wrapper');
+        expect(getRoot(container)?.className).toBe('wrapper');
     });
 
     it('renders <code> with code class and data-oxobz-code-block="true"', () => {
@@ -68,9 +75,9 @@ describe('CodeBlock', () => {
         });
     });
 
-    it('strips a single trailing newline before tokenizing (no empty extra line)', () => {
+    it('shows a trailing newline as an empty numbered line, as production does', () => {
         const { container } = render(<CodeBlock>{'line1\nline2\n'}</CodeBlock>);
-        expect(getLines(container)).toHaveLength(2);
+        expect(getLines(container)).toHaveLength(3);
     });
 
     // ── language prop ──
@@ -112,11 +119,11 @@ describe('CodeBlock', () => {
         expect(getRoot(container)).toHaveAttribute('data-agent-language', 'tailwind');
     });
 
-    it('adds the borderless class only when borderless is set', () => {
+    it('draws the border around the code unless borderless is set', () => {
         const { container, rerender } = render(<CodeBlock>{'const a = 1;'}</CodeBlock>);
-        expect(getRoot(container)?.className).not.toContain('borderless');
+        expect(getContent(container)?.className).toBe('content contentTop contentBottom');
         rerender(<CodeBlock borderless>{'const a = 1;'}</CodeBlock>);
-        expect(getRoot(container)?.className).toContain('borderless');
+        expect(getContent(container)?.className).toContain('borderless');
     });
 
     it('appends preClassName after the prism and module classes on the <pre>', () => {
@@ -158,31 +165,68 @@ describe('CodeBlock', () => {
         expect(keyword?.textContent).toBe('const');
     });
 
-    it('supports extra prismjs languages registered via prism-setup (bash)', () => {
-        const { container } = render(
+    it('supports extra prismjs languages registered via prism-setup (bash, wgsl)', () => {
+        const { container, rerender } = render(
             <CodeBlock language="bash">{'echo "hello world"'}</CodeBlock>,
         );
         expect(container.querySelector('pre')?.className).toContain('language-bash');
         // If bash were not registered, everything would tokenize as plain text
         expect(container.querySelector('.token.string')).toBeInTheDocument();
+        rerender(<CodeBlock language="wgsl">{'fn main() {}'}</CodeBlock>);
+        expect(container.querySelector('.token.keyword')).toHaveTextContent('fn');
+    });
+
+    it.each(['diff', 'php', 'constructor'])('leaves %s plain: production has no grammar for it', (language) => {
+        const { container } = render(
+            <CodeBlock filename="a.x" language={language}>{'- if ("a") { // b'}</CodeBlock>,
+        );
+        const tokens = container.querySelectorAll('.token');
+        expect(tokens).toHaveLength(1);
+        expect(tokens[0].className).toBe('token plain');
+    });
+
+    it.each([
+        ['next', 'jsx'],
+        ['svelte', 'jsx'],
+        ['Astro', 'jsx'],
+        ['vue', 'markup'],
+        ['mdx', 'markdown-source'],
+    ])('highlights %s with the %s grammar, and still labels it by its own name', (language, grammar) => {
+        const { container } = render(<CodeBlock language={language}>{'x'}</CodeBlock>);
+        expect(container.querySelector('pre')?.className).toContain(`language-${grammar}`);
+        expect(getRoot(container)).toHaveAttribute('data-agent-language', language);
+    });
+
+    it('reads a text block with a .toml filename as TOML', () => {
+        const { container, rerender } = render(
+            <CodeBlock filename="Pipfile.toml" language="text">{'a = 1'}</CodeBlock>,
+        );
+        expect(container.querySelector('pre')?.className).toContain('language-toml');
+        rerender(<CodeBlock language="text">{'a = 1'}</CodeBlock>);
+        expect(container.querySelector('pre')?.className).toContain('language-text');
+    });
+
+    it('highlights Markdown without its table tokens', () => {
+        const { container } = render(
+            <CodeBlock language="md">{'# Title\n\n| a | b |\n| - | - |\n| 1 | 2 |\n'}</CodeBlock>,
+        );
+        expect(container.querySelector('.token.title')).toBeInTheDocument();
+        expect(container.querySelector('.token.table')).toBeNull();
     });
 
     // ── filename header ──
 
-    it('renders header with filename text and hasFileName class on root', () => {
-        const { container } = render(
-            <CodeBlock filename="Table.jsx">{'x'}</CodeBlock>,
-        );
-        expect(getRoot(container)?.className).toContain('hasFileName');
-        expect(container.querySelector('.header')).toBeInTheDocument();
-        const filenameSpan = screen.getByText('Table.jsx');
-        expect(filenameSpan.className).toContain('filenameP');
+    it('renders the filename in a header that caps the frame', () => {
+        const { container } = render(<CodeBlock filename="Table.jsx">{'x'}</CodeBlock>);
+        const header = container.querySelector('[data-section="tabs"]');
+        expect(header?.className).toBe('header headerFramed');
+        expect(header).toContainElement(screen.getByText('Table.jsx'));
+        expect(getContent(container)?.className).toBe('content contentBottom');
     });
 
     it('does not render header without filename', () => {
         const { container } = render(<CodeBlock>{'x'}</CodeBlock>);
-        expect(container.querySelector('.header')).toBeNull();
-        expect(getRoot(container)?.className).not.toContain('hasFileName');
+        expect(container.querySelector('[data-section="tabs"]')).toBeNull();
     });
 
     it('renders filenameIcon inside an aria-hidden iconWrapper', () => {
@@ -201,11 +245,19 @@ describe('CodeBlock', () => {
         expect(container.querySelector('.header')).toContainElement(icon);
     });
 
-    it('does not render iconWrapper when filenameIcon is absent', () => {
-        const { container } = render(
-            <CodeBlock filename="index.ts">{'x'}</CodeBlock>,
-        );
-        expect(container.querySelector('.iconWrapper')).toBeNull();
+    it('picks the icon by language, and "tailwind" in the filename wins', () => {
+        const drawing = (language: string, filename: string) => {
+            const { container, unmount } = render(
+                <CodeBlock filename={filename} language={language}>{'x'}</CodeBlock>,
+            );
+            const viewBox = container.querySelector('.iconWrapper svg')?.getAttribute('viewBox');
+            unmount();
+            return viewBox;
+        };
+        expect(drawing('jsx', 'a.jsx')).toBe('-11.5 -10.23174 23 20.46348');
+        expect(drawing('tsx', 'a.tsx')).toBe('0 0 512 512');
+        expect(drawing('js', 'tailwind.config.js')).toBe('0 0 54 33');
+        expect(drawing('sql', 'a.sql')).toBe('0 0 16 16');
     });
 
     // ── Line numbers ──
@@ -219,7 +271,6 @@ describe('CodeBlock', () => {
             '2',
             '3',
         ]);
-        expect(getRoot(container)?.className).not.toContain('hideLineNumbers');
     });
 
     it('line-number buttons are aria-hidden, unfocusable, type button', () => {
@@ -234,24 +285,25 @@ describe('CodeBlock', () => {
         );
     });
 
-    it('hideLineNumbers adds hideLineNumbers class (buttons stay in DOM, hidden via CSS)', () => {
+    it('hideLineNumbers leaves the number buttons out', () => {
         const { container } = render(
             <CodeBlock hideLineNumbers>{MULTILINE_CODE}</CodeBlock>,
         );
-        expect(getRoot(container)?.className).toContain('hideLineNumbers');
-        expect(container.querySelectorAll('.lineNumber')).toHaveLength(3);
+        expect(getLines(container)).toHaveLength(3);
+        expect(container.querySelectorAll('.lineNumber')).toHaveLength(0);
     });
 
     // ── Highlighted / added / removed lines ──
 
-    it('marks highlightedLinesNumbers with data-highlighted="true"', () => {
-        const { container } = render(
+    it('marks highlightedLinesNumbers with data-highlighted, "false" on the other lines', () => {
+        const { container, rerender } = render(
             <CodeBlock highlightedLinesNumbers={[2]}>{MULTILINE_CODE}</CodeBlock>,
         );
         const lines = getLines(container);
-        expect(lines[0]).not.toHaveAttribute('data-highlighted');
+        expect(lines[0]).toHaveAttribute('data-highlighted', 'false');
         expect(lines[1]).toHaveAttribute('data-highlighted', 'true');
-        expect(lines[2]).not.toHaveAttribute('data-highlighted');
+        rerender(<CodeBlock>{MULTILINE_CODE}</CodeBlock>);
+        expect(getLines(container)[1]).not.toHaveAttribute('data-highlighted');
     });
 
     it('marks addedLinesNumbers with data-added="true"', () => {
@@ -260,7 +312,7 @@ describe('CodeBlock', () => {
         );
         const lines = getLines(container);
         expect(lines[0]).toHaveAttribute('data-added', 'true');
-        expect(lines[1]).not.toHaveAttribute('data-added');
+        expect(lines[1]).toHaveAttribute('data-added', 'false');
         expect(lines[2]).toHaveAttribute('data-added', 'true');
     });
 
@@ -269,9 +321,9 @@ describe('CodeBlock', () => {
             <CodeBlock removedLinesNumbers={[2]}>{MULTILINE_CODE}</CodeBlock>,
         );
         const lines = getLines(container);
-        expect(lines[0]).not.toHaveAttribute('data-removed');
+        expect(lines[0]).toHaveAttribute('data-removed', 'false');
         expect(lines[1]).toHaveAttribute('data-removed', 'true');
-        expect(lines[2]).not.toHaveAttribute('data-removed');
+        expect(lines[2]).toHaveAttribute('data-removed', 'false');
     });
 
     // ── Referenced lines (per-line anchor id + click-to-link) ──
@@ -287,63 +339,81 @@ describe('CodeBlock', () => {
         expect(new Set(prefixes).size).toBe(1);
     });
 
-    it('the same code produces the same block id on re-render (stable)', () => {
-        const first = render(<CodeBlock>{MULTILINE_CODE}</CodeBlock>);
-        const idA = getLines(first.container)[0].id;
-        first.unmount();
-        const second = render(<CodeBlock>{MULTILINE_CODE}</CodeBlock>);
-        const idB = getLines(second.container)[0].id;
-        expect(idA).toBe(idB);
+    it('builds the id from the filename when there is one, with the hash of production', () => {
+        const { container, rerender } = render(<CodeBlock filename="Table.jsx">{'a'}</CodeBlock>);
+        // Read on vercel.com/geist/code-block, whose first sample has this filename.
+        expect(getLines(container)[0].id).toBe('C00da4a0f-L1');
+        rerender(<CodeBlock filename="Table.jsx">{'b'}</CodeBlock>);
+        expect(getLines(container)[0].id).toBe('C00da4a0f-L1');
     });
 
-    it('clicking a line number writes the anchor to the URL and activates the line', () => {
-        const { container } = render(<CodeBlock>{MULTILINE_CODE}</CodeBlock>);
-        const lines = getLines(container);
-        const targetId = lines[1].id;
-        const lineButtons = container.querySelectorAll<HTMLButtonElement>(
-            '.lineNumber',
+    it('clicking a line number puts it in the address bar and marks only that line of the page', () => {
+        const { container } = render(
+            <>
+                <CodeBlock>{MULTILINE_CODE}</CodeBlock>
+                <CodeBlock>{'other'}</CodeBlock>
+            </>,
         );
+        const pushState = vi.spyOn(window.history, 'pushState');
+        const lines = getLines(container);
+        const numbers = container.querySelectorAll<HTMLButtonElement>('.lineNumber');
 
-        act(() => {
-            fireEvent.click(lineButtons[1]);
-        });
-
-        expect(window.location.hash).toBe(`#${targetId}`);
+        fireEvent.click(numbers[1]);
+        expect(window.location.hash).toBe(`#${lines[1].id}`);
+        // Not through location.hash, which would make the page jump to the line.
+        expect(pushState).toHaveBeenCalledTimes(1);
         expect(lines[1]).toHaveAttribute('data-active', 'true');
-        expect(lines[0]).not.toHaveAttribute('data-active');
-        expect(lines[2]).not.toHaveAttribute('data-active');
+
+        fireEvent.click(numbers[3]);
+        expect(lines[1]).not.toHaveAttribute('data-active');
+        expect(lines[3]).toHaveAttribute('data-active', 'true');
+        pushState.mockRestore();
     });
 
-    it('activates the line referenced by the initial URL hash on mount', () => {
-        // Pre-compute the block id by mounting once and reading a line id.
-        const probe = render(<CodeBlock>{MULTILINE_CODE}</CodeBlock>);
-        const secondLineId = getLines(probe.container)[1].id;
-        probe.unmount();
-
-        window.location.hash = secondLineId;
-        const { container } = render(<CodeBlock>{MULTILINE_CODE}</CodeBlock>);
+    it('opened through a link to a line, scrolls to that line and marks it', () => {
+        window.history.replaceState(null, '', '#C00da4a0f-L2');
+        const { container } = render(<CodeBlock filename="Table.jsx">{MULTILINE_CODE}</CodeBlock>);
         const lines = getLines(container);
         expect(lines[1]).toHaveAttribute('data-active', 'true');
         expect(lines[0]).not.toHaveAttribute('data-active');
+        expect(scrollIntoViewMock.mock.contexts).toEqual([lines[1]]);
+        expect(scrollIntoViewMock).toHaveBeenCalledWith({ block: 'center' });
+    });
+
+    it('ignores an address that is not a link to a line', () => {
+        window.history.replaceState(null, '', '#usage');
+        const { container } = render(<CodeBlock>{MULTILINE_CODE}</CodeBlock>);
+        expect(container.querySelector('[data-active]')).toBeNull();
+        expect(scrollIntoViewMock).not.toHaveBeenCalled();
     });
 
     // ── Copy button ──
 
-    it('renders a floating copy button when there is no filename', () => {
+    it('floats the shared CopyButton over the code when there is no header', () => {
         render(<CodeBlock>{'x'}</CodeBlock>);
-        const button = screen.getByRole('button', { name: 'Copy to clipboard' });
-        expect(button.className).toContain('copyButton');
-        expect(button.className).toContain('copyFloatingButton');
+        const button = getCopy();
+        expect(button).toHaveAttribute('data-oxobz-button', '');
+        expect(button.className).toContain('floatingCopy');
+        expect(button.className).toContain('secondary');
     });
 
-    it('renders a non-floating copy button inside the header when filename is set', () => {
-        const { container } = render(
-            <CodeBlock filename="app.tsx">{'x'}</CodeBlock>,
-        );
-        const button = screen.getByRole('button', { name: 'Copy to clipboard' });
-        expect(button.className).toContain('copyButton');
-        expect(button.className).not.toContain('copyFloatingButton');
+    it('puts a tertiary copy button in the header when filename is set', () => {
+        const { container } = render(<CodeBlock filename="app.tsx">{'x'}</CodeBlock>);
+        const button = getCopy();
+        expect(button.className).toContain('tertiary');
+        expect(button.className).not.toContain('floatingCopy');
         expect(container.querySelector('.header')).toContainElement(button);
+    });
+
+    it('copyButtonPlacement="overlay" floats it below the header instead', () => {
+        const { container } = render(
+            <CodeBlock copyButtonPlacement="overlay" filename="app.tsx">{'x'}</CodeBlock>,
+        );
+        const button = getCopy();
+        expect(button.className).toContain('floatingCopy floatingBesideHeader');
+        expect(button.className).toContain('tertiary');
+        expect(container.querySelector('.header')).not.toContainElement(button);
+        expect(container.querySelector('.header')?.className).toContain('headerBesideCopy');
     });
 
     it('clicking copy writes the code to the clipboard', async () => {
@@ -351,7 +421,7 @@ describe('CodeBlock', () => {
         // async act flushes the clipboard promise so the copied-state update
         // does not fire outside act()
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+            fireEvent.click(getCopy());
         });
         expect(writeTextMock).toHaveBeenCalledTimes(1);
         expect(writeTextMock).toHaveBeenCalledWith(MULTILINE_CODE);
@@ -360,18 +430,27 @@ describe('CodeBlock', () => {
     it('copies the raw children string including trailing newline', async () => {
         render(<CodeBlock>{'line1\nline2\n'}</CodeBlock>);
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
+            fireEvent.click(getCopy());
         });
         expect(writeTextMock).toHaveBeenCalledWith('line1\nline2\n');
     });
 
-    it('applies copyButtonCopied class after a successful copy', async () => {
+    it('announces the copy to screen readers', async () => {
         render(<CodeBlock>{'x'}</CodeBlock>);
-        const button = screen.getByRole('button', { name: 'Copy to clipboard' });
         await act(async () => {
-            fireEvent.click(button);
+            fireEvent.click(getCopy());
         });
-        expect(button.className).toContain('copyButtonCopied');
+        expect(screen.getByRole('status')).toHaveTextContent('Copied!');
+    });
+
+    it('copies textToCopy when given, and calls trackCopy after the click', async () => {
+        const trackCopy = vi.fn();
+        render(<CodeBlock textToCopy="other" trackCopy={trackCopy}>{'x'}</CodeBlock>);
+        await act(async () => {
+            fireEvent.click(getCopy());
+        });
+        expect(writeTextMock).toHaveBeenCalledWith('other');
+        expect(trackCopy).toHaveBeenCalledTimes(1);
     });
 
     // ── Switcher (object API: switcher={{ options, value, onChange }}) ──
@@ -397,38 +476,17 @@ describe('CodeBlock', () => {
         expect(screen.getAllByRole('option')).toHaveLength(2);
     });
 
-    it('gives each <option> the text-gray-1000 class (production parity)', () => {
-        render(
-            <CodeBlock
-                filename="index.js"
-                switcher={{
-                    options: SWITCHER_OPTIONS,
-                    value: 'js',
-                    onChange: () => { },
-                }}
-            >
-                {'x'}
-            </CodeBlock>,
-        );
-        screen.getAllByRole('option').forEach((opt) => {
-            expect(opt.className).toContain('text-gray-1000');
-        });
-    });
-
-    it('falls back to the raw value as label when value is not in options', () => {
+    it('shows the first option when the value is not one of them', () => {
         const { container } = render(
             <CodeBlock
                 filename="index.go"
-                switcher={{
-                    options: SWITCHER_OPTIONS,
-                    value: 'go',
-                    onChange: () => { },
-                }}
+                switcher={{ ariaLabel: 'Language', options: SWITCHER_OPTIONS, value: 'go', onChange: () => { } }}
             >
                 {'x'}
             </CodeBlock>,
         );
-        expect(container.querySelector('.visible')?.textContent).toContain('go');
+        expect(container.querySelector('.visible')?.textContent).toBe('JavaScript');
+        expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument();
     });
 
     it('calls switcher.onChange with the picked option value', () => {
@@ -470,22 +528,43 @@ describe('CodeBlock', () => {
 
     // ── Tabs (object API: tabs={{ options, value, onChange }}) ──
 
-    it('renders a tablist with one tab button per option', () => {
-        render(
+    it('renders the tabs in a row above the header', () => {
+        const { container } = render(
             <CodeBlock
                 filename="index.js"
-                tabs={{ options: SWITCHER_OPTIONS, value: 'js', onChange: () => { } }}
+                tabs={{ ariaLabel: 'Language', options: SWITCHER_OPTIONS, value: 'js', onChange: () => { } }}
             >
                 {'x'}
             </CodeBlock>,
         );
-        expect(screen.getByRole('tablist')).toBeInTheDocument();
-        const tabList = screen.getAllByRole('tab');
-        expect(tabList).toHaveLength(2);
-        expect(tabList.map((t) => t.textContent)).toEqual([
+        const list = screen.getByRole('tablist', { name: 'Language' });
+        expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
             'JavaScript',
             'TypeScript',
         ]);
+        expect(getRoot(container)?.firstElementChild).toContainElement(list);
+        expect(container.querySelector('.header')).not.toContainElement(list);
+        expect(container.querySelector('.header')).toContainElement(getCopy());
+    });
+
+    it('without a filename the copy button sits beside the tabs', () => {
+        const { container } = render(
+            <CodeBlock tabs={{ options: SWITCHER_OPTIONS, value: 'js', onChange: () => { } }}>{'x'}</CodeBlock>,
+        );
+        const row = container.querySelector('.tabsRow');
+        expect(row?.className).toContain('tabsRowEdge');
+        expect(row).toContainElement(screen.getByRole('tablist'));
+        expect(row).toContainElement(getCopy());
+        expect(container.querySelector('.header')).toBeNull();
+        expect(getContent(container)?.className).toBe('content contentBottom');
+    });
+
+    it('shows more options than maxItems as a select in the header', () => {
+        const tabs = { options: SWITCHER_OPTIONS, value: 'js', onChange: () => { } };
+        const { container } = render(<CodeBlock maxItems={1} tabs={tabs}>{'x'}</CodeBlock>);
+        expect(screen.queryByRole('tablist')).toBeNull();
+        expect(container.querySelector('.header')).toContainElement(screen.getByRole('combobox'));
+        expect(container.querySelector('.actions')?.className).toContain('actionsEnd');
     });
 
     it('marks the active tab with aria-selected="true"', () => {
@@ -517,33 +596,63 @@ describe('CodeBlock', () => {
         expect(onChange).toHaveBeenCalledWith('ts');
     });
 
-    it('tabs takes precedence over switcher when both are provided', () => {
-        render(
-            <CodeBlock
-                filename="index.js"
-                switcher={{
-                    options: SWITCHER_OPTIONS,
-                    value: 'js',
-                    onChange: () => { },
-                }}
-                tabs={{ options: SWITCHER_OPTIONS, value: 'js', onChange: () => { } }}
-            >
-                {'x'}
-            </CodeBlock>,
-        );
+    it('shows the tabs and the switcher when both are given', () => {
+        const config = { options: SWITCHER_OPTIONS, value: 'js', onChange: () => { } };
+        render(<CodeBlock filename="index.js" switcher={config} tabs={config}>{'x'}</CodeBlock>);
         expect(screen.getByRole('tablist')).toBeInTheDocument();
-        expect(screen.queryByRole('combobox')).toBeNull();
+        expect(screen.getByRole('combobox')).toBeInTheDocument();
     });
 
-    it('does not render tabs without filename (tabs live in the header)', () => {
-        render(
-            <CodeBlock
-                tabs={{ options: SWITCHER_OPTIONS, value: 'js', onChange: () => { } }}
-            >
-                {'x'}
-            </CodeBlock>,
+    // ── v0 ──
+
+    it('v0="ask" links to v0 with the whole code, encoded', () => {
+        const { container } = render(<CodeBlock v0="ask">{'a && b # c'}</CodeBlock>);
+        const link = screen.getByRole('link', { name: 'Ask v0' });
+        const url = new URL(link.getAttribute('href') ?? '');
+        expect(url.origin).toBe('https://v0.app');
+        expect(url.searchParams.get('q')).toContain('explain what the code does: a && b # c');
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(getContent(container)?.className).not.toContain('contentBottom');
+    });
+
+    it('v0="build" opens a minimal example, or the full one from the menu', () => {
+        const open = vi.spyOn(window, 'open').mockReturnValue(null);
+        render(<CodeBlock v0="build">{'a && b'}</CodeBlock>);
+        fireEvent.click(screen.getByRole('button', { name: 'Open in v0' }));
+        expect(String(open.mock.calls[0][0])).toContain(encodeURIComponent('this code: a && b'));
+        fireEvent.click(screen.getByRole('button', { name: 'open in v0' }));
+        expect(screen.getByRole('menuitem', { name: /MVP Example/ })).toHaveAttribute('target', '_blank');
+        expect(screen.getByRole('menuitem', { name: /Full Example/ }).getAttribute('href')).toContain('Next.js');
+        open.mockRestore();
+    });
+
+    // ── Frame ──
+
+    it('headerActions opens a header of its own, in front of the copy button', () => {
+        const { container } = render(
+            <CodeBlock headerActions={<button type="button">Run</button>}>{'x'}</CodeBlock>,
         );
-        expect(screen.queryByRole('tablist')).toBeNull();
+        const header = container.querySelector('.header');
+        expect(header?.className).toBe('header');
+        expect(header).toContainElement(screen.getByRole('button', { name: 'Run' }));
+        expect(header).toContainElement(getCopy());
+        expect(container.querySelector('.actions')?.className).toBe('actions actionsWide');
+    });
+
+    it('pure renders the <pre> alone', () => {
+        const { container } = render(<CodeBlock filename="a.ts" pure>{'x'}</CodeBlock>);
+        expect(container.children).toHaveLength(1);
+        expect(container.firstElementChild?.tagName).toBe('PRE');
+    });
+
+    it('as, custom, fill and maxHeight reach their elements', () => {
+        const { container } = render(
+            <CodeBlock as="section" custom fill maxHeight={120}>{'x'}</CodeBlock>,
+        );
+        const root = container.querySelector('section');
+        expect(root?.className).toContain('custom');
+        expect(getContent(container)?.className).toContain('fill');
+        expect(container.querySelector('pre')).toHaveStyle({ maxHeight: '120px' });
     });
 
     // ── className / prop forwarding / ref ──

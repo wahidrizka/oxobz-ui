@@ -46,10 +46,6 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.button:hover {
-    color: var(--oxobz-foreground);
-}
-
 /* `[&_svg]:!text-...`: the `!` beats the icon's own inline `color: currentColor`. */
 .button svg {
     color: var(--accents-5) !important;
@@ -58,8 +54,14 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.button:hover svg {
-    color: var(--oxobz-foreground) !important;
+@media (hover: hover) {
+    .button:hover {
+        color: var(--oxobz-foreground);
+    }
+
+    .button:hover svg {
+        color: var(--oxobz-foreground) !important;
+    }
 }
 
 /* ---- Content row (label + swap) ---- */
@@ -71,6 +73,7 @@
 }
 
 .row svg {
+    display: block;
     min-width: 16px;
 }
 
@@ -118,5 +121,12 @@
     .state[data-enter='animate'] {
         scale: 0.5;
         opacity: 0;
+    }
+}
+
+@media (forced-colors: active) {
+    .button:focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
     }
 }

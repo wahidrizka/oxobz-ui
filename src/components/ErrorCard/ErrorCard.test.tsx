@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
 import { createRef } from 'react';
 import { ErrorCard } from './ErrorCard';
 
@@ -55,6 +55,27 @@ describe('ErrorCard', () => {
             <ErrorCard message="Lorem ipsum." title="No credits left" />,
         );
         expect(getRoot(container)).not.toHaveAttribute('message');
+    });
+
+    // ── error and retry ──
+
+    it('shows nothing for error, not even as an attribute', () => {
+        const { container } = render(
+            <ErrorCard error={new Error('Lorem ipsum.')} title="No credits left" />,
+        );
+        expect(getRoot(container)).not.toHaveAttribute('error');
+        expect(getRoot(container)).toHaveTextContent(/^No credits left$/);
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('offers a Retry button, named by retryLabel', () => {
+        const retry = vi.fn();
+        render(<ErrorCard retry={retry} retryLabel="Load the credits again" title="No credits left" />);
+        const button = screen.getByRole('button', { name: 'Load the credits again' });
+        expect(button).toHaveTextContent(/^Retry$/);
+        expect(button.className).toContain('unstyled');
+        fireEvent.click(button);
+        expect(retry).toHaveBeenCalledTimes(1);
     });
 
     // ── Custom className ──

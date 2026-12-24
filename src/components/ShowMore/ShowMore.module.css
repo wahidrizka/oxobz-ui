@@ -20,20 +20,15 @@
  * -translate-x-px/last-of-type:translate-x-px, ml-1 transform duration-200
  * ease-in-out/rotate-180, rounded-[99px]).
  *
- * --geist-background has no oxobz token yet; mapped to --ds-background-100
- * (page background) — same role: the trigger's pill "erases" the divider
- * line running behind it.
+ * Renames: --geist-background → --oxobz-background
  *
  * The trigger button itself is NOT reimplemented here — ShowMore.tsx reuses
  * the existing Button component (variant="secondary" size="small"
  * shape="rounded"), which already matches live's white/ghost themed pill
  * (bg-transparent, box-shadow 0 0 0 1px gray-400, text gray-1000) exactly.
- * Only the label row layout (production inline
- * style="display:flex;align-items:center") is folded into `.label` here,
- * per this codebase's "no inline styles for static values" convention.
  *
  * No .dark-theme override exists in the chunk — --ds-gray-alpha-400 and
- * --ds-background-100 already flip with the theme automatically.
+ * --oxobz-background already flip with the theme automatically.
  */
 
 /* ---- Root row (show-more-module __expandToggle) ----
@@ -72,19 +67,10 @@
 }
 
 /* ---- Button wrapper (show-more-module __buttonContainer) ----
- * Live uses --geist-background (pure white in light, pure BLACK in dark) to
- * "erase" the divider line behind the pill. oxobz has no single pure token:
- * --ds-background-100 is white / near-black (#0a0a0a), --ds-background-200 is
- * off-white (#fafafa) / pure black. So background-100 in light (white, matches
- * live rgb(255,255,255)) and override to background-200 in dark (matches live
- * rgb(0,0,0)). Measured 10 Sep 2026. */
+ * Its background "erases" the divider line behind the pill. */
 .buttonContainer {
-    background: var(--ds-background-100);
+    background: var(--oxobz-background);
     border-radius: 99px;
-}
-
-:global(.dark-theme) .buttonContainer {
-    background: var(--ds-background-200);
 }
 
 /* The label row is `<div style="display:flex;align-items:center">` inline in
@@ -97,9 +83,17 @@
 .chevron {
     display: inline-flex;
     margin-left: 4px;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition-property: all;
+    transition-duration: 0.2s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .chevron.expanded {
     rotate: 180deg;
+}
+
+@media (forced-colors: active) {
+    .line {
+        background-color: CanvasText;
+    }
 }

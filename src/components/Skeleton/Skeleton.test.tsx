@@ -15,10 +15,9 @@ describe('Skeleton', () => {
         expect(root?.className).toContain('skeleton');
     });
 
-    it('allows a custom data-version', () => {
-        const { container } = render(<Skeleton data-version="v2" width={160} />);
-        const root = container.querySelector('[data-oxobz-skeleton]');
-        expect(root).toHaveAttribute('data-version', 'v2');
+    it('renders another element through as', () => {
+        const { container } = render(<Skeleton as="div" />);
+        expect(container.querySelector('[data-oxobz-skeleton]')?.tagName).toBe('DIV');
     });
 
     // ── Dimensions (inline style, snapshot parity) ──
@@ -27,6 +26,12 @@ describe('Skeleton', () => {
         const { container } = render(<Skeleton width={160} />);
         const root = container.querySelector('[data-oxobz-skeleton]');
         expect(root).toHaveStyle({ width: '160px', minHeight: '24px' });
+    });
+
+    it('is 24 by 24 without a size', () => {
+        const { container } = render(<Skeleton />);
+        const root = container.querySelector('[data-oxobz-skeleton]');
+        expect(root).toHaveStyle({ width: '24px', minHeight: '24px' });
     });
 
     it('accepts a string width', () => {
@@ -56,6 +61,20 @@ describe('Skeleton', () => {
         expect(root?.getAttribute('style')).not.toContain('margin-bottom');
     });
 
+    it('vcenter splits the spare box height between above and below', () => {
+        const { container } = render(<Skeleton boxHeight={42} vcenter width={160} />);
+        const root = container.querySelector('[data-oxobz-skeleton]');
+        expect(root).toHaveStyle({ marginTop: '9px', marginBottom: '9px' });
+    });
+
+    it('block={false} puts it in a line of text', () => {
+        const { container, rerender } = render(<Skeleton block={false} />);
+        const root = container.querySelector('[data-oxobz-skeleton]');
+        expect(root?.className).toContain('inline');
+        rerender(<Skeleton />);
+        expect(root?.className).not.toContain('inline');
+    });
+
     // ── Shapes ──
 
     it('applies the pill class', () => {
@@ -74,6 +93,14 @@ describe('Skeleton', () => {
         const { container } = render(<Skeleton squared width={48} />);
         const root = container.querySelector('[data-oxobz-skeleton]');
         expect(root?.className).toContain('squared');
+    });
+
+    it('applies one shape only: pill before squared before rounded', () => {
+        const { container, rerender } = render(<Skeleton pill rounded squared />);
+        const root = container.querySelector('[data-oxobz-skeleton]');
+        expect(root?.className).toBe('skeleton show pill');
+        rerender(<Skeleton rounded squared />);
+        expect(root?.className).toBe('skeleton show squared');
     });
 
     it('applies no shape class by default', () => {
@@ -130,6 +157,17 @@ describe('Skeleton', () => {
         ).toBeInTheDocument();
     });
 
+    it('autoSize takes the size of the children even when a size is given', () => {
+        const { container } = render(
+            <Skeleton autoSize width={120}>
+                <button type="button">Child</button>
+            </Skeleton>,
+        );
+        const root = container.querySelector('[data-oxobz-skeleton]');
+        expect(root?.className).toContain('wrapper');
+        expect(root).not.toHaveAttribute('style');
+    });
+
     it('emits no inline dimensions in wrapper mode', () => {
         const { container } = render(
             <Skeleton>
@@ -178,6 +216,13 @@ describe('Skeleton', () => {
         expect(
             screen.getByRole('button', { name: 'Loading...' }),
         ).toBeInTheDocument();
+    });
+
+    it('a height alone is a size as well', () => {
+        const { container } = render(<Skeleton height={32}>text</Skeleton>);
+        const root = container.querySelector('[data-oxobz-skeleton]');
+        expect(root?.className).toContain('loaded');
+        expect(root).toHaveStyle({ width: '24px', minHeight: '32px' });
     });
 
     // ── button prop ──

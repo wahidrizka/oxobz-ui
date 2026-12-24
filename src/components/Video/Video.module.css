@@ -8,13 +8,12 @@
  * - the control bar has NO left/transform of its own: it is an absolute child
  *   of a `justify-center` flex box, which centres its static position;
  * - shown, the bar gets `translate: 0 -6px` with a 200ms
- *   cubic-bezier(.25,.57,.45,.94) transition; at rest transition-all 150ms;
- * - at 992px and below production applies `scale-y-0` together with
+ *   cubic-bezier(.25,.57,.45,.94) transition; at rest the same two properties take 150ms;
+ * - below 992px production applies `scale-y-0` together with
  *   `opacity-100`, so the bar is fully opaque but collapsed to zero height.
  *   That is what ships, so it is reproduced;
- * - the scrub dot is `translate: 4px 1px; scale: 0` and production's
- *   `peer-has-hover:` reveal never fires (scale stays 0 when hovering the
- *   strip or the progress bar), so no hover rule exists here either;
+ * - its `[::-webkit-full-screen]:*` utilities compile to `:is()`, which
+ *   matches nothing, so they have no rule here;
  * - `--geist-foreground` / `--geist-background` are this package's
  *   `--oxobz-foreground` / `--oxobz-background` (#000/#fff, flipped in dark).
  */
@@ -41,7 +40,7 @@
     position: relative;
 }
 
-/* ---- h-full absolute left-0 top-0 w-full cursor-pointer + fullscreen ---- */
+/* ---- h-full absolute left-0 top-0 w-full cursor-pointer ---- */
 .video {
     height: 100%;
     position: absolute;
@@ -51,28 +50,14 @@
     cursor: pointer;
 }
 
-.video:-webkit-full-screen {
-    width: 100%;
-    height: 100%;
-    max-height: 100%;
-    z-index: 99999999;
-}
-
-.video:fullscreen {
-    width: 100%;
-    height: 100%;
-    max-height: 100%;
-    z-index: 99999999;
-}
-
-/* rounded-[var(--geist-radius)]; no live demo passes borderRadius, unverified */
+/* rounded-[var(--geist-radius)], 6px */
 .rounded {
-    border-radius: var(--geist-radius, var(--ds-radius));
+    border-radius: var(--ds-radius);
 }
 
 /* ---- absolute bottom-[5%] bg-[var(--geist-background)] h-12 flex items-center
         py-0 px-2 opacity-0 rounded-md w-[85%] shadow-[var(--ds-shadow-tooltip)]
-        transition-all ---- */
+        transition-[opacity,translate] ---- */
 .bar {
     position: absolute;
     bottom: 5%;
@@ -85,7 +70,7 @@
     border-radius: 6px;
     width: 85%;
     box-shadow: var(--ds-shadow-tooltip);
-    transition-property: all;
+    transition-property: opacity, translate;
     transition-duration: 0.15s;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -99,7 +84,7 @@
 }
 
 /* max-[992px]:opacity-100 translate-x-0 translate-y-0 scale-x-100 scale-y-0 */
-@media (max-width: 992px) {
+@media not all and (min-width: 992px) {
     .bar {
         opacity: 1;
         translate: 0px 0px;
@@ -204,4 +189,57 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     top: calc(50% - 5px);
     pointer-events: none;
+}
+
+/* group-hover/seek:-translate-x-1 group-hover/seek:scale-100 */
+@media (hover: hover) {
+    .track:hover .dot {
+        translate: -4px 1px;
+        scale: 1;
+    }
+}
+
+@media (forced-colors: active) {
+    .bar,
+    .progress {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .bar {
+        scale: 1;
+    }
+
+    .bar:focus-within {
+        opacity: 1;
+    }
+
+    .playButton:focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
+
+    .progress {
+        appearance: none;
+        background-color: Canvas;
+    }
+
+    .progress::-webkit-progress-bar {
+        background-color: Canvas !important;
+    }
+
+    .progress::-webkit-progress-value {
+        background-color: CanvasText !important;
+    }
+
+    .progress::-moz-progress-bar {
+        background-color: CanvasText !important;
+    }
+
+    .dot {
+        scale: 1;
+        translate: -4px 1px;
+        background-color: CanvasText;
+        outline: 1px solid Canvas;
+    }
 }
