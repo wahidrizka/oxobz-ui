@@ -124,7 +124,7 @@
     flex-grow: 1;
     margin-left: -8px;
     display: flex;
-    background: transparent;
+    background-color: transparent;
     /* border-none sets the style only; the base border color stays, as in production. */
     border-style: none;
     height: 28px;
