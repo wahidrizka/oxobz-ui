@@ -1,265 +1,218 @@
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
-import { createRef } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { createRef, type AnchorHTMLAttributes } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { Entity, EntityContent, EntityList } from './Entity';
 
 describe('Entity', () => {
-    // ── Rendering (default as="li") ──
+    // ── Element ──
 
-    it('renders an li with data-oxobz-entity and data-version="v1"', () => {
+    it('renders an li around a section, with nothing of its own on it but the class', () => {
         const { container } = render(<Entity>Row</Entity>);
-        const root = container.querySelector('[data-oxobz-entity]');
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('LI');
-        expect(root).toHaveAttribute('data-version', 'v1');
-        expect(root?.className).toContain('entity');
+        const row = container.firstElementChild;
+        expect(row?.tagName).toBe('LI');
+        expect(row?.getAttributeNames()).toEqual(['class']);
+        expect(row?.children).toHaveLength(1);
+        expect(row?.firstElementChild?.tagName).toBe('SECTION');
     });
 
-    it('allows a custom data-version', () => {
-        const { container } = render(<Entity data-version="v2">Row</Entity>);
-        expect(container.querySelector('[data-oxobz-entity]')).toHaveAttribute(
-            'data-version',
-            'v2',
+    it('is a button as soon as it has an onClick', () => {
+        const onClick = vi.fn();
+        render(<Entity onClick={onClick}>Row</Entity>);
+        const row = screen.getByRole('button', { name: 'Row' });
+        expect(row.className).toContain('button');
+        fireEvent.click(row);
+        expect(onClick).toHaveBeenCalledOnce();
+    });
+
+    it('as wins over the onClick', () => {
+        const { container } = render(
+            <Entity as="li" onClick={() => {}}>
+                Row
+            </Entity>,
         );
+        expect(container.firstElementChild?.tagName).toBe('LI');
+        expect(container.firstElementChild?.className).not.toContain('button');
     });
 
-    it('renders children inside the left column', () => {
-        render(<Entity>Row content</Entity>);
-        expect(screen.getByText('Row content')).toBeInTheDocument();
+    it('as takes a component as well', () => {
+        const Anchor = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} href="/device" />;
+        render(<Entity as={Anchor}>Row</Entity>);
+        expect(screen.getByRole('link', { name: 'Row' })).toHaveAttribute('href', '/device');
+        expect(screen.getByRole('link').className).toContain('entity');
     });
 
-    // ── as ──
-
-    it('renders a button when as="button"', () => {
-        const { container } = render(<Entity as="button">Row</Entity>);
-        const root = container.querySelector('[data-oxobz-entity]');
-        expect(root?.tagName).toBe('BUTTON');
-        expect(root?.className).toContain('button');
-        expect(root?.className).toContain('oxobz-reset');
-    });
-
-    it('fires onClick when as="button"', () => {
-        let clicked = 0;
+    it('does not send the form it is in, unless it is told to', () => {
+        const onSubmit = vi.fn((event) => event.preventDefault());
+        const submit = { type: 'submit' };
         render(
-            <Entity as="button" onClick={() => (clicked += 1)}>
+            <form onSubmit={onSubmit}>
+                <Entity as="button">Row</Entity>
+                <Entity as="button" {...submit}>
+                    Send
+                </Entity>
+            </form>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Row' }));
+        expect(onSubmit).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+        expect(onSubmit).toHaveBeenCalledOnce();
+    });
+
+    // ── Columns ──
+
+    it('puts left in front of the children, in one column', () => {
+        const { container } = render(<Entity left={<span>A</span>}>Title</Entity>);
+        expect(container.querySelector('.left')).toHaveTextContent('ATitle');
+        expect(container.querySelector('.right')).toBeNull();
+    });
+
+    it('leaves out a column that holds nothing', () => {
+        const isAdmin = false;
+        const { container, rerender } = render(<Entity right={isAdmin && <span>Remove</span>}>Row</Entity>);
+        expect(container.querySelector('section')?.children).toHaveLength(1);
+
+        rerender(<Entity right="Action" />);
+        expect(container.querySelector('.left')).toBeNull();
+        expect(container.querySelector('.right')).toHaveTextContent('Action');
+    });
+
+    it('puts the footer below both columns', () => {
+        const { container } = render(
+            <Entity footer={<p>Footer</p>} right="Action">
                 Row
             </Entity>,
         );
-        screen.getByRole('button').click();
-        expect(clicked).toBe(1);
+        const row = container.firstElementChild;
+        expect(row?.lastElementChild?.tagName).toBe('P');
+        expect(row?.lastElementChild).toHaveTextContent('Footer');
+        expect(row?.firstElementChild).not.toHaveTextContent('Footer');
     });
 
-    // ── left / right ──
-
-    it('renders the left prop before children in the left column', () => {
+    it('adds leftClassName and rightClassName to their columns', () => {
         const { container } = render(
-            <Entity left={<span data-testid="avatar">A</span>}>Title</Entity>,
-        );
-        const left = container.querySelector('.left, [class*="left"]');
-        expect(screen.getByTestId('avatar')).toBeInTheDocument();
-        expect(left).toBeInTheDocument();
-        expect(left?.textContent).toBe('ATitle');
-    });
-
-    it('does not render a right column when `right` is omitted', () => {
-        const { container } = render(<Entity>Row</Entity>);
-        expect(container.querySelector('[class*="right"]')).not.toBeInTheDocument();
-    });
-
-    it('renders the right prop in its own column when set', () => {
-        render(<Entity right={<span>Action</span>}>Row</Entity>);
-        expect(screen.getByText('Action')).toBeInTheDocument();
-    });
-
-    it('merges leftClassName onto the left column', () => {
-        const { container } = render(
-            <Entity leftClassName="custom-left">Row</Entity>,
-        );
-        const left = container.querySelector('[class*="left"]');
-        expect(left?.className).toContain('custom-left');
-    });
-
-    it('merges rightClassName onto the right column', () => {
-        const { container } = render(
-            <Entity right="Action" rightClassName="custom-right">
+            <Entity leftClassName="custom-left" right="Action" rightClassName="custom-right">
                 Row
             </Entity>,
         );
-        const right = container.querySelector('[class*="right"]');
-        expect(right?.className).toContain('custom-right');
+        expect(container.querySelector('.left')).toHaveClass('custom-left');
+        expect(container.querySelector('.right')).toHaveClass('custom-right');
     });
 
-    // ── Custom className ──
+    // ── Everything else ──
 
-    it('appends a custom className after the module class', () => {
-        const { container } = render(<Entity className="custom-entity">Row</Entity>);
-        const root = container.querySelector('[data-oxobz-entity]');
-        expect(root?.className).toContain('entity');
-        expect(root?.className).toContain('custom-entity');
-        expect(root?.className.endsWith('custom-entity')).toBe(true);
+    it('appends a custom className and forwards other attributes', () => {
+        const { container } = render(
+            <Entity className="custom-entity" data-testid="row" id="entity-1" style={{ marginTop: '4px' }}>
+                Row
+            </Entity>,
+        );
+        const row = container.firstElementChild;
+        expect(row?.className).toBe('entity custom-entity');
+        expect(row).toHaveAttribute('id', 'entity-1');
+        expect(row).toHaveAttribute('data-testid', 'row');
+        expect(row).toHaveStyle({ marginTop: '4px' });
     });
 
-    // ── Ref forwarding ──
-
-    it('forwards ref to the root li', () => {
-        const ref = createRef<HTMLLIElement>();
-        render(<Entity ref={ref}>Row</Entity>);
-        expect(ref.current).toBeInstanceOf(HTMLLIElement);
-        expect(ref.current).toHaveAttribute('data-oxobz-entity');
-    });
-
-    it('forwards ref to the root button when as="button"', () => {
-        const ref = createRef<HTMLButtonElement>();
+    it('forwards the ref to the li and to the button', () => {
+        const li = createRef<HTMLLIElement>();
+        const button = createRef<HTMLButtonElement>();
         render(
-            <Entity as="button" ref={ref}>
-                Row
-            </Entity>,
+            <>
+                <Entity ref={li}>Row</Entity>
+                <Entity as="button" ref={button}>
+                    Row
+                </Entity>
+            </>,
         );
-        expect(ref.current).toBeInstanceOf(HTMLButtonElement);
+        expect(li.current).toBeInstanceOf(HTMLLIElement);
+        expect(button.current).toBeInstanceOf(HTMLButtonElement);
     });
 
-    // ── Prop forwarding ──
-
-    it('forwards extra HTML attributes (id, aria-hidden, style)', () => {
-        const { container } = render(
-            <Entity aria-hidden="true" id="entity-1" style={{ marginTop: '4px' }}>
-                Row
-            </Entity>,
-        );
-        const root = container.querySelector('[data-oxobz-entity]');
-        expect(root).toHaveAttribute('id', 'entity-1');
-        expect(root).toHaveAttribute('aria-hidden', 'true');
-        expect(root).toHaveStyle({ marginTop: '4px' });
-    });
-
-    // ── displayName ──
-
-    it('has the correct displayName', () => {
+    it('has display names, and EntityContent and EntityList as Entity.Content and Entity.List', () => {
         expect(Entity.displayName).toBe('Entity');
-    });
-
-    // ── Compound convenience ──
-
-    it('exposes EntityContent and EntityList as Entity.Content / Entity.List', () => {
+        expect(EntityContent.displayName).toBe('EntityContent');
+        expect(EntityList.displayName).toBe('EntityList');
         expect(Entity.Content).toBe(EntityContent);
         expect(Entity.List).toBe(EntityList);
     });
 });
 
 describe('EntityContent', () => {
-    it('renders a div with data-oxobz-entity-content and data-version="v1"', () => {
-        const { container } = render(<EntityContent title="Title" />);
-        const root = container.querySelector('[data-oxobz-entity-content]');
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('DIV');
-        expect(root).toHaveAttribute('data-version', 'v1');
-        expect(root?.className).toContain('content');
+    it('gives a title and a description in text a paragraph each', () => {
+        const { container } = render(<EntityContent description="Glenn Hitchcock (@gln)" title="Evil Rabbit" />);
+        expect(container.firstElementChild?.getAttributeNames()).toEqual(['class']);
+        const [title, description] = container.querySelectorAll('p');
+        expect(title).toHaveTextContent('Evil Rabbit');
+        expect(title).toHaveClass('text-copy-14', 'title');
+        expect(description).toHaveTextContent('Glenn Hitchcock (@gln)');
+        expect(description).toHaveClass('text-copy-14', 'description');
     });
 
-    it('renders the title bold and the description muted', () => {
-        render(<EntityContent description="Glenn Hitchcock (@gln)" title="Evil Rabbit" />);
-        const title = screen.getByText('Evil Rabbit');
-        const description = screen.getByText('Glenn Hitchcock (@gln)');
-        expect(title.tagName).toBe('P');
-        expect(title.className).toContain('title');
-        expect(description.tagName).toBe('P');
-        expect(description.className).toContain('description');
+    it('takes anything else in as it is', () => {
+        const { container } = render(<EntityContent description={<ul />} title={<h3>Evil Rabbit</h3>} />);
+        expect(container.querySelector('p')).toBeNull();
+        expect(container.querySelector('.inner')?.innerHTML).toBe('<h3>Evil Rabbit</h3><ul></ul>');
     });
 
-    it('omits the title paragraph when title is not set', () => {
-        const { container } = render(<EntityContent description="Only description" />);
-        expect(container.querySelector('[class*="title"]')).not.toBeInTheDocument();
+    it('leaves out a line that is not there', () => {
+        const { container, rerender } = render(<EntityContent description="Only a description" />);
+        expect(container.querySelectorAll('p')).toHaveLength(1);
+        rerender(<EntityContent title="" description="Only a description" />);
+        expect(container.querySelectorAll('p')).toHaveLength(1);
+        rerender(<EntityContent />);
+        expect(container.firstElementChild).toBeEmptyDOMElement();
     });
 
-    it('omits the description paragraph when description is not set', () => {
-        const { container } = render(<EntityContent title="Only title" />);
-        expect(container.querySelector('[class*="description"]')).not.toBeInTheDocument();
+    it('puts the avatar after the two lines', () => {
+        const { container } = render(<EntityContent avatar={<img alt="" />} title="Evil Rabbit" />);
+        expect(container.firstElementChild?.children).toHaveLength(2);
+        expect(container.firstElementChild?.lastElementChild?.tagName).toBe('IMG');
     });
 
-    it('applies the fill class when fill is set', () => {
-        const { container } = render(<EntityContent description="Fills" fill />);
-        expect(
-            container.querySelector('[data-oxobz-entity-content]')?.className,
-        ).toContain('contentFill');
+    it('fill takes the width that is left', () => {
+        const { container, rerender } = render(<EntityContent title="T" />);
+        expect(container.firstElementChild).not.toHaveClass('contentFill');
+        rerender(<EntityContent fill title="T" />);
+        expect(container.firstElementChild).toHaveClass('contentFill');
     });
 
-    it('does not apply the fill class by default', () => {
-        const { container } = render(<EntityContent description="Auto" />);
-        expect(
-            container.querySelector('[data-oxobz-entity-content]')?.className,
-        ).not.toContain('contentFill');
-    });
-
-    it('appends a custom className after the module class', () => {
-        const { container } = render(
-            <EntityContent className="custom-content" title="T" />,
-        );
-        const root = container.querySelector('[data-oxobz-entity-content]');
-        expect(root?.className.endsWith('custom-content')).toBe(true);
-    });
-
-    it('forwards ref to the root div', () => {
+    it('appends a custom className, and forwards the ref and other attributes', () => {
         const ref = createRef<HTMLDivElement>();
-        render(<EntityContent ref={ref} title="T" />);
-        expect(ref.current).toBeInstanceOf(HTMLDivElement);
-        expect(ref.current).toHaveAttribute('data-oxobz-entity-content');
-    });
-
-    it('has the correct displayName', () => {
-        expect(EntityContent.displayName).toBe('EntityContent');
+        render(<EntityContent className="custom-content" id="content-1" ref={ref} title="T" />);
+        expect(ref.current?.className).toBe('content custom-content');
+        expect(ref.current).toHaveAttribute('id', 'content-1');
     });
 });
 
 describe('EntityList', () => {
-    it('renders a ul with data-oxobz-entity-list and data-version="v1"', () => {
+    it('renders a ul around the rows, with nothing of its own on it but the class', () => {
         const { container } = render(
             <EntityList>
-                <Entity as="li">Row 1</Entity>
-                <Entity as="li">Row 2</Entity>
+                <Entity>Row 1</Entity>
+                <Entity>Row 2</Entity>
             </EntityList>,
         );
-        const root = container.querySelector('[data-oxobz-entity-list]');
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('UL');
-        expect(root).toHaveAttribute('data-version', 'v1');
-        expect(root?.className).toContain('list');
+        const list = container.firstElementChild;
+        expect(list?.tagName).toBe('UL');
+        expect(list?.getAttributeNames()).toEqual(['class']);
+        expect(screen.getAllByRole('listitem')).toHaveLength(2);
     });
 
-    it('renders every Entity child row', () => {
-        render(
-            <EntityList>
-                <Entity as="li">Row 1</Entity>
-                <Entity as="li">Row 2</Entity>
-                <Entity as="li">Row 3</Entity>
-            </EntityList>,
-        );
-        expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    });
-
-    it('renders button rows for multi-select lists', () => {
-        render(
-            <EntityList>
-                <Entity as="button">Row 1</Entity>
-                <Entity as="button">Row 2</Entity>
-            </EntityList>,
-        );
-        expect(screen.getAllByRole('button')).toHaveLength(2);
-    });
-
-    it('appends a custom className after the module class', () => {
-        const { container } = render(<EntityList className="custom-list" />);
-        const root = container.querySelector('[data-oxobz-entity-list]');
-        expect(root?.className.endsWith('custom-list')).toBe(true);
-    });
-
-    it('forwards ref to the root ul', () => {
+    it('puts a header above the list, not in it', () => {
         const ref = createRef<HTMLUListElement>();
-        render(<EntityList ref={ref} />);
-        expect(ref.current).toBeInstanceOf(HTMLUListElement);
-        expect(ref.current).toHaveAttribute('data-oxobz-entity-list');
+        const { container } = render(
+            <EntityList className="custom-list" header={<h3>Devices</h3>} ref={ref}>
+                <Entity>Row</Entity>
+            </EntityList>,
+        );
+        expect([...container.firstElementChild!.children].map((element) => element.tagName)).toEqual(['H3', 'UL']);
+        expect(ref.current).toHaveClass('list', 'belowHeader', 'custom-list');
     });
 
-    it('has the correct displayName', () => {
-        expect(EntityList.displayName).toBe('EntityList');
+    it('appends a custom className, and forwards the ref and other attributes', () => {
+        const ref = createRef<HTMLUListElement>();
+        render(<EntityList aria-label="Devices" className="custom-list" ref={ref} />);
+        expect(ref.current?.className).toBe('list custom-list');
+        expect(screen.getByRole('list', { name: 'Devices' })).toBe(ref.current);
     });
 });

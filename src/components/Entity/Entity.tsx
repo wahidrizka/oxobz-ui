@@ -1,9 +1,4 @@
-import {
-    forwardRef,
-    type HTMLAttributes,
-    type ReactNode,
-    type Ref,
-} from 'react';
+import { forwardRef, type AllHTMLAttributes, type ElementType, type HTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../../utils/cn';
 import styles from './Entity.module.css';
 
@@ -11,109 +6,71 @@ import styles from './Entity.module.css';
 /*  Entity                                                             */
 /* ------------------------------------------------------------------ */
 
-/** Tag of the row. */
-export type EntityAs = 'li' | 'button';
+/** What a row is made of: `'li'`, `'button'`, or another element or component. */
+export type EntityAs = ElementType;
 
-export interface EntityProps extends HTMLAttributes<HTMLElement> {
-    /**
-     * Root tag. `'li'` (default) for a static/descriptive row — works
-     * standalone or inside `EntityList`. `'button'` makes the whole row a
-     * clickable control (see the List-and-Checkbox example).
-     */
+/** Takes the attributes of whatever the row is made of, such as `href` or `disabled`. */
+export interface EntityProps extends Omit<AllHTMLAttributes<HTMLElement>, 'as'> {
+    /** Element of the row. @default 'button' with an `onClick`, 'li' without one */
     as?: EntityAs;
 
-    /** Leading node in the left column (e.g. an `Avatar` or `Checkbox`). */
+    /** In front of `children` in the left column, for example an `Avatar` or a `Checkbox`. */
     left?: ReactNode;
 
-    /** Trailing node in the right column (e.g. a `Button` or plain text). Only rendered when set. */
+    /** The right column, for example a `Button`, unless the row is a button itself. */
     right?: ReactNode;
 
-    /** Extra className merged onto the left column. */
+    /** Below both columns. */
+    footer?: ReactNode;
+
+    /** Class of the left column. */
     leftClassName?: string;
 
-    /** Extra className merged onto the right column. */
+    /** Class of the right column. */
     rightClassName?: string;
 
-    /** Content of the left column — typically one or more `EntityContent`, or arbitrary nodes (e.g. a `Skeleton` stack while loading). */
+    /** The left column: one or more `EntityContent`, or anything else. */
     children?: ReactNode;
-
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
 }
 
 /**
- * Displays up to two columns of content: a left column (arbitrary content —
- * an identifier plus descriptive text) and an optional right column
- * (controls/actions related to that content).
+ * A row that names something on the left and holds the controls for it on the
+ * right. It stands alone or with others in an `EntityList`.
  *
- * Rendered DOM (Geist production / geistcn structure):
  * ```html
  * <li class="entity">
  *   <section class="section">
  *     <div class="left">{left}{children}</div>
- *     <div class="right">{right}</div>   <!-- only when `right` is set -->
+ *     <div class="right">{right}</div>
  *   </section>
+ *   {footer}
  * </li>
  * ```
- * `as="button"` renders the same structure as a `<button>` with the
- * interactive row treatment (full width, hover fill, color transition).
- *
- * Usually wrapped in `EntityList` for a bordered/shadowed card of rows, but
- * also renders correctly standalone (Default example has no `EntityList`).
  */
-const Entity = forwardRef<HTMLLIElement | HTMLButtonElement, EntityProps>(
-    (
-        {
-            as = 'li',
-            left,
-            right,
-            leftClassName,
-            rightClassName,
-            className,
-            children,
-            'data-version': dataVersion = 'v1',
-            ...rest
-        },
-        ref,
-    ) => {
-        const row = (
-            <section className={styles.section}>
-                <div className={cn(styles.left, leftClassName)}>
-                    {left}
-                    {children}
-                </div>
-                {right != null && (
-                    <div className={cn(styles.right, rightClassName)}>
-                        {right}
-                    </div>
-                )}
-            </section>
-        );
-
-        if (as === 'button') {
-            return (
-                <button
-                    {...(rest as HTMLAttributes<HTMLButtonElement>)}
-                    ref={ref as Ref<HTMLButtonElement>}
-                    className={cn('oxobz-reset', styles.entity, styles.button, className)}
-                    data-oxobz-entity=""
-                    data-version={dataVersion}
-                >
-                    {row}
-                </button>
-            );
-        }
+const Entity = forwardRef<HTMLElement, EntityProps>(
+    ({ as, left, right, footer, leftClassName, rightClassName, className, children, ...rest }, ref) => {
+        const Row = as ?? (rest.onClick ? 'button' : 'li');
+        const isButton = Row === 'button';
 
         return (
-            <li
-                {...(rest as HTMLAttributes<HTMLLIElement>)}
-                ref={ref as Ref<HTMLLIElement>}
-                className={cn(styles.entity, className)}
-                data-oxobz-entity=""
-                data-version={dataVersion}
+            <Row
+                // Geist leaves the type out, and a row in a form then sends the form.
+                type={isButton ? 'button' : undefined}
+                {...rest}
+                className={cn(styles.entity, isButton && styles.button, className)}
+                ref={ref}
             >
-                {row}
-            </li>
+                <section className={styles.section}>
+                    {left || children ? (
+                        <div className={cn(styles.left, leftClassName)}>
+                            {left}
+                            {children}
+                        </div>
+                    ) : null}
+                    {right ? <div className={cn(styles.right, rightClassName)}>{right}</div> : null}
+                </section>
+                {footer || null}
+            </Row>
         );
     },
 );
@@ -124,69 +81,39 @@ Entity.displayName = 'Entity';
 /*  EntityContent                                                      */
 /* ------------------------------------------------------------------ */
 
-export interface EntityContentProps
-    extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
-    /** Primary label (rendered bold). */
+export interface EntityContentProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
+    /** First line. A string is set in bold on one line, anything else goes in as it is. */
     title?: ReactNode;
 
-    /** Secondary/muted text below (or in place of) the title. */
+    /** Second line. A string is set in gray on one line, anything else goes in as it is. */
     description?: ReactNode;
 
-    /**
-     * Grows this content block to consume the remaining row width. Use on
-     * exactly one `EntityContent` when an `Entity` holds more than one (see
-     * the Fill example) — the other(s) then shrink to fit their own text.
-     */
-    fill?: boolean;
+    /** After the two lines, for example an `Avatar`. */
+    avatar?: ReactNode;
 
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
+    /** Takes the width that is left in the row. @default false */
+    fill?: boolean;
 }
 
-/**
- * A title/description pair for use inside `Entity`'s left column (or, with
- * `fill`, spread across several columns of one row).
- *
- * Rendered DOM:
- * ```html
- * <div class="content [contentFill]">
- *   <div class="inner">
- *     <p class="title">{title}</p>             <!-- only when `title` is set -->
- *     <p class="description">{description}</p> <!-- only when `description` is set -->
- *   </div>
- * </div>
- * ```
- */
+function toLine(content: ReactNode, className: string): ReactNode {
+    return typeof content === 'string' ? <p className={cn('text-copy-14', className)}>{content}</p> : content;
+}
+
+/** The title and the description of an `Entity`. */
 const EntityContent = forwardRef<HTMLDivElement, EntityContentProps>(
-    (
-        {
-            title,
-            description,
-            fill = false,
-            className,
-            'data-version': dataVersion = 'v1',
-            ...rest
-        },
-        ref,
-    ) => {
+    ({ title, description, avatar, fill = false, className, ...rest }, ref) => {
+        const first = toLine(title, styles.title);
+        const second = toLine(description, styles.description);
+
         return (
-            <div
-                {...rest}
-                ref={ref}
-                className={cn(styles.content, fill && styles.contentFill, className)}
-                data-oxobz-entity-content=""
-                data-version={dataVersion}
-            >
-                <div className={styles.inner}>
-                    {title != null && (
-                        <p className={cn('text-copy-14', styles.title)}>{title}</p>
-                    )}
-                    {description != null && (
-                        <p className={cn('text-copy-14', styles.description)}>
-                            {description}
-                        </p>
-                    )}
-                </div>
+            <div {...rest} className={cn(styles.content, fill && styles.contentFill, className)} ref={ref}>
+                {first || second ? (
+                    <div className={styles.inner}>
+                        {title ? first : null}
+                        {description ? second : null}
+                    </div>
+                ) : null}
+                {avatar || null}
             </div>
         );
     },
@@ -199,39 +126,26 @@ EntityContent.displayName = 'EntityContent';
 /* ------------------------------------------------------------------ */
 
 export interface EntityListProps extends HTMLAttributes<HTMLUListElement> {
-    /** One or more `Entity` rows. */
-    children?: ReactNode;
+    /** Above the list. */
+    header?: ReactNode;
 
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
+    /** The rows: `Entity`s. */
+    children?: ReactNode;
 }
 
-/**
- * Wraps `Entity` rows in a bordered, shadowed, rounded card — dividers are
- * drawn between rows automatically (last row keeps no border).
- *
- * Rendered DOM:
- * ```html
- * <ul class="list" data-oxobz-entity-list="" data-version="v1">
- *   {children /* Entity rows *\/}
- * </ul>
- * ```
- */
-const EntityList = forwardRef<HTMLUListElement, EntityListProps>(
-    ({ className, children, 'data-version': dataVersion = 'v1', ...rest }, ref) => {
-        return (
-            <ul
-                {...rest}
-                ref={ref}
-                className={cn(styles.list, className)}
-                data-oxobz-entity-list=""
-                data-version={dataVersion}
-            >
-                {children}
-            </ul>
-        );
-    },
-);
+/** A card of `Entity` rows with a line between them. */
+const EntityList = forwardRef<HTMLUListElement, EntityListProps>(({ header, className, ...rest }, ref) => {
+    const list = <ul {...rest} className={cn(styles.list, header && styles.belowHeader, className)} ref={ref} />;
+
+    return header ? (
+        <div className={styles.stack}>
+            {header}
+            {list}
+        </div>
+    ) : (
+        list
+    );
+});
 
 EntityList.displayName = 'EntityList';
 
@@ -239,14 +153,7 @@ EntityList.displayName = 'EntityList';
 /*  Compound export                                                    */
 /* ------------------------------------------------------------------ */
 
-/**
- * Geist's own Show-code always imports these three as flat siblings
- * (`import { Entity, EntityContent, EntityList } from '@vercel/geistcn/components'`)
- * — never as `Entity.Content` / `Entity.List`. Both `EntityContent` and
- * `EntityList` are exported flatly to match that exactly; the `.Content` /
- * `.List` aliases below are an additional, non-breaking convenience
- * (workspace convention: compound via `Object.assign`).
- */
+/** `Entity.Content` and `Entity.List` are other names for `EntityContent` and `EntityList`. */
 const EntityNamespace = Object.assign(Entity, {
     Content: EntityContent,
     List: EntityList,
