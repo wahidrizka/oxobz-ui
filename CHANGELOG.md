@@ -28,6 +28,7 @@ the others keep theirs.
 | | `ref` is an `HTMLDivElement` | a `ComboboxHandle`: that element with `setValue()`, `clear()`, `close()` and more. Its `focus()` goes to the field |
 | | picks on `click` | when the mouse button comes up, and writes the name into the field 150 ms later. A test needs `mouseUp` and a wait |
 | | says "No results found." | says "No results". `emptyMessage` on the `ComboboxList` changes it |
+| | `required` on the `ComboboxInput` holds the form on every screen | not on a phone, where the field is in a drawer. Give it an `onInvalid`, or check the value yourself |
 | `Entity` | `<Entity onClick>` is an `<li>` | it is a `<button>`. `as="li"` keeps the list item |
 | | a `title` or `description` that is not a string gets a `<p>` with its look | it goes in as it is |
 | `FieldsetFooterAction` | `<FieldsetFooterAction><Button>Save</Button></FieldsetFooterAction>` | `<FieldsetFooterAction>Save</FieldsetFooterAction>`: it is the button |
@@ -109,8 +110,8 @@ the others keep theirs.
   typed as an `interface`, and can be read on a page that runs from right to left.
 - A press on a toast leaves the `Sheet` below it open, and screen readers read out a
   toast that has a button.
-- Of dialogs on top of each other, Escape, the Tab key and a press beside them only
-  concern the top one, whether it is a `Modal`, a `Drawer` or a `CommandMenu`.
+- Of `Modal`s and a `CommandMenu` on top of each other, Escape, the Tab key and a press
+  beside them only concern the top one.
 - A `Modal` that takes the place of another one keeps the focus and what is typed in
   it, and closing it leads back to what opened the first.
 - After Escape in a `CommandMenu` the focus goes back to where it was. Opened from a
@@ -145,8 +146,11 @@ the others keep theirs.
   104 kB, and `FilterParamsBar` has 97.
 - On a page from a server the `ThemeSwitcher` marks no choice until the visitor makes
   one, as on Geist's own site.
-- On a phone the browser does not check `required` of a `ComboboxInput`, because the
-  field is in a drawer. Give it an `onInvalid`, or check the value yourself.
+- After a text in a `Combobox` is erased, its options stand in the order of their values
+  until the list closes, as on Geist.
+- A `CommandMenu` lies over a `Modal` now, and a `Drawer` still lies below one. Let the
+  item of a `CommandMenu` that opens a `Modal` close the menu, as it does without
+  `closeOnCallback={false}`.
 
 ## 0.8.0
 
