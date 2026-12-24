@@ -1,7 +1,7 @@
 # @oxobz/ui
 
 React design system components, styled after [Geist](https://vercel.com/geist).
-67 components, CSS Modules, no runtime CSS-in-JS.
+80 components, CSS Modules, no runtime CSS-in-JS.
 
 > **Pre-1.0.** The public API still changes between minor versions while
 > components are verified against the Geist reference. Pin an exact version if
@@ -79,12 +79,41 @@ import { ThemeProvider } from '@oxobz/ui';
 ```
 
 A server does not know the theme, so write text that depends on `useTheme()`
-after mounting.
+after mounting. Give the `<html>` of a page from a server, as in Next.js, a
+`suppressHydrationWarning`: a script puts the class on it before React starts,
+and React reports that otherwise.
 
 The class also works on a part of the page. Give that part its colors as well,
 `background: var(--ds-background-100); color: var(--ds-gray-1000)`. Menus and
 dialogs that open from it stay light, because they are drawn at the end of
 `<body>`.
+
+## Toasts, cards and links
+
+`toasts.success()` and the others show nothing without a `<Toasts />` in the page,
+and a `ContextCardTrigger` or a `RelativeTimeCard` opens no card without a
+`ContextCardProvider` around it. Put both at the root of the app:
+
+```tsx
+<ContextCardProvider>
+  {children}
+  <Toasts />
+</ContextCardProvider>
+```
+
+`as` of a `Link` and `LinkComponent` of a `MenuItem` take the link of a router
+that wants an `href`, such as `next/link`. The one of React Router wants `to`:
+
+```tsx
+import { forwardRef } from 'react';
+import { Link as RouterLink } from 'react-router';
+
+const AppLink = forwardRef<HTMLAnchorElement, { href: string }>(({ href, ...props }, ref) => (
+  <RouterLink ref={ref} to={href} {...props} />
+));
+
+<Link as={AppLink} href="/settings">Settings</Link>;
+```
 
 ## Fonts
 
@@ -109,4 +138,7 @@ experimental: { optimizePackageImports: ['@oxobz/ui'] }
 
 ## License
 
-MIT — see [LICENSE](./LICENSE). The bundled fonts are OFL, as noted above.
+MIT — see [LICENSE](./LICENSE). The bundled fonts are OFL, as noted above. The address
+formats in `AddressInput` are data of Google's
+[libaddressinput](https://github.com/google/libaddressinput), shortened, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
