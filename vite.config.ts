@@ -37,6 +37,20 @@ function preserveUseClient(): Plugin {
     };
 }
 
+// package.json says that only CSS has side effects, which is right for whoever
+// installs the package. In our own build it made Rollup list a component's
+// stylesheet before the components it uses, so that theirs came later and won: a
+// Banner showed its phone pill on wide screens. This keeps the import order, the
+// one the docs site renders with.
+function keepStyleOrder(): Plugin {
+    return {
+        name: 'oxobz:keep-style-order',
+        apply: 'build',
+        transform: (code, id) =>
+            /\.tsx?$/.test(id) ? { code, map: null, moduleSideEffects: true } : null,
+    };
+}
+
 // The package ships CSS separately from JS ("files": ["dist"]), so tokens +
 // fonts must be copied into dist and stitched together with the extracted
 // component CSS — otherwise the "./styles" export breaks after publish.
@@ -57,6 +71,7 @@ function copyStyles(): Plugin {
 export default defineConfig({
     plugins: [
         preserveUseClient(),
+        keepStyleOrder(),
         react(),
         dts({
             insertTypesEntry: true,
