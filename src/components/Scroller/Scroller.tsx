@@ -2,7 +2,6 @@
 
 import {
     forwardRef,
-    useCallback,
     useEffect,
     useRef,
     useState,
@@ -10,7 +9,6 @@ import {
     type HTMLAttributes,
     type ReactNode,
 } from 'react';
-import { useObjectRef } from 'react-aria';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import { Button } from '../Button';
@@ -20,246 +18,254 @@ import styles from './Scroller.module.css';
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-/** Scroll axis/axes the container allows, matching Geist's `overflow` prop. */
+/** The axes that scroll. */
 export type ScrollerOverflow = 'x' | 'y' | 'both';
 
 export interface ScrollerProps extends HTMLAttributes<HTMLDivElement> {
-    /** Which axis (or both) may scroll. Default `'y'`. */
+    /** The axes that scroll. Default `'both'`. */
     overflow?: ScrollerOverflow;
-    /** Container height. A number is treated as pixels. Default `'100%'`. */
-    height?: number | string;
-    /** Container width. A number is treated as pixels. Default `'100%'`. */
-    width?: number | string;
+    /** Height of the scroller. A number is in pixels. Default `'100%'`. */
+    height?: CSSProperties['height'];
+    /** Width of the scroller. A number is in pixels. Default `'100%'`. */
+    width?: CSSProperties['width'];
     /**
-     * Renders a row of round auto-scroll buttons that jump to the first/last
-     * *direct* child of the scroller — nested wrapper elements are not
-     * found (see the "Behavior" note on the Geist docs page).
+     * Adds two buttons that go to the previous and the next *direct* child.
+     * Not with `overflow="both"`.
      */
     withButtons?: boolean;
-    /** className applied to the direct-children flex wrapper. */
+    /**
+     * Name of the scrolling area for screen readers. Also puts it in the tab
+     * order, so that the arrow keys scroll it.
+     */
+    scrollRegionLabel?: string;
+    /** Lays the children out in two columns between 470 and 670px. */
+    mobileGrid?: boolean;
+    /** Class for the element that scrolls. */
+    scrollerClassName?: string;
+    /** Class for the element that fades the edges out. */
+    overlayClassName?: string;
+    /** Class for the element around the children. */
     childrenContainerClassName?: string;
+    /** Class for the row of buttons. */
+    buttonContainerClassName?: string;
+    /** Receives the element that scrolls. */
+    setContainerRef?: (element: HTMLDivElement) => void;
     children?: ReactNode;
 }
 
-interface EdgeState {
+interface Edges {
     top: boolean;
     right: boolean;
     bottom: boolean;
     left: boolean;
 }
 
-const NO_EDGES: EdgeState = { top: false, right: false, bottom: false, left: false };
+/** An edge fades out when more than this is hidden behind it (px). */
+const SLACK = 5;
 
-/** Sub-pixel rounding slack so the fade doesn't flicker while at rest. */
-const EDGE_EPSILON = 1;
+/** The edges are looked at again at most this often while scrolling (ms). */
+const INTERVAL = 100;
 
-/* ------------------------------------------------------------------ */
-/*  Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-function toCssSize(value: number | string): string {
-    return typeof value === 'number' ? `${value}px` : value;
-}
-
-/**
- * Which edges currently have hidden content past them, i.e. which edge
- * fades should be visible. Not literally captured in the snapshot (its two
- * `overflow="y"` examples freeze with different edges lit, which reads as a
- * scroll-position artifact of the capture rather than a fixed value) — this
- * follows the standard "fade the edge you can still scroll toward" contract
- * that the module's before/after gradient split (top+left vs bottom+right)
- * is built for.
- */
-function measureEdges(el: HTMLDivElement, overflow: ScrollerOverflow): EdgeState {
-    const canScrollY = overflow === 'y' || overflow === 'both';
-    const canScrollX = overflow === 'x' || overflow === 'both';
-    return {
-        top: canScrollY && el.scrollTop > EDGE_EPSILON,
-        bottom: canScrollY && el.scrollTop < el.scrollHeight - el.clientHeight - EDGE_EPSILON,
-        left: canScrollX && el.scrollLeft > EDGE_EPSILON,
-        right: canScrollX && el.scrollLeft < el.scrollWidth - el.clientWidth - EDGE_EPSILON,
-    };
-}
-
-function measureOverflowing(el: HTMLDivElement, overflow: ScrollerOverflow): boolean {
-    const overflowsY = el.scrollHeight > el.clientHeight + EDGE_EPSILON;
-    const overflowsX = el.scrollWidth > el.clientWidth + EDGE_EPSILON;
-    if (overflow === 'y') return overflowsY;
-    if (overflow === 'x') return overflowsX;
-    return overflowsY || overflowsX;
-}
-
-type ScrollEdge = 'top' | 'bottom' | 'left' | 'right';
+/** Clicks on a button that are too early to count, while the last one still scrolls (ms). */
+const SCROLL_TIME = 400;
 
 /* ------------------------------------------------------------------ */
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
 /**
- * Scroller — an overflowing list container with edge-fade affordances and
- * (optionally) auto-scroll buttons.
+ * Display an overflowing list of items: edges with more behind them fade out,
+ * and two buttons can go from item to item.
  *
- * Rendered DOM (Geist production / geistcn structure), no buttons:
+ * Port of production's Scroller (turbopack module 57215, read 24 Dec 2026).
+ *
  * ```html
- * <div class="overlayContainer [isHorizontal]" data-oxobz-scroller="" data-version="v1">
- *   <div class="overlay [top left bottom right]" data-oxobz-scroller-overlay="" />
- *   <div class="scroller" data-oxobz-scroller-container="" data-overflow="x|y|both"
- *        [data-oxobz-scroller-overflowing]>
- *     <div class="[childrenContainerClassName]">{children}</div>
+ * [<div class="buttons">…</div>]                   above, with overflow="y"
+ * <div class="overlayContainer" data-oxobz-scroller="" data-version="v1">
+ *   <div class="overlay [top right bottom left]" data-oxobz-scroller-overlay="">
+ *     <div class="scroller" data-oxobz-scroller-container="" data-overflow="x|y|both">
+ *       <div>{children}</div>
+ *     </div>
  *   </div>
  * </div>
+ * [<div class="buttons">…</div>]                   below, with overflow="x"
  * ```
- * With `withButtons`, the round scroll buttons render as a sibling of the
- * container above (not nested inside it) — before it for `overflow="y"`/
- * `"both"`, after it for `overflow="x"` (matching the "vertical/horizontal
- * with buttons" snapshot examples and the adjacent-sibling
- * `.isHorizontal + .buttons` selector that left-aligns the horizontal row).
  */
 export const Scroller = forwardRef<HTMLDivElement, ScrollerProps>(
     (
         {
-            overflow = 'y',
+            overflow = 'both',
             height = '100%',
             width = '100%',
-            withButtons = false,
+            withButtons,
+            scrollRegionLabel,
+            mobileGrid,
+            scrollerClassName,
+            overlayClassName,
             childrenContainerClassName,
+            buttonContainerClassName,
+            setContainerRef,
+            onScroll,
             className,
+            style,
             children,
             ...props
         },
-        forwardedRef,
+        ref,
     ) => {
-        const rootRef = useObjectRef(forwardedRef);
-        const containerRef = useRef<HTMLDivElement | null>(null);
-        const [edges, setEdges] = useState<EdgeState>(NO_EDGES);
-        const [overflowing, setOverflowing] = useState(false);
+        const isHorizontal = overflow !== 'y';
+        const isVertical = overflow !== 'x';
 
-        const remeasure = useCallback(() => {
-            const el = containerRef.current;
-            if (!el) return;
-            setEdges(measureEdges(el, overflow));
-            setOverflowing(measureOverflowing(el, overflow));
-        }, [overflow]);
+        const containerRef = useRef<HTMLDivElement>(null);
+        const [edges, setEdges] = useState<Edges>({ top: false, right: false, bottom: false, left: false });
+        /* How many children start before the visible part, which is the number of the first one in it. */
+        const [index, setIndex] = useState(0);
+        const isScrolling = useRef(false);
 
         useEffect(() => {
-            const el = containerRef.current;
-            if (!el) return undefined;
+            if (containerRef.current) setContainerRef?.(containerRef.current);
+        }, [setContainerRef]);
 
-            remeasure();
-            el.addEventListener('scroll', remeasure, { passive: true });
-
-            // Feature-detected: jsdom (unit tests) has no ResizeObserver.
-            const resizeObserver =
-                typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(remeasure);
-            resizeObserver?.observe(el);
-            if (el.firstElementChild) resizeObserver?.observe(el.firstElementChild);
-
-            return () => {
-                resizeObserver?.disconnect();
-                el.removeEventListener('scroll', remeasure);
-            };
-            // Re-measure whenever content or axis changes.
-            // eslint-disable-next-line react-hooks/exhaustive-deps
-        }, [remeasure, children]);
-
-        const scrollToEdge = useCallback((edge: ScrollEdge) => {
+        useEffect(() => {
             const container = containerRef.current;
-            const wrapper = container?.firstElementChild ?? null;
-            if (!wrapper) return;
+            const content = container?.firstElementChild;
+            if (!container || !content) return;
 
-            const target =
-                edge === 'top' || edge === 'left' ? wrapper.firstElementChild : wrapper.lastElementChild;
-            if (!target) return;
+            let lastLook = 0;
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            const look = () => {
+                clearTimeout(timer);
+                timer = undefined;
+                lastLook = Date.now();
 
-            target.scrollIntoView({
+                const { scrollTop, scrollLeft } = container;
+                const next: Edges = {
+                    top: isVertical && scrollTop > SLACK,
+                    right: isHorizontal && scrollLeft + container.clientWidth + SLACK < container.scrollWidth,
+                    bottom: isVertical && scrollTop + container.clientHeight + SLACK < container.scrollHeight,
+                    left: isHorizontal && scrollLeft > SLACK,
+                };
+                setEdges((last) =>
+                    last.top === next.top &&
+                    last.right === next.right &&
+                    last.bottom === next.bottom &&
+                    last.left === next.left
+                        ? last
+                        : next,
+                );
+                const items = Array.from(content.children as HTMLCollectionOf<HTMLElement>);
+                const first = items.findIndex(
+                    (item) => !(isHorizontal ? item.offsetLeft < scrollLeft : item.offsetTop < scrollTop),
+                );
+                setIndex(first === -1 ? items.length : first);
+            };
+
+            const update = () => {
+                const wait = lastLook + INTERVAL - Date.now();
+                if (wait <= 0) look();
+                else timer ??= setTimeout(look, wait);
+            };
+
+            update();
+            container.addEventListener('scroll', update, { passive: true });
+            const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+            /* Production only watches the content, and keeps a fade that is no longer
+               true when the scroller itself changes its size. */
+            observer?.observe(container);
+            observer?.observe(content);
+            return () => {
+                clearTimeout(timer);
+                container.removeEventListener('scroll', update);
+                observer?.disconnect();
+            };
+        }, [isHorizontal, isVertical]);
+
+        const goTo = (next: number) => {
+            const container = containerRef.current;
+            const items = container?.firstElementChild?.children as HTMLCollectionOf<HTMLElement> | undefined;
+            const item = items?.item(next);
+            if (isScrolling.current || !container || !item) return;
+            setIndex(next);
+            isScrolling.current = true;
+            container.scrollTo({
                 behavior: 'smooth',
-                block: edge === 'top' ? 'start' : edge === 'bottom' ? 'end' : 'nearest',
-                inline: edge === 'left' ? 'start' : edge === 'right' ? 'end' : 'nearest',
+                ...(isHorizontal ? { left: item.offsetLeft } : { top: item.offsetTop }),
             });
-        }, []);
+            setTimeout(() => {
+                isScrolling.current = false;
+            }, SCROLL_TIME);
+        };
 
-        const isHorizontalOnly = overflow === 'x';
-
-        const overlayContainerStyle = {
-            width: toCssSize(width),
-            height: toCssSize(height),
-        } as CSSProperties;
-
-        const overlayClassName = cn(
-            styles.overlay,
-            edges.top && styles.top,
-            edges.right && styles.right,
-            edges.bottom && styles.bottom,
-            edges.left && styles.left,
-        );
-
-        const scroller = (
-            <div
-                {...props}
-                ref={rootRef}
-                className={cn(styles.overlayContainer, isHorizontalOnly && styles.isHorizontal, className)}
-                data-oxobz-scroller=""
-                data-version="v1"
-                style={{ ...overlayContainerStyle, ...props.style }}
-            >
-                <div aria-hidden="true" className={overlayClassName} data-oxobz-scroller-overlay="" />
-                <div
-                    ref={containerRef}
-                    className={styles.scroller}
-                    data-oxobz-scroller-container=""
-                    data-overflow={overflow}
-                    {...(overflowing ? { 'data-oxobz-scroller-overflowing': '' } : {})}
-                >
-                    <div className={childrenContainerClassName}>{children}</div>
+        const buttons =
+            withButtons && isHorizontal !== isVertical ? (
+                <div className={cn(styles.buttons, buttonContainerClassName)}>
+                    {/* Without a typeName they send the form around them, as in production. */}
+                    <Button
+                        aria-label={`scroll ${isHorizontal ? 'left' : 'top'}`}
+                        onClick={() => goTo(index - 1)}
+                        shape="circle"
+                        size="small"
+                        svgOnly
+                        typeName="button"
+                        variant="secondary"
+                    >
+                        {isHorizontal ? <ChevronLeft /> : <ChevronUp />}
+                    </Button>
+                    <Button
+                        aria-label={`scroll ${isHorizontal ? 'right' : 'bottom'}`}
+                        onClick={() => goTo(index + 1)}
+                        shape="circle"
+                        size="small"
+                        svgOnly
+                        typeName="button"
+                        variant="secondary"
+                    >
+                        {isHorizontal ? <ChevronRight /> : <ChevronDown />}
+                    </Button>
                 </div>
-            </div>
-        );
+            ) : null;
 
-        if (!withButtons) {
-            return scroller;
-        }
-
-        const buttons = isHorizontalOnly ? (
-            <div className={styles.buttons} data-oxobz-scroller-buttons="">
-                <Button aria-label="scroll left" onClick={() => scrollToEdge('left')} shape="circle" size="small" svgOnly typeName="button">
-                    <ChevronLeft size={16} />
-                </Button>
-                <Button aria-label="scroll right" onClick={() => scrollToEdge('right')} shape="circle" size="small" svgOnly typeName="button">
-                    <ChevronRight size={16} />
-                </Button>
-            </div>
-        ) : (
-            <div className={styles.buttons} data-oxobz-scroller-buttons="">
-                <Button aria-label="scroll top" onClick={() => scrollToEdge('top')} shape="circle" size="small" svgOnly typeName="button">
-                    <ChevronUp size={16} />
-                </Button>
-                <Button aria-label="scroll bottom" onClick={() => scrollToEdge('bottom')} shape="circle" size="small" svgOnly typeName="button">
-                    <ChevronDown size={16} />
-                </Button>
-                {overflow === 'both' && (
-                    <>
-                        <Button aria-label="scroll left" onClick={() => scrollToEdge('left')} shape="circle" size="small" svgOnly typeName="button">
-                            <ChevronLeft size={16} />
-                        </Button>
-                        <Button aria-label="scroll right" onClick={() => scrollToEdge('right')} shape="circle" size="small" svgOnly typeName="button">
-                            <ChevronRight size={16} />
-                        </Button>
-                    </>
-                )}
-            </div>
-        );
-
-        // Snapshot DOM order: buttons precede the scroller for y/both,
-        // follow it for x (so the `.isHorizontal + .buttons` selector applies).
-        return isHorizontalOnly ? (
+        return (
             <>
-                {scroller}
-                {buttons}
-            </>
-        ) : (
-            <>
-                {buttons}
-                {scroller}
+                {isVertical ? buttons : null}
+                <div
+                    {...props}
+                    ref={ref}
+                    className={cn(styles.overlayContainer, isHorizontal && styles.isHorizontal, className)}
+                    data-oxobz-scroller=""
+                    data-version="v1"
+                    style={{ width, height, ...style }}
+                >
+                    <div
+                        className={cn(
+                            styles.overlay,
+                            edges.top && styles.top,
+                            edges.right && styles.right,
+                            edges.bottom && styles.bottom,
+                            edges.left && styles.left,
+                            overlayClassName,
+                        )}
+                        data-oxobz-scroller-overlay=""
+                    >
+                        <div
+                            ref={containerRef}
+                            aria-label={scrollRegionLabel}
+                            className={cn(styles.scroller, scrollerClassName)}
+                            data-oxobz-scroller-container=""
+                            data-oxobz-scroller-overflowing={Object.values(edges).some(Boolean) ? '' : undefined}
+                            data-overflow={overflow}
+                            // It does not bubble: the root would never hear of it.
+                            onScroll={onScroll}
+                            role={scrollRegionLabel ? 'region' : undefined}
+                            tabIndex={scrollRegionLabel ? 0 : undefined}
+                        >
+                            <div className={cn(childrenContainerClassName, mobileGrid && styles.mobileGrid)}>
+                                {children}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {isHorizontal ? buttons : null}
             </>
         );
     },

@@ -1,61 +1,17 @@
 /**
- * Scroller — CSS Module
+ * Scroller: an overflowing list whose edges fade out.
  *
- * Production source: _nextstatic/chunks/0ir705xyqq90d.css
- * Module: scroller-module__aGa9CG — .overlayContainer, .isHorizontal,
- * .overlay, .top, .right, .bottom, .left, .scroller, .buttons.
- *
- * The snapshot DOM classes (scroller-module__aGa9CG__*) match this chunk's
- * hash exactly; b4b9d0dd5348b0c3.css and d2f6d4dcdb88e56d.css do not define a
- * scroller module at all, so 0ir705xyqq90d.css is the sole source (no
- * conflict to resolve).
- *
- * The chunk also defines a `.mobileGrid` helper (a 470-670px responsive
- * grid breakpoint) that no documented Scroller prop exposes — omitted here
- * as dead surface rather than guessed at.
- *
- * Dark theme: the chunk ships both `.dark-theme` and `.design-dark-theme`
- * selectors for the gradient color swap; only `.dark-theme` is relevant here
- * (the class this workspace's theming uses), reached via CSS Modules'
- * :global().
+ * Values from the CSS module of vercel.com/geist/scroller (aGa9CG, read
+ * 24 Dec 2026).
  */
 
-/* ---- Root (scroller-module__overlayContainer) ---- */
-.overlayContainer {
-    --shadow-width-left: 40px;
-    --shadow-width-right: 40px;
-    --scroller-0: #fffffff2;
-    --scroller-1: #ffffffb3;
-    --scroller-2: #ffffff73;
-    --scroller-3: #fff3;
-    --scroller-4: #fff0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    position: relative;
-    overflow: hidden;
-}
-
-/* ---- Buttons row (scroller-module__buttons) ---- */
-.buttons {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    margin: 1px;
-}
-
-/* Horizontal scrollers left-align the button row that follows them instead
-   of centering it. */
-.overlayContainer.isHorizontal + .buttons {
-    justify-content: flex-start;
-}
-
-/* ---- Scrollable container (scroller-module__scroller) ---- */
 .scroller {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    flex: auto;
     width: 100%;
     height: 100%;
+    min-height: 0;
     position: relative;
 }
 
@@ -71,81 +27,113 @@
     overflow: auto;
 }
 
-/* Direct children container: stacked column by default, row when the
-   scroller only scrolls horizontally. */
 .scroller > * {
-    display: flex;
     flex-direction: column;
-}
-
-.overlayContainer.isHorizontal .scroller > * {
-    flex-direction: row;
+    display: flex;
 }
 
 .scroller::-webkit-scrollbar {
     display: none;
 }
 
-/* ---- Edge-fade overlay (scroller-module__overlay) ---- */
-.overlay {
-    pointer-events: none;
-    touch-action: none;
-    z-index: 2;
-    --scroller-gradient: #fff 0, #ffffffb3 8px, #ffffff73 14px, #ffffff4d 19px,
-        #ffffff42 21px, #ffffff30 25px, #ffffff1f 29px, #ffffff0f 32px,
-        #ffffff08 34px, #ffffff05 36px, #ffffff02 38px, #ffffff01 39px,
-        #fff0 40px;
-    width: 100%;
-    height: 100%;
-    position: absolute;
+/* ---- Buttons ---- */
+.buttons {
+    justify-content: center;
+    gap: 8px;
+    margin: 1px;
+    display: flex;
+}
+
+.overlayContainer.isHorizontal + .buttons {
+    justify-content: flex-start;
+}
+
+.overlayContainer.isHorizontal .scroller > * {
+    flex-direction: row;
+}
+
+/* ---- Fading edges ---- */
+.overlayContainer {
+    --scroller-fade-size: 40px;
+    flex-direction: column;
+    gap: 8px;
+    display: flex;
+    position: relative;
     overflow: hidden;
-    transform: scale(1.01);
 }
 
-.overlay:before,
-.overlay:after {
-    content: '';
-    will-change: background;
-    background-repeat: no-repeat;
-    background-size: 200% 200%;
+/*
+ * Four masks, one per edge, each larger than the box by the length of its
+ * fade. At rest that part lies outside; .top and the others move it in.
+ * `--scroller-fade-size` and `--scroller-mask` can be set from outside.
+ */
+.overlay {
+    --scroller-mask-stops: transparent 0,
+        #0000004d calc(var(--scroller-fade-size) * 0.2),
+        #0000008c calc(var(--scroller-fade-size) * 0.35),
+        #000000b3 calc(var(--scroller-fade-size) * 0.475),
+        #000000bd calc(var(--scroller-fade-size) * 0.525),
+        #000000cf calc(var(--scroller-fade-size) * 0.625),
+        #000000e0 calc(var(--scroller-fade-size) * 0.725),
+        #000000f0 calc(var(--scroller-fade-size) * 0.8),
+        #000000f7 calc(var(--scroller-fade-size) * 0.85),
+        #000000fa calc(var(--scroller-fade-size) * 0.9),
+        #000000fd calc(var(--scroller-fade-size) * 0.95),
+        #000000fe calc(var(--scroller-fade-size) * 0.975),
+        black var(--scroller-fade-size);
+    --scroller-mask-image: var(--scroller-mask-top, linear-gradient(to bottom, var(--scroller-mask-stops))),
+        linear-gradient(to right, var(--scroller-mask-stops)),
+        linear-gradient(to left, var(--scroller-mask-stops)),
+        linear-gradient(to top, var(--scroller-mask-stops));
+    --scroller-mask-position: 0 var(--scroller-mask-top-position, calc(-1 * var(--scroller-fade-size))),
+        var(--scroller-mask-left-position, calc(-1 * var(--scroller-fade-size))) 0,
+        var(--scroller-mask-right-position, calc(100% + var(--scroller-fade-size))) 0,
+        0 var(--scroller-mask-bottom-position, calc(100% + var(--scroller-fade-size)));
     width: 100%;
     height: 100%;
-    transition: background-position 0.3s;
-    position: absolute;
-    transform: translateZ(0);
+    min-height: 0;
+    -webkit-mask-image: var(--scroller-mask, var(--scroller-mask-image));
+    mask-image: var(--scroller-mask, var(--scroller-mask-image));
+    -webkit-mask-size: calc(100% + var(--scroller-fade-size)) calc(100% + var(--scroller-fade-size));
+    mask-size: calc(100% + var(--scroller-fade-size)) calc(100% + var(--scroller-fade-size));
+    -webkit-mask-position: var(--scroller-mask-position);
+    mask-position: var(--scroller-mask-position);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+    flex-direction: column;
+    flex: auto;
+    transition: -webkit-mask-position 0.3s, mask-position 0.3s;
+    display: flex;
 }
 
-.overlay:before {
-    background: linear-gradient(to bottom, var(--scroller-gradient)),
-        linear-gradient(to right, var(--scroller-gradient));
-    background-position: -40px -40px;
+.overlay.top {
+    --scroller-mask-top-position: 0%;
 }
 
-.overlay:after {
-    background: linear-gradient(to top, var(--scroller-gradient)),
-        linear-gradient(to left, var(--scroller-gradient));
-    background-position: calc(100% + 40px) calc(100% + 40px);
+.overlay.left {
+    --scroller-mask-left-position: 0%;
 }
 
-.overlay.top:before {
-    background-position-y: top;
+.overlay.right {
+    --scroller-mask-right-position: 100%;
 }
 
-.overlay.left:before {
-    background-position-x: left;
+.overlay.bottom {
+    --scroller-mask-bottom-position: 100%;
 }
 
-.overlay.right:after {
-    background-position-x: right;
+@media (prefers-reduced-motion: reduce) {
+    .overlay {
+        transition: none;
+    }
 }
 
-.overlay.bottom:after {
-    background-position-y: bottom;
-}
-
-:global(.dark-theme) .overlay {
-    --scroller-gradient: #000 0, #000000b3 8px, #00000073 14px,
-        #0000004d 19px, #00000042 21px, #00000030 25px, #0000001f 29px,
-        #0000000f 32px, #00000008 34px, #00000005 36px, #00000002 38px,
-        #00000001 39px, #0000 40px;
+@media (min-width: 470px) and (max-width: 670px) {
+    .mobileGrid {
+        grid-template-columns: repeat(2, 1fr);
+        /* stylelint-disable-next-line declaration-no-important -- as in production, over .scroller > * */
+        display: grid !important;
+    }
 }
