@@ -75,7 +75,7 @@ export interface InputProps
     /** Pill shape (fully rounded corners) */
     rounded?: boolean;
 
-    /** The exact id of the <input>; a plain `id` gets a unique ending. */
+    /** Another name for `id`, which wins over it. On Geist only this one is kept as it is given. */
     explicitId?: string;
 
     /** Class for the wrapper that draws the ring, not for the <input>. */
@@ -161,11 +161,11 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
     ) => {
         const autoId = useId();
         /*
-         * Production makes a given `id` unique as well (`id="test-input"` renders
-         * id="test-input-<reactId>"), so an external <Label for="test-input">
-         * dangles there. Every reference below uses this same id.
+         * Production adds something of its own to a given `id` as well (`id="email"`
+         * renders id="email-<reactId>"), so that a <label for="email"> next to it finds
+         * no field. Not copied. Every reference below uses this same id.
          */
-        const inputId = explicitId ?? `${id || 'input'}-${autoId}`;
+        const inputId = explicitId ?? id ?? `input-${autoId}`;
         const errorId = error && showErrorMessage ? `${inputId}-error` : undefined;
         const isDisabled = useDisabled() || disabled;
         const hasPrefix = Boolean(prefix);

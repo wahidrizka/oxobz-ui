@@ -215,7 +215,7 @@
  */
 .container.prefix > .input:first-child:not(:disabled),
 .container.suffix > :last-child:not([disabled]) {
-    color: var(--themed-fg);
+    color: var(--themed-fg, var(--ds-gray-1000));
 }
 
 /* ---- prefixStyling={false} / suffixStyling={false} -------------------------

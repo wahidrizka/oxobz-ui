@@ -54,14 +54,16 @@ describe('Input', () => {
         expect(input).toHaveAttribute('spellcheck', 'false');
     });
 
-    it('generates an id with the input- prefix and suffixes a custom id', () => {
+    it('makes an id of its own, and keeps the one it is given', () => {
         const { rerender } = render(<Input aria-labelledby="Demo input" />);
         expect(screen.getByRole('textbox').id).toMatch(/^input-/);
-        // Live geistcn suffixes the id prop with a generated id (e.g.
-        // id="my-domain" -> "my-domain-<reactId>"), so an external for/
-        // aria-labelledby to the bare id intentionally dangles.
-        rerender(<Input aria-labelledby="Demo input" id="my-domain" />);
-        expect(screen.getByRole('textbox').id).toMatch(/^my-domain-/);
+        rerender(
+            <>
+                <label htmlFor="my-domain">Domain</label>
+                <Input id="my-domain" />
+            </>,
+        );
+        expect(screen.getByLabelText('Domain').id).toBe('my-domain');
         rerender(<Input aria-labelledby="Demo input" explicitId="my-domain" />);
         expect(screen.getByRole('textbox').id).toBe('my-domain');
     });
@@ -391,7 +393,7 @@ describe('Input', () => {
         it('colours the suffix of an error through --themed-fg only', () => {
             const { container } = render(<Input aria-label="Demo" error="Oops." suffix=".com" />);
             const suffix = container.querySelector('[data-oxobz-input-suffix]')!;
-            expect(getComputedStyle(suffix).color).toBe('var(--themed-fg)');
+            expect(getComputedStyle(suffix).color).toBe('var(--themed-fg, var(--ds-gray-1000))');
             expect(
                 getComputedStyle(suffix.parentElement!).getPropertyValue('--themed-fg'),
             ).toBe('var(--oxobz-error)');
