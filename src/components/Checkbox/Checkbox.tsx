@@ -51,9 +51,6 @@ export interface CheckboxProps
 
     /** Same element as `className` */
     containerClassName?: string;
-
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -66,7 +63,7 @@ function CheckboxSvg() {
         <svg fill="none" height="16" viewBox="0 0 20 20" width="16">
             {/* Checkmark path — hidden by default, visible when checked */}
             <path
-                className={styles.tanda}
+                className={styles.tick}
                 d="M14 7L8.5 12.5L6 10"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -74,7 +71,7 @@ function CheckboxSvg() {
             />
             {/* Indeterminate dash line — visible when .indeterminate class applied */}
             <line
-                className={styles.garis}
+                className={styles.dash}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 strokeWidth="2"
@@ -108,7 +105,6 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             onChange,
             style,
             textOverflow,
-            'data-version': dataVersion = 'v1',
             ...rest
         },
         ref,
@@ -119,6 +115,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         // cursor and the text color to the `disabled` prop.
         const isDisabled = useDisabled() || disabled;
         const Tag = label === undefined ? 'label' : 'span';
+        const hasText = Boolean(children) || children === 0;
 
         // `indeterminate` exists only as a DOM property, and the browser clears
         // it on every click: put it back once React has handled the change.
@@ -158,13 +155,13 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
                     className,
                     containerClassName,
                 )}
-                data-version={dataVersion}
+                data-version="v1"
                 htmlFor={Tag === 'label' ? inputId : undefined}
                 style={style}
             >
                 <span className={styles.check}>
                     {/* Gives the control the height of a text line, next to its label */}
-                    {children ? '\u200B' : null}
+                    {hasText ? '\u200B' : null}
                     <input
                         {...rest}
                         className={cn('oxobz-sr-only', styles.input)}
@@ -186,7 +183,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
                         <CheckboxSvg />
                     </span>
                 </span>
-                {children ? (
+                {hasText ? (
                     <span
                         className={cn(styles.text, labelClassName)}
                         style={textOverflow === false ? { overflow: 'hidden' } : undefined}

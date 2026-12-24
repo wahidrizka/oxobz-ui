@@ -65,11 +65,11 @@
 }
 
 /* Stroke colors live here: production's path and line carry no `stroke` attribute. */
-.tanda {
+.tick {
     stroke: var(--oxobz-background);
 }
 
-.garis {
+.dash {
     stroke: var(--checkbox-color);
 }
 
@@ -131,8 +131,8 @@
 
 /* ---- High contrast ---- */
 @media (forced-colors: active) {
-    .tanda,
-    .garis {
+    .tick,
+    .dash {
         stroke: CanvasText;
     }
 

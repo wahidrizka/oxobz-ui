@@ -19,6 +19,11 @@ describe('Checkbox', () => {
         expect(screen.getByText('My label')).toBeInTheDocument();
     });
 
+    it('shows the number 0 as well, which Geist leaves out', () => {
+        render(<Checkbox>{0}</Checkbox>);
+        expect(screen.getByRole('checkbox', { name: /0/ })).toBeInTheDocument();
+    });
+
     it('without children, renders the control only: no text span, no zero-width space', () => {
         const { container } = render(<Checkbox />);
         expect(container.querySelector('input[type="checkbox"]')).toBeInTheDocument();
@@ -50,12 +55,6 @@ describe('Checkbox', () => {
         expect(label).toHaveAttribute('data-version', 'v1');
     });
 
-    it('allows custom data-version', () => {
-        const { container } = render(<Checkbox data-version="v2">Test</Checkbox>);
-        const label = container.querySelector('label');
-        expect(label).toHaveAttribute('data-version', 'v2');
-    });
-
     // ── Checked state ──
 
     it('respects checked prop', () => {
@@ -76,6 +75,19 @@ describe('Checkbox', () => {
         const input = screen.getByRole('checkbox');
         fireEvent.click(input);
         expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends what it shows after a form was reset, as React 19 does after every action', () => {
+        const page = (checked: boolean) => (
+            <form data-testid="form">
+                <Checkbox checked={checked} name="terms" onChange={() => {}} />
+            </form>
+        );
+        const { rerender } = render(page(false));
+        rerender(page(true));
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        form.reset();
+        expect(new FormData(form).get('terms')).toBe('on');
     });
 
     // ── Disabled state ──
