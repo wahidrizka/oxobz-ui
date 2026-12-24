@@ -1,6 +1,7 @@
 'use client';
 
 import {
+    forwardRef,
     useCallback,
     useEffect,
     useId,
@@ -14,10 +15,10 @@ import {
     type KeyboardEvent as ReactKeyboardEvent,
     type PointerEvent as ReactPointerEvent,
     type ReactNode,
-    type Ref,
     type RefObject,
 } from 'react';
 import { Portal } from '@radix-ui/react-portal';
+import { useObjectRef } from 'react-aria';
 import { cn } from '../../utils/cn';
 import styles from './Tooltip.module.css';
 
@@ -45,9 +46,6 @@ export type TooltipBoxAlign = 'auto' | 'left' | 'center' | 'right';
 export type TooltipType = 'success' | 'error' | 'warning' | 'violet';
 
 export interface TooltipProps extends Omit<HTMLAttributes<HTMLElement>, 'tabIndex'> {
-    /** Ref to the trigger element. See the note on the component: it replaces the Tooltip's own. */
-    ref?: Ref<HTMLElement>;
-
     /** Content of the floating box. A single sentence loses its trailing period. */
     text?: ReactNode;
 
@@ -222,18 +220,11 @@ function Arrow({ side }: { side: Side }) {
 /**
  * A floating label that gives more context about an element.
  *
- * Note on `ref`: like production, this is a plain function component that
- * takes `ref` as an ordinary prop (React 19) and spreads the remaining props
- * AFTER its own ref. So any `ref` prop that is present, even `null`, replaces
- * the ref the Tooltip measures its trigger with. The box then never learns
- * where the trigger is and stays at the page's top-left corner.
- * That is exactly what happens on vercel.com/geist/colors, where a Radix
- * `asChild` trigger wraps each Tooltip and its Slot hands down `ref: null`
- * (measured 10 Nov 2026: the box sits at `top: 0px; left: 0px`).
- * `forwardRef` is deliberately not used: it cannot tell "ref: null was
- * passed" from "no ref at all", so it could not reproduce this.
+ * In production any `ref`, even the `null` that a Radix `asChild` trigger hands
+ * down, takes the place of the ref the Tooltip measures its trigger with, and the
+ * box stays in the corner of the page (vercel.com/geist/colors). Not copied.
  */
-function Tooltip({
+const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip({
     anchorRef,
     as,
     boxAlign = 'auto',
@@ -267,7 +258,7 @@ function Tooltip({
     containerRef,
     invertTheme = true,
     ...rest
-}: TooltipProps) {
+}, ref) {
     const [shownBits, setShownBits] = useState(shown);
 
     const [align, setAlign] = useState<Align>(boxAlign === 'auto' ? 'center' : boxAlign);
@@ -288,7 +279,7 @@ function Tooltip({
         height: 0,
     });
 
-    const triggerRef = useRef<HTMLElement | null>(null);
+    const triggerRef = useObjectRef(ref);
     const tooltipId = `tooltip-${useId()}`;
     const autoAlign = (side === 'top' || side === 'bottom') && boxAlign === 'auto';
 
@@ -528,7 +519,6 @@ function Tooltip({
             style={{ cursor, ...style }}
             tabIndex={tabIndex !== null ? tabIndex : undefined}
             type={htmlType}
-            /* May carry `ref`, which then takes the place of ours. */
             {...rest}
         >
             {shownBits > 0 && !forceHide ? (
@@ -570,7 +560,7 @@ function Tooltip({
             {children}
         </Tag>
     );
-}
+});
 
 Tooltip.displayName = 'Tooltip';
 

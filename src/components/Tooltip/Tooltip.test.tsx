@@ -659,25 +659,23 @@ describe('Tooltip', () => {
         expect(ref.current).toBe(getTrigger(container));
     });
 
-    /* Production spreads the remaining props after its own ref, so a `ref`
-       prop from outside, even `null`, replaces the one it measures with.
-       Measured on vercel.com/geist/colors, where a Radix `asChild` trigger
-       hands `ref: null` to each Tooltip: the box stays at
-       `top: 0px; left: 0px` with a 0px offset. */
+    /* In production a `ref` from outside, even `null`, replaces the one the
+       Tooltip measures with, and the box stays in the corner of the page. */
     it.each([
         ['a real ref', createRef<HTMLElement>()],
         ['ref={null}', null],
-    ])('leaves the box unplaced when given %s, as production does', (_label, ref) => {
+    ])('places the box at the trigger when given %s, unlike production', (_label, ref) => {
         const { container } = render(
             <Tooltip ref={ref} text="Tip">
                 <span>Trigger</span>
             </Tooltip>,
         );
+        mockRect({ top: 384, left: 503.953, width: 26.0938, height: 24 });
         hover(getTrigger(container));
         const { style } = screen.getByRole('tooltip');
-        expect(style.top).toBe('0px');
-        expect(style.left).toBe('0px');
-        expect(style.transform).toBe('translate(calc(-50% + 0px), calc(-100% - 10px))');
+        expect(style.top).toBe('384px');
+        expect(style.transform).toBe('translate(calc(-50% + 14px), calc(-100% - 10px))');
+        if (ref) expect(ref.current).toBe(getTrigger(container));
     });
 
     it('has the correct displayName', () => {
