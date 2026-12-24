@@ -80,7 +80,10 @@
  * the page's own CSS wins without a fight. The name is nested on purpose: as a
  * part of Tailwind's `base` it stays below the utilities whichever of the two
  * is imported first, and Tailwind v3, which reserves the plain names `base`,
- * `components` and `utilities`, lets it pass. */
+ * `components` and `utilities`, lets it pass. The line before it is Tailwind
+ * v4's own order: a page that loads this sheet ahead of its CSS would otherwise
+ * have `theme` win over what it sets in `base`. */
+@layer theme, base, components, utilities;
 @layer base.oxobz {
     *,
     *::before,

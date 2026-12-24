@@ -23,6 +23,8 @@ function selectorsWithoutLayer(css: string): string[] {
     return found;
 }
 
+const layerNames = (css: string) => [...css.matchAll(/@layer\s+([^{;]+)/g)].map(([, name]) => name.trim());
+
 describe('the stylesheet, seen from the page that imports it', () => {
     it('finds the stylesheets', () => {
         expect(sheets.length).toBeGreaterThan(70);
@@ -41,8 +43,14 @@ describe('the stylesheet, seen from the page that imports it', () => {
 
     // Tailwind v3 refuses a file with one of them, and in v4 they change the order of its own layers.
     it("does not use the names of Tailwind's layers on their own", () => {
-        const names = sheets.flatMap(({ css }) => [...css.matchAll(/@layer\s+([^{;]+)/g)].map(([, name]) => name.trim()));
+        const names = sheets.flatMap(({ css }) => layerNames(css));
         expect(names).toContain('base.oxobz');
         expect(names.filter((name) => /^(theme|base|components|utilities)$/.test(name))).toEqual([]);
+    });
+
+    // A page may load this sheet ahead of Tailwind v4: whoever names `base` first says where it stands.
+    it("states Tailwind's order before it adds to `base`", () => {
+        const tokens = sheets.find(({ file }) => /^tokens.index\.css$/.test(file));
+        expect(layerNames(tokens?.css ?? '')).toEqual(['theme, base, components, utilities', 'base.oxobz']);
     });
 });
