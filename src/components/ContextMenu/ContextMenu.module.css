@@ -1,0 +1,99 @@
+/**
+ * ContextMenu. Rules read off module 605105 of Geist's live bundle (24 Dec 2026),
+ * each with the utilities production writes beside it.
+ */
+
+/* list-none m-0 material-menu text-sm outline-none overflow-x-hidden overflow-y-auto
+   p-(--ds-popover-padding) overscroll-contain. The z-index is ours: without it the menu
+   opens behind a Modal. */
+.menu {
+    z-index: var(--ds-z-menu);
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--ds-popover-padding);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    border-radius: 12px;
+    background-color: var(--ds-background-100);
+    box-shadow: var(--ds-shadow-menu);
+    outline-style: none;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    list-style: none;
+}
+
+/* outline-none cursor-pointer flex items-center p-(--ds-popover-row-padding)
+   h-(--ds-popover-row-height) no-underline rounded-(--ds-popover-row-radius)
+   text-[var(--ds-gray-1000)] w-full */
+.item {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--ds-popover-row-height);
+    padding: var(--ds-popover-row-padding);
+    border-radius: var(--ds-popover-row-radius);
+    outline-style: none;
+    color: var(--ds-gray-1000);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.item[data-highlighted] {
+    background-color: var(--ds-gray-alpha-100);
+}
+
+.item[aria-disabled='true'] {
+    color: var(--ds-gray-700);
+    cursor: default;
+    pointer-events: none;
+}
+
+/* flex mr-2 */
+.prefix {
+    display: flex;
+    margin-right: 8px;
+}
+
+/* flex ml-auto pl-3 */
+.suffix {
+    display: flex;
+    margin-left: auto;
+    padding-left: 12px;
+}
+
+/* h-px bg-[var(--ds-gray-alpha-400)] my-1.5 -mx-1.5 */
+.divider {
+    height: 1px;
+    margin: 6px -6px;
+    background-color: var(--ds-gray-alpha-400);
+}
+
+/* max-sm:w-full! max-sm:h-(--ds-size-large) max-sm:text-base */
+@media (max-width: 400px) {
+    .menu {
+        width: 100% !important;
+    }
+
+    .item {
+        height: var(--ds-size-large);
+        font-size: 1rem;
+        line-height: 1.5rem;
+    }
+}
+
+@media (forced-colors: active) {
+    .menu {
+        outline: 1px solid canvastext !important;
+        outline-offset: 0 !important;
+    }
+
+    .item[data-highlighted] {
+        outline: 2px solid canvastext;
+        outline-offset: -2px;
+    }
+
+    .divider {
+        background-color: canvastext;
+    }
+}
