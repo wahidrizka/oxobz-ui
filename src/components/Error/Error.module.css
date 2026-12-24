@@ -1,34 +1,11 @@
-/**
+/*
  * Error — CSS Module
  *
- * Production sources:
- * - _nextstatic/chunks/b4b9d0dd5348b0c3.css
- *   Module: error-module__ZeCa4G — .error, .action-link, .label, .text,
- *   .small, .large.
- * - _nextstatic/component-inspect-element/error.html
- *   Snapshot DOM (`data-geist-error=""`, `role="alert"`, `aria-atomic="true"`):
- *   icon wrapper is plain Tailwind (`flex items-center mr-2 mt-0.5`, or
- *   `mt-1` for the large size) — NOT part of error-module, so it is
- *   hand-rolled here as `.icon` / `.large .icon`. Cross-checked against the
- *   equivalent hand-rolled icon holder in Input.module.css (`.errorIcon`):
- *   identical values (flex, align-items center, margin-right 8px,
- *   margin-top 2px).
- *
- * Token math: --geist-form-font = .875rem (14px), --geist-form-line-height
- * = 1.25rem (20px), --geist-form-large-font = 1rem (16px),
- * --geist-form-large-line-height = 1.5rem (24px), --geist-gap-quarter =
- * --geist-space-2x = 8px (all read from
- * _nextstatic/chunks/1c419a75d7e589ae.css `:root`). Folded to literal px/rem
- * below since oxobz-ui does not carry the `--geist-*` token layer — only
- * `--ds-red-900` (colors.css) is referenced directly, matching the
- * StatusDot precedent of keeping legacy Geist tokens live and folding
- * unavailable ones to their computed value.
- *
- * No `.dark-theme` override exists in the chunk — `--ds-red-900` already
- * flips with the theme automatically.
+ * Source: the live bundle, module 822759, and for the link in an `error` the
+ * page /geist/error (24 Dec 2026). Production uses its Link component there.
  */
 
-/* ---- Root (error-module __error) ---- */
+/* ---- Root ---- */
 .error {
     display: flex;
     align-items: flex-start;
@@ -37,7 +14,7 @@
     line-height: 1.25rem;
 }
 
-/* ---- Size modifiers (error-module __small / __large) ---- */
+/* ---- Sizes ---- */
 .small {
     font-size: 13px;
 }
@@ -47,7 +24,7 @@
     line-height: 1.5rem;
 }
 
-/* ---- Icon holder (hand-rolled — see header) ---- */
+/* ---- Icon ---- */
 .icon {
     display: flex;
     align-items: center;
@@ -64,21 +41,17 @@
     overflow-wrap: break-word;
 }
 
-/* ---- Bold label prefix (error-module __label) ---- */
+/* ---- Bold label ---- */
 .label {
     margin-right: 8px;
     font-weight: 500;
 }
 
-/* ---- Inline action wrapper (error-module __error __action-link) ---- */
+/* ---- Link ---- */
 .action-link {
     display: inline-block;
 }
 
-/* ---- error-prop action anchor (live SSR 2026-07-21: cursor-pointer
-   focus-visible:outline-2 outline-[--ds-focus-color] outline-offset-4
-   inline-flex items-center gap-0.5 text-inherit transition-opacity
-   duration-100 underline font-medium hover:opacity-60) ---- */
 .errorLink {
     cursor: pointer;
     display: inline-flex;
@@ -87,14 +60,19 @@
     color: inherit;
     text-decoration: underline;
     font-weight: 500;
-    transition: opacity 0.1s;
+    transition: opacity 0.1s cubic-bezier(0.4, 0, 0.2, 1);
+    outline-color: var(--ds-focus-color);
     outline-offset: 4px;
 }
 
 .errorLink:focus-visible {
-    outline: 2px solid var(--ds-focus-color);
+    outline-style: solid;
+    outline-width: 2px;
 }
 
-.errorLink:not([aria-disabled]):hover {
-    opacity: 0.6;
+/* Not on a touch screen, where the link would stay faded after a tap. */
+@media (hover: hover) {
+    .errorLink:not([aria-disabled]):hover {
+        opacity: 0.6;
+    }
 }

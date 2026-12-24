@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
-import { Tooltip } from './Tooltip';
+import { Kbd } from '../Kbd';
+import { Tooltip, type TooltipPosition } from './Tooltip';
 
 /*
  * Behaviour under test is production's own, read from the live bundle and
@@ -583,6 +585,52 @@ describe('Tooltip', () => {
         tick(100);
         hover(getTrigger(container));
         expect(screen.getByRole('tooltip').className).toContain('tooltip bottom ');
+    });
+
+    it('opens at the first hover after `position` was switched from a side to auto', () => {
+        const show = (position: TooltipPosition) => (
+            <Tooltip position={position} text="Tip">
+                <span>Trigger</span>
+            </Tooltip>
+        );
+        const { container, rerender } = render(show('left'));
+        rerender(show('auto'));
+        hover(getTrigger(container));
+        expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    });
+
+    it('places the box at `anchorRef` instead of at the trigger', () => {
+        const anchorRef = createRef<HTMLDivElement>();
+        const { container } = render(
+            <>
+                <div ref={anchorRef} />
+                <Tooltip anchorRef={anchorRef} text="Tip">
+                    <span>Trigger</span>
+                </Tooltip>
+            </>,
+        );
+        anchorRef.current!.getBoundingClientRect = () => new DOMRect(300, 200, 50, 20);
+        hover(getTrigger(container));
+        const { style } = screen.getByRole('tooltip');
+        expect(style.top).toBe('200px');
+        expect(style.left).toBe('300px');
+    });
+
+    it('lets a key inside the box follow the small size of its <kbd>', () => {
+        const sheet = document.createElement('style');
+        sheet.textContent = ['Kbd', 'Tooltip']
+            .map((name) => readFileSync(`src/components/${name}/${name}.module.css`, 'utf8'))
+            .join('');
+        document.head.append(sheet);
+        render(
+            <Tooltip shown={1} text={<Kbd>/</Kbd>}>
+                Trigger
+            </Tooltip>,
+        );
+        const kbd = screen.getByRole('tooltip').querySelector('kbd')!;
+        expect(getComputedStyle(kbd).lineHeight).toBe('1.7em');
+        expect(getComputedStyle(kbd.firstElementChild!).fontSize).toBe('inherit');
+        sheet.remove();
     });
 
     it('applies maxWidth, padding and tooltipStyle to the box', () => {

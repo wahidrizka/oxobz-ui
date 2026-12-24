@@ -28,6 +28,23 @@ describe('Textarea', () => {
         expect(textarea).toHaveAttribute('spellcheck', 'false');
     });
 
+    it('keeps those defaults when a wrapper passes them on as undefined', () => {
+        render(
+            <Textarea
+                aria-label="Default"
+                autoCapitalize={undefined}
+                autoComplete={undefined}
+                autoCorrect={undefined}
+                spellCheck={undefined}
+            />,
+        );
+        const textarea = screen.getByRole('textbox');
+        expect(textarea).toHaveAttribute('autocapitalize', 'off');
+        expect(textarea).toHaveAttribute('autocomplete', 'off');
+        expect(textarea).toHaveAttribute('autocorrect', 'off');
+        expect(textarea).toHaveAttribute('spellcheck', 'false');
+    });
+
     it('generates an id with the textarea- prefix and accepts a custom id', () => {
         const { rerender } = render(<Textarea aria-label="Default" />);
         expect(screen.getByRole('textbox').id).toMatch(/^textarea-/);

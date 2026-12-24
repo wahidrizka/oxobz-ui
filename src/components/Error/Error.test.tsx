@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { createRef } from 'react';
@@ -18,13 +19,6 @@ describe('Error', () => {
         expect(root?.tagName).toBe('DIV');
         expect(root).toHaveAttribute('data-version', 'v1');
         expect(root?.className).toContain('error');
-    });
-
-    it('allows a custom data-version', () => {
-        const { container } = render(
-            <Error data-version="v2">Something failed.</Error>,
-        );
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
     });
 
     it('renders role="alert" and aria-atomic="true"', () => {
@@ -64,10 +58,8 @@ describe('Error', () => {
         expect(screen.getByText('This email is in use.')).toBeInTheDocument();
     });
 
-    it('suppresses the label element entirely when label={false}', () => {
-        const { container } = render(
-            <Error label={false}>This email is in use.</Error>,
-        );
+    it.each([false, ''])('renders no label element, so no lone colon, when label is %j', (label) => {
+        const { container } = render(<Error label={label}>This email is in use.</Error>);
         expect(container.querySelector('b')).not.toBeInTheDocument();
     });
 
@@ -92,6 +84,12 @@ describe('Error', () => {
         expect(link.querySelector('svg')).toBeInTheDocument();
     });
 
+    it('fades the link only on devices that can hover', () => {
+        const css = readFileSync('src/components/Error/Error.module.css', 'utf8');
+        expect(css).toMatch(/@media \(hover: hover\) \{\s+\.errorLink[^{]*:hover \{\s+opacity/);
+        expect(css.match(/:hover/g)).toHaveLength(1);
+    });
+
     it('renders only the message when error has no action/link', () => {
         const { container } = render(
             <Error error={{ message: 'The request failed.' }} />,
@@ -110,6 +108,12 @@ describe('Error', () => {
         rerender(<Error error="Unused.">Children first.</Error>);
         expect(getRoot(container)).toHaveTextContent('Children first.');
         expect(getRoot(container)).not.toHaveTextContent('Unused.');
+    });
+
+    it('survives an error that is null', () => {
+        // @ts-expect-error -- not allowed by the types, but plain JavaScript can
+        const { container } = render(<Error error={null} />);
+        expect(getRoot(container)?.textContent).toBe('');
     });
 
     // ── size ──
@@ -172,42 +176,5 @@ describe('Error', () => {
 
     it('has the correct displayName', () => {
         expect(Error.displayName).toBe('Error');
-    });
-
-    // ── Error.Action (compound) ──
-
-    describe('Error.Action', () => {
-        it('renders an inline-block span with the action-link class', () => {
-            const { container } = render(
-                <Error>
-                    The request failed.{' '}
-                    <Error.Action>
-                        <a href="https://example.com">Contact Us</a>
-                    </Error.Action>
-                </Error>,
-            );
-            const action = container.querySelector('span[class*="action-link"]');
-            expect(action).toBeInTheDocument();
-            expect(screen.getByText('Contact Us')).toBeInTheDocument();
-        });
-
-        it('appends a custom className', () => {
-            const { container } = render(
-                <Error.Action className="custom-action">Link</Error.Action>,
-            );
-            const action = container.querySelector('span');
-            expect(action?.className).toContain('action-link');
-            expect(action?.className).toContain('custom-action');
-        });
-
-        it('forwards ref to the action span', () => {
-            const ref = createRef<HTMLSpanElement>();
-            render(<Error.Action ref={ref}>Link</Error.Action>);
-            expect(ref.current).toBeInstanceOf(HTMLSpanElement);
-        });
-
-        it('has the correct displayName', () => {
-            expect(Error.Action.displayName).toBe('Error.Action');
-        });
     });
 });

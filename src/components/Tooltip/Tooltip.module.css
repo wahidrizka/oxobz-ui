@@ -80,7 +80,8 @@
 /* ---- Keyboard hint inside the box ----
    has-[kbd]:gap-1 has-[kbd]:pr-1.5 has-[kbd]:inline-flex has-[kbd]:items-center
    [&>kbd]:bg-gray-400! [&>kbd]:rounded-sm [&>kbd]:min-w-5! [&>kbd]:h-5!
-   [&>kbd]:min-h-0! [&>kbd]:text-xs [&>kbd]:shadow-none! */
+   [&>kbd]:min-h-0! [&>kbd]:text-xs [&>kbd]:shadow-none!
+   The line height of text-xs loses from the !leading-[1.7em] of Kbd. */
 .tooltip:has(:is(kbd)) {
     display: inline-flex;
     align-items: center;
@@ -95,8 +96,12 @@
     border-radius: 0.25rem;
     background-color: var(--ds-gray-400) !important;
     font-size: 0.75rem;
-    line-height: calc(1 / 0.75);
     box-shadow: none !important;
+}
+
+/* Kbd gives the key itself 14px, in production the key follows its <kbd>. */
+.tooltip > kbd > span {
+    font-size: inherit;
 }
 
 /* ---- Side ----

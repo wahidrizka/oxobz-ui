@@ -1,6 +1,13 @@
 'use client';
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import {
+    forwardRef,
+    useEffect,
+    useImperativeHandle,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
@@ -28,6 +35,19 @@ export interface ClearableInputProps extends Omit<InputProps, 'suffixStyling'> {
 
     /** Shows the clear button while there is text (default: true). */
     showClearButton?: boolean;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+
+/** Whether a field gets wider with its content, instead of just taking the space around it. */
+function growsWithContent(field: HTMLElement): boolean {
+    const before = field.offsetWidth;
+    field.style.paddingRight = '99px';
+    const grows = field.offsetWidth > before;
+    field.style.paddingRight = '';
+    return grows;
 }
 
 /* ------------------------------------------------------------------ */
@@ -65,26 +85,52 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
         const isDisabled = useDisabled() || disabled;
 
         const [filled, setFilled] = useState(String(defaultValue ?? '') !== '');
-        const hasValue = value === undefined ? filled : String(value) !== '';
-        // The browser may have put the previous text back before React took over.
-        useEffect(() => setFilled(Boolean(inputRef.current?.value)), []);
+        const isControlled = value != null;
+        const hasValue = isControlled ? String(value) !== '' : filled;
+        // React does not report the text that the browser put back before it took
+        // over, nor the one that comes with another `defaultValue`.
+        useEffect(
+            () => setFilled(Boolean(inputRef.current?.value)),
+            [isControlled, defaultValue],
+        );
 
         /*
-         * The label and the error message are as wide as the field. Production
-         * measures the field itself and so keeps it from growing back after the
-         * window was made smaller. Here its surroundings are watched instead,
-         * and the field is measured without its previous width.
+         * The field, its label and its error message get the width that the field has
+         * at first, so that the clear button does not widen it. Production never lets
+         * go of that width: after the window is resized the field stays too narrow or
+         * sticks out (not copied). Here it only stays where the content decides the
+         * width, in a flex row for example.
          */
-        const [measured, setMeasured] = useState<number>();
-        useEffect(() => {
+        const [pinned, setPinned] = useState<number>();
+        useLayoutEffect(() => {
             const field = inputRef.current?.parentElement;
             const parent = (field?.closest('label') ?? field)?.parentElement;
-            if (!field || !parent || width !== undefined || typeof ResizeObserver === 'undefined') {
-                return;
-            }
-            const observer = new ResizeObserver(() => {
-                flushSync(() => setMeasured(undefined));
-                setMeasured(field.getBoundingClientRect().width || undefined);
+            if (!field || !parent || width !== undefined) return;
+
+            // Not getBoundingClientRect: in a dialog that is still scaling up it says too little.
+            const measure = () => parseFloat(getComputedStyle(field).width) || undefined;
+            const initial = measure();
+            let first = growsWithContent(field) ? initial : undefined;
+            setPinned(initial);
+            if (typeof ResizeObserver === 'undefined') return;
+
+            // Known from the first call on. A field that is hidden, in a closed dialog
+            // for example, has no room yet and is measured as soon as it shows.
+            let room = initial ? undefined : 0;
+            const observer = new ResizeObserver(([{ contentRect }]) => {
+                const before = room;
+                room = contentRect.width;
+                // The height changes with every message or result that comes and goes.
+                if (before === undefined || before === room) return;
+                // Not in here: an observer that changes what it watches reports an error.
+                requestAnimationFrame(() => {
+                    flushSync(() => setPinned(undefined));
+                    if (!growsWithContent(field)) return;
+                    const now = measure();
+                    first ??= now;
+                    // The clear button may have come in since the first time.
+                    flushSync(() => setPinned(now && first && Math.min(now, first)));
+                });
             });
             observer.observe(parent);
             return () => observer.disconnect();
@@ -92,8 +138,12 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
 
         const clear = () => {
             const input = inputRef.current;
-            if (!input || input.disabled) return;
+            // Production does empty a field that is read only, or disabled by a fieldset.
+            if (!input || input.disabled || input.readOnly) return;
             if (input.value) {
+                // React compares with the last text it heard of, which is an older one
+                // after a form was reset. Assigning it tells React the current one.
+                input.value = input.value;
                 // Through the native setter and a real event, so that `onChange`
                 // hears of it whether the field is controlled or not.
                 Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
@@ -128,7 +178,8 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
             </div>
         ) : (
             showClearButton &&
-            hasValue && (
+            hasValue &&
+            !rest.readOnly && (
                 <button
                     className={styles.clearButton}
                     onClick={clear}
@@ -174,7 +225,7 @@ const ClearableInput = forwardRef<HTMLInputElement, ClearableInputProps>(
                 suffixStyling={false}
                 title={title}
                 value={value}
-                width={width ?? measured}
+                width={width ?? pinned}
             />
         );
     },

@@ -21,12 +21,7 @@ export type ErrorContent =
     | { message: ReactNode; action?: ReactNode; link?: string };
 
 export interface ErrorProps extends HTMLAttributes<HTMLDivElement> {
-    /**
-     * Bold label rendered before the message. A colon is appended
-     * automatically (`label="Email Error"` renders `Email Error:`) —
-     * production DOM: `<b class="font-medium mr-2">Email Error:</b>`.
-     * Pass `false` (or omit) to render no label at all.
-     */
+    /** Bold text in front of the message; a colon is added (`Email Error:`). */
     label?: ReactNode;
 
     /** Size of the message text and icon offset. Default `'medium'`. */
@@ -37,37 +32,7 @@ export interface ErrorProps extends HTMLAttributes<HTMLDivElement> {
 
     /** The error message content. */
     children?: ReactNode;
-
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
 }
-
-export interface ErrorActionProps extends HTMLAttributes<HTMLSpanElement> {}
-
-/* ------------------------------------------------------------------ */
-/*  Error.Action (inline action/link wrapper)                          */
-/* ------------------------------------------------------------------ */
-
-/**
- * Wraps an inline action (typically a link) inside the error message so it
- * flows correctly with the surrounding text.
- *
- * Rendered DOM (Geist production structure):
- * ```html
- * <span class="action-link"><a href="...">Contact Us</a></span>
- * ```
- */
-const ErrorAction = forwardRef<HTMLSpanElement, ErrorActionProps>(
-    ({ className, ...rest }, ref) => (
-        <span
-            {...rest}
-            className={cn(styles['action-link'], className)}
-            ref={ref}
-        />
-    ),
-);
-
-ErrorAction.displayName = 'Error.Action';
 
 /* ------------------------------------------------------------------ */
 /*  Error                                                               */
@@ -88,19 +53,8 @@ ErrorAction.displayName = 'Error.Action';
  * </div>
  * ```
  */
-const ErrorRoot = forwardRef<HTMLDivElement, ErrorProps>(
-    (
-        {
-            children,
-            className,
-            error,
-            label,
-            size = 'medium',
-            'data-version': dataVersion = 'v1',
-            ...rest
-        },
-        ref,
-    ) => {
+const Error = forwardRef<HTMLDivElement, ErrorProps>(
+    ({ children, className, error, label, size = 'medium', ...rest }, ref) => {
         return (
             <div
                 {...rest}
@@ -112,7 +66,7 @@ const ErrorRoot = forwardRef<HTMLDivElement, ErrorProps>(
                     className,
                 )}
                 data-oxobz-error=""
-                data-version={dataVersion}
+                data-version="v1"
                 ref={ref}
                 role="alert"
             >
@@ -120,13 +74,9 @@ const ErrorRoot = forwardRef<HTMLDivElement, ErrorProps>(
                     <Stop color="red-900" size={16} />
                 </div>
                 <div className={styles.text}>
-                    {label != null && label !== false && (
-                        <b className={styles.label}>{label}:</b>
-                    )}
+                    {label ? <b className={styles.label}>{label}:</b> : null}
                     {children ||
-                        (typeof error !== 'object' || isValidElement(error) ? (
-                            error
-                        ) : (
+                        (error && typeof error === 'object' && !isValidElement(error) ? (
                             <>
                                 {error.message}
                                 {error.link && (
@@ -146,6 +96,8 @@ const ErrorRoot = forwardRef<HTMLDivElement, ErrorProps>(
                                     </>
                                 )}
                             </>
+                        ) : (
+                            error
                         ))}
                 </div>
             </div>
@@ -153,14 +105,6 @@ const ErrorRoot = forwardRef<HTMLDivElement, ErrorProps>(
     },
 );
 
-ErrorRoot.displayName = 'Error';
-
-/* ------------------------------------------------------------------ */
-/*  Compound export                                                    */
-/* ------------------------------------------------------------------ */
-
-const Error = Object.assign(ErrorRoot, {
-    Action: ErrorAction,
-});
+Error.displayName = 'Error';
 
 export { Error };

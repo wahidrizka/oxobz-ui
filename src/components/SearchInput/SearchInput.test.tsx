@@ -35,6 +35,11 @@ describe('SearchInput', () => {
         expect(icon()).toBeUndefined();
     });
 
+    it('leaves the icon out with prefix={null}', () => {
+        show({ prefix: null });
+        expect(prefix()).toBeNull();
+    });
+
     it('shows a spinner while loading, whatever the prefix is', () => {
         show({ loading: true, prefix: <span>custom</span> });
         expect(prefix()?.querySelector('[role="status"]')).toBeInTheDocument();

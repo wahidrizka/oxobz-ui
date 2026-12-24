@@ -132,6 +132,9 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         {
             'aria-describedby': ariaDescribedBy,
             'aria-label': ariaLabel,
+            autoCapitalize = 'none',
+            autoComplete = 'off',
+            autoCorrect = 'off',
             bypassCasing = false,
             className,
             disabled,
@@ -145,9 +148,11 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             rounded = false,
             showErrorMessage = true,
             size,
+            spellCheck = false,
             suffix,
             suffixContainer = true,
             suffixStyling = true,
+            type = 'text',
             width,
             wrapperClassName,
             ...rest
@@ -193,20 +198,20 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
                     }
                 >
                     <input
-                        autoCapitalize="none"
-                        autoComplete="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        type="text"
                         {...rest}
                         aria-describedby={cn(ariaDescribedBy, errorId) || undefined}
                         aria-invalid={Boolean(error)}
                         aria-label={ariaLabel || rest.title}
+                        autoCapitalize={autoCapitalize}
+                        autoComplete={autoComplete}
+                        autoCorrect={autoCorrect}
                         className={styles.input}
                         data-oxobz-input=""
                         disabled={isDisabled}
                         id={inputId}
                         ref={ref}
+                        spellCheck={spellCheck}
+                        type={type}
                     />
                     {hasPrefix && (
                         <label

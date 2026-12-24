@@ -65,6 +65,9 @@ export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
 const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     (
         {
+            autoCapitalize = 'off',
+            autoComplete = 'off',
+            autoCorrect = 'off',
             bypassLabelCasing = false,
             className,
             disabled,
@@ -74,6 +77,7 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             resize,
             rounded = false,
             size = 'medium',
+            spellCheck = false,
             style,
             width,
             wrapperClassName,
@@ -99,15 +103,16 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
                     data-oxobz-textarea-wrapper=""
                 >
                     <textarea
-                        autoCapitalize="off"
-                        autoComplete="off"
-                        autoCorrect="off"
-                        spellCheck={false}
                         {...rest}
+                        autoCapitalize={autoCapitalize}
+                        autoComplete={autoComplete}
+                        autoCorrect={autoCorrect}
                         className={cn(styles.textarea, className)}
                         disabled={isDisabled}
                         id={textareaId}
                         ref={ref}
+                        spellCheck={spellCheck}
+                        // On Geist a `style` replaces both `resize` and `width` (not copied).
                         style={{ resize, width, ...style }}
                     />
                 </div>

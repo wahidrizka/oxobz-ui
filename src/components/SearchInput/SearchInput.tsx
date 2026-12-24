@@ -23,6 +23,7 @@ const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
 
         return (
             <Field
+                // Before the rest, so that the page can name it better; on Geist it can not.
                 aria-label="Search"
                 {...rest}
                 prefix={
@@ -34,8 +35,10 @@ const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
                                 height: 'var(--ds-control-decoration-size)',
                             }}
                         />
+                    ) : prefix === undefined ? (
+                        icon
                     ) : (
-                        (prefix ?? icon)
+                        prefix
                     )
                 }
                 prefixStyling={false}

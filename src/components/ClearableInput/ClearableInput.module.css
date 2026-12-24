@@ -179,8 +179,8 @@
     font-weight: 500;
 }
 
-/* max-[960px]:hidden */
-@media (max-width: 960px) {
+/* max-[960px]:hidden, which still shows it at 960px itself */
+@media (width < 960px) {
     .cmdkHint {
         display: none;
     }
@@ -193,7 +193,7 @@
        Di layar di bawah 960px petunjuknya disembunyikan, induknya bukan flex
        lagi, dan produksi kembali ke inline-flex. Memaksa flex di sini membuat
        nilainya beda persis pada lebar itu (terukur 30 Agu 2026). */
-    overflow: hidden !important;
+    overflow: hidden;
     position: relative;
     color: var(--ds-gray-900) !important;
     /* Utility "transition-transform" milik Tailwind mendaftar EMPAT
@@ -250,13 +250,6 @@
     translate: none;
 }
 
-.cmdSpan.cmdSpan {
-    /* Produksi menuliskannya sebagai `!ml-0`, jadi penandanya ikut dipakai:
-       aturan jarak antar span milik Kbd varian small bobotnya lebih tinggi
-       daripada kelas ini. */
-    margin-left: 0 !important;
-}
-
 .cmdSpan {
     position: absolute;
     top: 0;
@@ -264,7 +257,6 @@
     right: 4px;
     display: flex;
     align-items: center;
-    margin-left: 0;
     transition-property: transform, translate, scale, rotate;
     transition-duration: var(--duration);
     transition-timing-function: var(--timing);

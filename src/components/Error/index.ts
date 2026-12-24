@@ -1,2 +1,2 @@
 export { Error } from './Error';
-export type { ErrorProps, ErrorActionProps, ErrorContent, ErrorSize } from './Error';
+export type { ErrorProps, ErrorContent, ErrorSize } from './Error';

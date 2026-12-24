@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createRef } from 'react';
 import { Input } from './Input';
 
@@ -32,6 +33,25 @@ describe('Input', () => {
         expect(input).toHaveAttribute('autocorrect', 'off');
         expect(input).toHaveAttribute('spellcheck', 'false');
         expect(input).toHaveAttribute('aria-invalid', 'false');
+    });
+
+    it('keeps those defaults when a wrapper passes them on as undefined', () => {
+        render(
+            <Input
+                aria-labelledby="Demo input"
+                autoCapitalize={undefined}
+                autoComplete={undefined}
+                autoCorrect={undefined}
+                spellCheck={undefined}
+                type={undefined}
+            />,
+        );
+        const input = screen.getByRole('textbox');
+        expect(input).toHaveAttribute('type', 'text');
+        expect(input).toHaveAttribute('autocapitalize', 'none');
+        expect(input).toHaveAttribute('autocomplete', 'off');
+        expect(input).toHaveAttribute('autocorrect', 'off');
+        expect(input).toHaveAttribute('spellcheck', 'false');
     });
 
     it('generates an id with the input- prefix and suffixes a custom id', () => {
@@ -349,6 +369,33 @@ describe('Input', () => {
         );
         const wrapper = container.querySelector('[data-oxobz-input-wrapper]');
         expect(wrapper?.className).toContain('rounded');
+    });
+
+    // ── Colours ──
+
+    describe('colours', () => {
+        const sheet = document.createElement('style');
+        sheet.textContent = readFileSync('src/components/Input/Input.module.css', 'utf8');
+        beforeEach(() => document.head.append(sheet));
+        afterEach(() => sheet.remove());
+
+        // `fieldtext` is black on black where .dark-theme is set without color-scheme.
+        it('takes the colour of the text from the theme, not from the browser', () => {
+            render(<Input aria-label="Demo" />);
+            expect(getComputedStyle(screen.getByRole('textbox')).color).toBe(
+                'var(--oxobz-foreground)',
+            );
+        });
+
+        // A rule of its own for the error would beat the one for hovering the suffix.
+        it('colours the suffix of an error through --themed-fg only', () => {
+            const { container } = render(<Input aria-label="Demo" error="Oops." suffix=".com" />);
+            const suffix = container.querySelector('[data-oxobz-input-suffix]')!;
+            expect(getComputedStyle(suffix).color).toBe('var(--themed-fg)');
+            expect(
+                getComputedStyle(suffix.parentElement!).getPropertyValue('--themed-fg'),
+            ).toBe('var(--oxobz-error)');
+        });
     });
 
     // ── Controlled value ──

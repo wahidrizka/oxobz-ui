@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
 import { ClearableInput, type ClearableInputProps } from './ClearableInput';
 
@@ -67,6 +68,21 @@ describe('ClearableInput', () => {
         expect(onClear).not.toHaveBeenCalled();
     });
 
+    it('keeps the text of a field that is read only, and has no button there', () => {
+        const onClear = vi.fn();
+        show({ defaultValue: 'Some text', onClear, readOnly: true });
+        expect(suffix()).toBeNull();
+        escape();
+        expect(field()).toHaveValue('Some text');
+        expect(onClear).not.toHaveBeenCalled();
+    });
+
+    it('follows a new defaultValue', () => {
+        const { rerender } = show({ defaultValue: '' });
+        rerender(<ClearableInput aria-label="Demo clearable input" defaultValue="Some text" />);
+        expect(clearButton()).toBeInTheDocument();
+    });
+
     it('puts a suffix of its own in front of the clear button', () => {
         show({ defaultValue: 'Some text', suffix: '.com' });
         const group = suffix()?.querySelector('[data-suffix-group]');
@@ -91,6 +107,21 @@ describe('ClearableInput', () => {
         expect(field()).toHaveValue('');
         expect(calls).toEqual(['onChange ""', 'onClear']);
         expect(focus).toHaveBeenCalledWith({ preventScroll: false });
+    });
+
+    it('tells the page as well after its form was reset', () => {
+        const onChange = vi.fn();
+        render(
+            <form>
+                <ClearableInput aria-label="Demo" defaultValue="hello" onChange={onChange} />
+            </form>,
+        );
+        escape();
+        field().form!.reset();
+        expect(field()).toHaveValue('hello');
+        escape();
+        expect(field()).toHaveValue('');
+        expect(onChange).toHaveBeenCalledTimes(2);
     });
 
     it('clears a controlled value (With Clear Callback docs example)', () => {
@@ -142,36 +173,102 @@ describe('ClearableInput', () => {
 
     // ── Width ──
 
-    it('gives the label the width of the field, also after the window grew again', () => {
+    describe('width', () => {
+        // The layout of a browser in short: the content is 204px wide and 74px more
+        // with the clear button, and counts in a flex row but not in a block.
+        let room: number;
+        let inRow: boolean;
+        const widthOf = ({ style }: HTMLElement) => {
+            const content = (clearButton() ? 278 : 204) + (parseFloat(style.paddingRight) || 0);
+            return Math.min(room, parseFloat(style.width) || (inRow ? content : room));
+        };
+        const nextFrame = vi.fn((callback: FrameRequestCallback) => callback(0));
         let resize = () => {};
-        const observe = vi.fn();
-        vi.stubGlobal(
-            'ResizeObserver',
-            class {
-                constructor(callback: () => void) {
-                    resize = callback;
+
+        beforeEach(() => {
+            room = 900;
+            inRow = true;
+            nextFrame.mockClear();
+            vi.stubGlobal('requestAnimationFrame', nextFrame);
+            vi.stubGlobal(
+                'ResizeObserver',
+                class {
+                    constructor(callback: (entries: { contentRect: { width: number } }[]) => void) {
+                        resize = () => act(() => callback([{ contentRect: { width: room } }]));
+                    }
+                    observe = vi.fn();
+                    disconnect = vi.fn();
+                },
+            );
+            vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+                this: HTMLElement,
+            ) {
+                return widthOf(this);
+            });
+            const real = getComputedStyle;
+            vi.stubGlobal('getComputedStyle', (element: HTMLElement, pseudo?: string) => {
+                const style = real(element, pseudo);
+                if (element.matches('[data-oxobz-input-wrapper]')) {
+                    Object.defineProperty(style, 'width', { value: `${widthOf(element)}px` });
                 }
-                observe = observe;
-                disconnect = vi.fn();
-            },
-        );
-        const { container, rerender } = render(<ClearableInput label="Email" />);
-        expect(observe).toHaveBeenCalledWith(container);
+                return style;
+            });
+        });
+        afterEach(() => vi.restoreAllMocks());
 
-        let room = 300;
-        // As in a browser: a width of its own keeps the field from growing.
-        vi.spyOn(wrapper(), 'getBoundingClientRect').mockImplementation(
-            () => ({ width: Math.min(room, parseFloat(wrapper().style.width) || room) }) as DOMRect,
-        );
-        act(() => resize());
-        expect(field().closest('label')).toHaveStyle({ width: '300px' });
-        room = 800;
-        act(() => resize());
-        expect(field().closest('label')).toHaveStyle({ width: '800px' });
+        it('stays that of the content when the clear button comes in, for the label too', () => {
+            render(<ClearableInput label="Email" />);
+            const label = field().closest('label');
+            expect(label).toHaveStyle({ width: '204px' });
+            fireEvent.change(field(), { target: { value: 'a' } });
+            for (room of [900, 500, 900]) {
+                resize();
+                expect(label).toHaveStyle({ width: '204px' });
+            }
+        });
 
-        rerender(<ClearableInput label="Email" width={200} />);
-        expect(field().closest('label')).toHaveStyle({ width: '200px' });
-        expect(wrapper()).toHaveStyle({ width: '200px' });
+        it('follows the space around it again once that changes, also from a row to a column', () => {
+            inRow = false;
+            render(<ClearableInput label="Email" />);
+            expect(wrapper()).toHaveStyle({ width: '900px' });
+            resize();
+            room = 300;
+            resize();
+            expect(wrapper().style.width).toBe('');
+            inRow = true;
+            room = 800;
+            resize();
+            expect(wrapper()).toHaveStyle({ width: '204px' });
+            inRow = false;
+            room = 300;
+            resize();
+            expect(wrapper().style.width).toBe('');
+        });
+
+        it('is measured as soon as a field shows that was hidden at first', () => {
+            room = 0;
+            render(<ClearableInput label="Email" />);
+            expect(wrapper().style.width).toBe('');
+            room = 900;
+            resize();
+            expect(wrapper()).toHaveStyle({ width: '204px' });
+        });
+
+        it('is not measured again when only the height around it changes', () => {
+            render(<ClearableInput label="Email" />);
+            resize();
+            resize();
+            expect(nextFrame).not.toHaveBeenCalled();
+            room = 500;
+            resize();
+            expect(nextFrame).toHaveBeenCalledTimes(1);
+        });
+
+        it('can be given', () => {
+            render(<ClearableInput label="Email" width={200} />);
+            expect(field().closest('label')).toHaveStyle({ width: '200px' });
+            expect(wrapper()).toHaveStyle({ width: '200px' });
+        });
     });
 
     // ── cmdk (With Cmdk docs example) ──
@@ -190,6 +287,11 @@ describe('ClearableInput', () => {
         fireEvent.change(field(), { target: { value: 'cari' } });
         expect(hint).toHaveAttribute('aria-label', 'Press Esc to clear');
         expect(hint).toHaveAttribute('data-animate', 'true');
+    });
+
+    it('hides the hint below 960px only, not at 960px itself', () => {
+        const css = readFileSync('src/components/ClearableInput/ClearableInput.module.css', 'utf8');
+        expect(css).toMatch(/@media \(width < 960px\) \{\s+\.cmdkHint \{\s+display: none/);
     });
 
     // ── className, ref, displayName ──

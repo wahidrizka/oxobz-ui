@@ -79,6 +79,7 @@
 
 /* ---- Error (focus keeps this same ring) ------------------------------------ */
 .container.error {
+    --themed-fg: var(--oxobz-error);
     box-shadow: 0 0 0 1px var(--ds-red-900), 0 0 0 4px var(--ds-red-300);
 }
 
@@ -126,16 +127,13 @@
     border-color: var(--ds-gray-200);
     border-radius: 0;
     background: var(--ds-background-100);
-    /*
-     * The system colour, not a token: production has Tailwind's preflight off,
-     * so the text keeps the browser's own black (light) or white (dark). Our
-     * site has it on, and its `color: inherit` would make this gray-1000.
-     */
-    color: fieldtext;
+    color: var(--oxobz-foreground);
     outline-style: none !important;
 }
 
 .input::placeholder {
+    /* Tailwind preflight again: Firefox fades the placeholder by itself. */
+    opacity: 1;
     color: var(--ds-gray-700);
 }
 
@@ -211,22 +209,19 @@
 }
 
 /*
- * A prefix recolours the INPUT and a suffix recolours the SUFFIX itself; a
- * suffix alone leaves the input on the browser's own colour. Without an error
- * --themed-fg is undefined, which makes the element inherit its parent's colour
- * (gray-1000); with one production sets it to the error colour.
+ * A prefix recolours the INPUT and a suffix recolours the SUFFIX itself. Only an
+ * error sets --themed-fg; without one it is undefined, which makes the element
+ * inherit its parent's colour (gray-1000).
  */
 .container.prefix > .input:first-child:not(:disabled),
 .container.suffix > :last-child:not([disabled]) {
     color: var(--themed-fg);
 }
 
-.container.error.prefix > .input:first-child:not(:disabled),
-.container.error.suffix > :last-child:not([disabled]) {
-    color: var(--oxobz-error);
-}
-
-/* ---- prefixStyling={false} / suffixStyling={false} ------------------------- */
+/* ---- prefixStyling={false} / suffixStyling={false} -------------------------
+ * On Geist prefixStyling={false} also moves a suffix that has no prefix in front
+ * of it, 12px out of the frame (not copied).
+ * ------------------------------------------------------------------------ */
 .container.prefix.noPrefixStyle > :nth-child(2) {
     margin-right: -12px;
     border-right-width: 0;

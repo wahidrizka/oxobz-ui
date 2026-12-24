@@ -30,6 +30,8 @@ import styles from './Tooltip.module.css';
  *   - focus alone does NOT open it (only with `sticky`); Enter or Space does
  *   - Escape closes it, and so does any scroll
  *   - the popup is rendered through Radix Portal into <body>
+ * Left out: the context that opens every tooltip at once, which nothing on the
+ * site switches on.
  */
 
 /* ------------------------------------------------------------------ */
@@ -109,6 +111,9 @@ export interface TooltipProps extends Omit<HTMLAttributes<HTMLElement>, 'tabInde
 
     /** Lets long text break and keeps its line breaks. */
     wrap?: boolean;
+
+    /** Places the box at this element instead of at the trigger. */
+    anchorRef?: RefObject<HTMLElement | null>;
 
     /** Measure the trigger's parent instead of the trigger. */
     useParentForBoundingRect?: boolean;
@@ -229,6 +234,7 @@ function Arrow({ side }: { side: Side }) {
  * passed" from "no ref at all", so it could not reproduce this.
  */
 function Tooltip({
+    anchorRef,
     as,
     boxAlign = 'auto',
     center = true,
@@ -271,7 +277,7 @@ function Tooltip({
 
     const [side, setSide] = useState<Side>(position === 'auto' ? 'top' : position);
     useEffect(() => {
-        if (position !== 'auto') setSide(position);
+        setSide(position === 'auto' ? 'top' : position);
     }, [position]);
 
     const [rect, setRect] = useState<TriggerRect>({
@@ -288,9 +294,9 @@ function Tooltip({
 
     const measure = useCallback(() => {
         const trigger = triggerRef.current;
-        if (!trigger) return;
         const target =
-            useParentForBoundingRect && trigger.parentElement ? trigger.parentElement : trigger;
+            anchorRef?.current ?? (useParentForBoundingRect ? trigger?.parentElement : trigger);
+        if (!target) return;
         const box = target.getBoundingClientRect();
         let { top, left } = box;
         let fromRight = document.documentElement.clientWidth - box.right;
@@ -306,7 +312,7 @@ function Tooltip({
             else if (fromRight < 100) setAlign('right');
             else setAlign('center');
         }
-    }, [useParentForBoundingRect, autoAlign, position]);
+    }, [anchorRef, useParentForBoundingRect, autoAlign, position]);
 
     const show = useCallback(
         (bit: number) => {
