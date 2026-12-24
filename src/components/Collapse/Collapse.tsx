@@ -207,9 +207,10 @@ export const Collapse = forwardRef<HTMLDivElement, CollapseProps>(
 
         // Measure content height, and again whenever the content grows or wraps differently
         useEffect(() => {
-            const inner = isExpanded ? contentRef.current?.firstElementChild : null;
+            const inner = isExpanded ? (contentRef.current?.firstElementChild as HTMLElement | null) : null;
             if (!inner) return;
-            const measure = () => setContentHeight(inner.scrollHeight);
+            // Not `scrollHeight`: the content is 60vh high at most and scrolls from there on.
+            const measure = () => setContentHeight(inner.offsetHeight);
             measure();
             if (typeof ResizeObserver === 'undefined') return;
             const observer = new ResizeObserver(measure);
