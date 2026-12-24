@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRef } from 'react';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { ThemeProvider } from '../../ThemeProvider';
+import { DisabledContext } from '../../utils/disabled-context';
 
 type ChangeListener = (e: MediaQueryListEvent) => void;
 
@@ -119,9 +121,28 @@ describe('ThemeSwitcher', () => {
         expect(screen.getByRole('radio', { name: 'light' })).not.toBeChecked();
     });
 
+    it('still shows the theme after a form around it was reset', () => {
+        render(
+            <form data-testid="form">
+                <ThemeProvider defaultTheme="light">
+                    <ThemeSwitcher />
+                </ThemeProvider>
+            </form>,
+        );
+        fireEvent.click(screen.getByRole('radio', { name: 'dark' }));
+        screen.getByTestId<HTMLFormElement>('form').reset();
+        expect(screen.getByRole('radio', { name: 'dark' })).toBeChecked();
+        expect(screen.getByRole('radio', { name: 'light' })).not.toBeChecked();
+    });
+
     it('keeps every radio a Tab stop of its own, like production', () => {
         renderSwitcher();
         screen.getAllByRole('radio').forEach((radio) => expect(radio).not.toHaveAttribute('name'));
+    });
+
+    it('keeps the hidden radios with it while focused, or the page jumps from inside a scrolled box', () => {
+        const css = readFileSync('src/components/ThemeSwitcher/ThemeSwitcher.module.css', 'utf8');
+        expect(css).toMatch(/\.fieldset:focus-within \{\s+position: relative/);
     });
 
     it('reports the picked theme', () => {
@@ -158,6 +179,15 @@ describe('ThemeSwitcher', () => {
         expect(screen.getByRole('radio', { name: 'system' })).toBeDisabled();
         expect(screen.getByRole('radio', { name: 'light' })).toBeDisabled();
         expect(screen.getByRole('radio', { name: 'dark' })).toBeDisabled();
+    });
+
+    it('is disabled inside a disabled Fieldset, which it is not on Geist', () => {
+        render(
+            <DisabledContext.Provider value>
+                <ThemeSwitcher />
+            </DisabledContext.Provider>,
+        );
+        screen.getAllByRole('radio').forEach((radio) => expect(radio).toBeDisabled());
     });
 
     it('applies the disabled label class to every option', () => {
@@ -226,14 +256,20 @@ describe('ThemeSwitcher', () => {
         expect(ThemeSwitcher.displayName).toBe('ThemeSwitcher');
     });
 
-    // ── Provider requirement ──
+    // ── Provider ──
 
-    it('throws when rendered outside a ThemeProvider', () => {
-        // Swallow the expected React error-boundary console output for this case.
-        const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-        expect(() => render(<ThemeSwitcher />)).toThrow(
-            'useTheme must be used within a ThemeProvider',
+    it('is disabled while the provider forces a theme', () => {
+        render(
+            <ThemeProvider defaultTheme="light" forcedTheme="dark">
+                <ThemeSwitcher />
+            </ThemeProvider>,
         );
-        spy.mockRestore();
+        screen.getAllByRole('radio').forEach((radio) => expect(radio).toBeDisabled());
+        expect(screen.getByRole('radio', { name: 'light' })).toBeChecked();
+    });
+
+    it('shows no choice outside a ThemeProvider, like production', () => {
+        render(<ThemeSwitcher />);
+        screen.getAllByRole('radio').forEach((radio) => expect(radio).not.toBeChecked());
     });
 });

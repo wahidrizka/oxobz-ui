@@ -10,6 +10,7 @@ import {
     SunSmall,
 } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { useDisabled } from '../../utils/disabled-context';
 import { useTheme, type Theme } from '../../ThemeProvider';
 import styles from './ThemeSwitcher.module.css';
 
@@ -37,9 +38,11 @@ const OPTIONS: ReadonlyArray<{ value: Theme; Icon: typeof Sun; SmallIcon: typeof
  * `name`: each one is its own Tab stop, and Space picks it.
  */
 const ThemeSwitcher = forwardRef<HTMLFieldSetElement, ThemeSwitcherProps>(
-    ({ small, disabled, onThemeSwitch, className, ...rest }, ref) => {
-        const { theme, setTheme } = useTheme();
+    ({ small, disabled: disabledProp, onThemeSwitch, className, ...rest }, ref) => {
+        const { theme, setTheme, forcedTheme } = useTheme();
         const id = useId();
+        // On Geist a disabled Fieldset leaves it on.
+        const disabled = useDisabled() || disabledProp || Boolean(forcedTheme);
 
         return (
             <fieldset
@@ -64,6 +67,10 @@ const ThemeSwitcher = forwardRef<HTMLFieldSetElement, ThemeSwitcherProps>(
                                 onChange={() => {
                                     setTheme(value);
                                     onThemeSwitch?.(value);
+                                }}
+                                // What a form that is reset goes back to.
+                                ref={(input) => {
+                                    if (input) input.defaultChecked = theme === value;
                                 }}
                                 type="radio"
                                 value={value}
