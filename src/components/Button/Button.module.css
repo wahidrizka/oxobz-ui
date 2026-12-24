@@ -35,6 +35,8 @@
 
 /* ---- Base (intersection of all 45 production buttons) ---- */
 .button {
+    /* What React Aria writes for its pressable elements: no zoom on a double tap. */
+    touch-action: pan-x pan-y pinch-zoom;
     margin: 0;
     padding: 0;
     /*
@@ -206,7 +208,7 @@
 
 /* tertiary: transparent, text takes the themed-bg fallback color */
 .tertiary {
-    background: transparent;
+    background-color: transparent;
     color: var(--themed-bg, var(--ds-gray-1000));
     --themed-border: transparent;
     --themed-hover-bg: var(--ds-gray-alpha-200);
@@ -228,7 +230,7 @@
      * 29 Agu 2026 di halaman live: tombol Tertiary yang nonaktif berlatar
      * rgba(0, 0, 0, 0). Catatan lama di sini menyebut gray-100 dan itu keliru.
      */
-    background: transparent;
+    background-color: transparent;
     opacity: 0.5;
     box-shadow: none;
 }
@@ -466,7 +468,7 @@
     margin: 0;
     padding: 0;
     border: 0 solid var(--ds-gray-200);
-    background: transparent;
+    background-color: transparent;
     color: inherit;
     font: inherit;
     cursor: pointer;
