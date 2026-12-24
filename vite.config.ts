@@ -97,20 +97,13 @@ export default defineConfig({
                 /^prism-react-renderer/,
                 // Primitive libraries mirroring Geist production (approved 19 Jul 2026)
                 /^react-aria/,
-                /^react-stately/,
-                /^@react-aria\//,
-                /^@react-stately\//,
-                /^@internationalized\//,
                 /^@radix-ui\//,
                 /^@base-ui\//,
                 'cmdk',
-                // Calendar parses and formats typed dates through Luxon, the
-                // same library the Geist bundle uses for it.
+                // Calendar reads typed periods with chrono-node and does its
+                // date maths with Luxon, like the Geist bundle.
+                'chrono-node',
                 'luxon',
-                // Kartu Feedback inline produksi adalah motion.div milik
-                // framer-motion, dengan variants dan transition yang dibaca
-                // langsung dari bundel Geist (30 Agu 2026).
-                'framer-motion',
             ],
             output: {
                 preserveModules: true,

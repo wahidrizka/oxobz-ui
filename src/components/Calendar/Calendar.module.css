@@ -1,762 +1,215 @@
 /**
- * Calendar — CSS Module (the "chrome" around the CalendarGrid panel).
+ * Calendar: CSS Module for everything around the month grid, which has its own
+ * file (CalendarGrid.module.css).
  *
- * Renamed from CalendarPopover.module.css when the public component became
- * `Calendar` (chrome) and the grid moved to CalendarGrid.tsx / .module.css.
- *
- * Production sources:
- * - _nextstatic/component-inspect-element/calendar-open.html
- *   geistcn OPEN-popover snapshots — primary source for this pass:
- *   - Popover dialog: `width: min(280px, avail)`, rounded-12, shadow-menu,
- *     inner `--padding: 12px`.
- *   - Section order: the DOM writes the inputs header FIRST, then the grid,
- *     but wraps both in `flex-col group-data-[side='bottom']:flex-col-reverse`
- *     — when the popover opens BELOW the trigger (our only side) the column
- *     is reversed, so the grid renders on top and the inputs header sits at
- *     the bottom with `mt-3 pt-2.5 border-t border-gray-100` (full-bleed).
- *   - Inputs: groups spaced 8px (`space-y-2`), label 13px gray-900 capitalize
- *     in an `mb-1` wrapper; each row is `flex gap-2` with the date input
- *     `w-full` and the time input `w-36` (144px); inputs are h-8 (32px).
- *   - Apply: full-width small secondary button; its Enter hint is
- *     `absolute top-2.5 ml-2 text-xs` anchored to the button box.
- *   - Timezone row: `mt-1 flex justify-center` (+ `pl-4` only in the select
- *     variant); the built-in select is the `geist-ghost` preset
- *     (`--themed-border: transparent` → no ring until hover), 14px text
- *     forced to gray-800, h-8, chevron suffix at right-3. Pinned variant is
- *     a bare `text-xs text-gray-800` span (no pl-4).
- *   - Preset combobox: a real text input, `w-[var(--width)]`,
- *     `h-(--ds-size-small)` (32px in EVERY size), `px-[34px]` (8px when
- *     compact — no prefix icon there), 14px `text-gray-700`, rounded-5,
- *     ring `0 0 0 1px gray-400`; clock prefix icon absolute top/left 9px.
- *   - Preset dropdown: a two-column `role="dialog"` grid —
- *     `width: calc(trigger-width * 2 + 2px)`, `min-width: 370px`,
- *     rounded-8, shadow-menu; left column p-2 + border-r gray-alpha-400 with
- *     36px listbox rows (`aria-selected: bg-gray-alpha-300`); right column
- *     `p-4 pr-[30px]` with "Type relative/fixed times" captions
- *     (text-copy-14 gray-900, second caption margin-top 16px) and chip
- *     buttons: 13px mono, bg accents-2, h-5 (20px), px-1.5 (6px),
- *     rounded-4, hover hsl(0,0%,87%) (dark: hsl(0,0%,30%)).
- * - _nextstatic/chunks/1c419a75d7e589ae.css
- *   Module calendar-module__lCNR3G — trigger/.hasSelect/.compact/.stacked
- *   layout classes and the clear button.
- * - _nextstatic/chunks/20v_289ahbeyd.css, 3qv8jvk0udmxc.css
- *   Tailwind scale + `geist-ghost` preset (`--themed-fg: var(--accents-5);
- *   --themed-bg: transparent; --themed-border: transparent`) + fadeOut
- *   keyframes for the dialog (same motion tokens as Menu).
- *
- * Legacy geist tokens absent from oxobz are inlined at their production
- * value: --geist-radius 6px, --ds-size-small 32px, --ds-size-medium 40px,
- * --ds-control-decoration-size 16px. Dark theme needs no override except the
- * chip hover (explicit hsl pair in production).
+ * Production source, read 24 Dec 2026: live chunk 41k8893xqoz_4.js (trigger,
+ * preset box, inputs), 2fv688li19_nt.js (Select, for the timezone) and
+ * 0o4dyfccz0vlc.js (the drawer form of the Modal). Production writes Tailwind
+ * classes; the values here are what they compile to in the live stylesheets.
  */
 
-/* ---- Pembungkus terluar ----
- * Di produksi elemen ini polos: `display: block`, tanpa kelas apa pun, hanya
- * membawa data-geist-calendar, data-version, dan style `--width` + `width:auto`.
- * Gaya `relative inline-flex` justru milik div di dalam Skeleton (lihat
- * .calendarRoot), bukan milik pembungkus ini. */
+/* ------------------------------------------------------------------ */
+/*  Root                                                               */
+/* ------------------------------------------------------------------ */
+
 .calendar {
-    display: block;
+    --width: var(--calendar-width);
 }
 
-/* Div `group/calendar relative inline-flex` milik produksi: pembungkus langsung
- * tombol pemicu, di dalam Skeleton. */
-.calendarRoot {
-    position: relative;
-    display: inline-flex;
+/* With presets the box and the trigger share one edge, and it is drawn here. */
+.joined {
+    width: fit-content;
+    border-radius: 5px;
+    box-shadow: 0 0 0 1px var(--ds-gray-alpha-400);
 }
 
-/* Preset combobox + trigger share a flex row (items-center on every
-   evidenced hasSelect wrapper). */
-.hasSelect {
+@media (hover: hover) {
+    .joined:hover {
+        box-shadow: 0 0 0 1px var(--ds-gray-alpha-500);
+    }
+}
+
+.joined.compact {
     display: flex;
     align-items: center;
 }
 
-/* Compact: button + combobox on one row, button rounded-left, combobox rounded-right. */
-.compact {
-    align-items: center;
-}
-
-/*
- * Radius tombol pemicu saat menempel ke combobox.
- *
- * Sisi yang menempel disikukan, dan sisi luarnya memakai 5px, BUKAN 6px milik
- * tombol yang berdiri sendiri. Ketiganya diukur dari halaman live:
- *   compact       -> 5px 0 0 5px   (tombol di kiri, combobox di kanan)
- *   presets saja  -> 0 5px 5px 0   (combobox di kiri, tombol di kanan)
- *   stacked       -> 0 0 5px 5px   (combobox di atas, tombol di bawah)
- * Tombol tanpa preset tetap 6px penuh, dan itu sudah benar.
- */
-.compact .trigger {
-    border-radius: 5px 0 0 5px;
-}
-
-.hasSelect:not(.compact):not(.stacked) .trigger {
-    border-radius: 0 5px 5px 0;
-}
-
-.stacked .trigger {
-    border-radius: 0 0 5px 5px;
-}
-
-/*
- * Stacked: combobox di atas, tombol pemicu di bawah.
- *
- * Tingginya DIKUNCI ke satu tinggi kontrol, persis seperti produksi yang
- * menempelkan kelas `h-(--ds-size-medium)` pada pembungkus kolomnya. Akibatnya
- * tombol pemicu memang sengaja menjorok keluar kotak, dan ruang yang dipesan di
- * halaman hanya setinggi satu kontrol. Tanpa penguncian ini setiap kalender
- * stacked memakan 36px lebih tinggi (32px untuk ukuran small), dan halaman
- * Calendar jadi 140px lebih panjang daripada aslinya.
- */
-.stacked {
-    flex-direction: column;
-    display: inline-flex;
-    /* Kolom stacked TIDAK memusatkan anaknya. `.hasSelect` memasang
-       align-items:center untuk tata letak baris; di stacked produksi memakai
-       nilai bawaan (normal), jadi dikembalikan di sini. */
-    align-items: normal;
-    /* No fixed height. Until Sep 2026 production locked this column to one
-       control height and let the trigger overflow it; measured 10 Nov 2026 the
-       class list is just `inline-flex flex-col` and the column is as tall as
-       its two rows (72px medium, 64px small). */
-}
-
-/* ---- Trigger button (reuses <Button variant="secondary">) ---- */
-.trigger {
-    display: flex;
-    justify-content: space-between;
-    text-align: left;
-    font-weight: 400;
-    width: var(--width, 250px);
-    /*
-     * Pemicu Calendar mempersempit transisi tombol menjadi box-shadow saja.
-     * Terukur di halaman live: tombol biasa `0.15s cubic-bezier(.4,0,.2,1)`
-     * untuk semua properti, pemicu Calendar `box-shadow 0.15s` dengan lengkung
-     * yang sama.
-     */
-    transition: box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-    /* text-gray-1000! when a range is committed (see .triggerPlaceholder). */
-    color: var(--ds-gray-1000);
-}
-
-/*
- * Minimized trigger (compact layout while the preset box is expanded).
- * Production: width = the control size, `justify-content: center`, and
- *   !px-0 [&>span:first-child]:mr-0 [&>span:nth-of-type(2)]:hidden
- * so only the calendar icon is left.
- */
-.trigger.triggerMinimized {
-    justify-content: center;
-    /* The Button `width` prop lands as min-width + max-width in production,
-       never as `width` itself. */
-    min-width: var(--ds-size-medium);
-    max-width: var(--ds-size-medium);
-    padding-inline: 0 !important;
-}
-
-.calendar.sizeSmall .trigger.triggerMinimized {
-    min-width: var(--ds-size-small);
-    max-width: var(--ds-size-small);
-}
-
-.trigger.triggerMinimized > span:first-child {
-    margin-right: 0;
-}
-
-.trigger.triggerMinimized > span:nth-of-type(2) {
-    display: none;
-}
-
-/* No range yet: production swaps text-gray-1000! for text-gray-700!. */
-.triggerPlaceholder {
-    color: var(--ds-gray-700);
-}
-
-/*
- * Hover pemicu = gaya INPUT, bukan gaya tombol secondary. Produksi hanya
- * menggelapkan garis tepi (gray-400 -> gray-500), latar tetap putih dan warna
- * teks tetap seperti dasarnya. Tanpa override ini, hover Button secondary
- * (bg gray-100, teks gray-1000, ring gray-alpha-200) yang menang karena
- * selektornya lebih kuat, jadi dipakai !important seperti produksi.
- */
-.trigger[data-hover] {
-    background: var(--ds-background-100) !important;
-    box-shadow: 0 0 0 1px var(--ds-gray-500) !important;
-}
-
-/* `hover:z-1`: tombol tanggal naik satu lapis saat kursor di atasnya, supaya
-   cincinnya tidak tertutup kotak preset di sebelahnya (terukur di 16 tombol
-   halaman live, 10 Nov 2026). */
-@media (hover: hover) {
-    .trigger:hover {
-        z-index: 1;
-    }
-}
-
-/* Di layar lebar cincin gray-500 itu milik pembungkusnya: produksi menulis
-   `group-hover/calendar:shadow-[0_0_0_1px_var(--ds-gray-500)]`, jadi cincin
-   juga menyala saat kursor ada di tombol hapus (terukur 10 Nov 2026). */
-@media (hover: hover) {
-    .calendarRoot:hover .trigger:not(:disabled) {
-        box-shadow: 0 0 0 1px var(--ds-gray-500);
-    }
-}
-
-/* Placeholder tetap gray-700 saat hover (override teks gray-1000 secondary). */
-.triggerPlaceholder[data-hover] {
-    color: var(--ds-gray-700) !important;
-}
-
-/* Saat popover terbuka, produksi menaikkan z-index pemicu ke 1. */
-.trigger[data-state='open'] {
-    z-index: 1;
-}
-
-/* Tombol sr-only pertama popover: produksi memberi cursor pointer (bukan
-   default) meski tak terlihat. Kelas tambahan; presence class tetap cocok. */
-.srOnlyButton {
-    cursor: pointer;
-}
-
-/*
- * Pemicu ukuran small mendapat min-height sebesar tingginya. Terukur di
- * produksi: HANYA pemicu small yang membawa gaya inline
- * `min-height:var(--ds-size-small)` (yang medium tidak, min-height-nya auto).
- */
-.calendar.sizeSmall .trigger {
-    min-height: var(--ds-size-small, 32px);
-}
-
-.triggerIcon {
-    color: var(--ds-gray-700);
-    /*
-     * Produksi menempelkan `-mt-px` HANYA pada ikon pemicu Calendar. Dari 67
-     * svg di halamannya, cuma 16 ikon pemicu ini yang punya margin atas -1px,
-     * dan tidak satu pun ikon di halaman Button memilikinya.
-     */
-    margin-top: -1px;
-}
-
-/*
- * Teks pemicu mengisi sisa ruang, bukan menyusut selebar tulisannya.
- *
- * Produksi menempelkan `[&>span]:nth-[2]:w-full` pada tombol pemicu, yaitu
- * span kedua diberi lebar penuh. Tanpa ini `justify-content: space-between`
- * mendorong tulisannya ke tepi kanan, padahal di produksi ia rata kiri tepat
- * setelah ikon. Kelas itu TIDAK ada pada tombol biasa, jadi aturannya memang
- * milik Calendar, bukan milik Button.
- */
-.trigger > span:nth-child(2) {
+/* `width="100%"` */
+.fullWidth {
     width: 100%;
 }
 
-.calendar[data-disabled='true'] .trigger {
-    cursor: not-allowed;
-    color: var(--ds-gray-700);
+/* In a compact row of that width the wide part takes what the other leaves. */
+.fill {
+    flex: 1;
+    min-width: 0;
 }
 
-/* ---- Preset combobox (real text input + clock prefix + chevron suffix) ----
-   Height follows the calendar size: h-(--ds-size-medium) everywhere except the
-   Sizes small group's h-(--ds-size-small). --ds-size-medium = 36px (verified
-   live 2026-07-21; an older local chunk had 40px — stale). */
-/*
- * Elemen `cmdk-root` milik cmdk. Di produksi ia `relative flex` selebar
- * kontrol, dan di dalamnya ada label tersembunyi plus pembungkus di bawah ini.
- */
-.comboboxRoot {
-    position: relative;
-    display: flex;
+.rigid {
+    flex-shrink: 0;
 }
 
-/*
- * Pembungkus ini BLOCK, bukan flex. Terukur di produksi: induk langsung input
- * ber-display block. Bedanya nyata, karena anak sebuah flex container dipaksa
- * jadi block oleh CSS, sehingga `display: inline-block` pada input tidak akan
- * pernah berlaku selama pembungkusnya flex.
- */
-.comboboxWrapper {
-    position: relative;
-    display: block;
-    height: var(--ds-size-medium);
+.shrinkable {
+    min-width: 0;
 }
 
-.calendar.sizeSmall .comboboxWrapper {
-    height: var(--ds-size-small);
+.stacked,
+.beside {
+    display: inline-flex;
+    flex-direction: column;
 }
 
-.comboboxInput {
-    position: relative;
-    width: var(--width, 250px);
-    height: var(--ds-size-medium);
-    /*
-     * Production class list (source read 10 Nov 2026): `px-9` plus `pr-9`,
-     * so 36px on both sides at medium. The right padding is back: the chevron
-     * now has its own room instead of sitting on top of the text. Only the
-     * minimized compact box zeroes it again, with an inline style.
-     * `truncate` is part of the same list.
-     */
-    padding: 0 36px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    /*
-     * Lebar garis tepi 0, tapi gaya dan warnanya tetap ditulis supaya sama
-     * persis dengan produksi (`solid` + gray-400). Tidak terlihat di layar,
-     * hanya membuat perbandingan gaya benar-benar nol beda.
-     */
-    border: 0 solid var(--ds-gray-200);
-    border-radius: 5px;
-    display: inline-block;
-    /* Only the STYLE is switched off, as `outline-none` does. The shorthand
-       `outline: none` would also reset width and colour, and on a focused
-       input those two still read as the browser's own focus values (1px,
-       focus-ring colour) in production. */
-    outline-style: none;
-    background: var(--ds-background-100);
-    background-clip: padding-box;
-    box-shadow: 0 0 0 1px var(--ds-gray-400);
-    /* Production keeps the input text gray-700 even with a value
-       (text-[var(--ds-gray-700)] on the element itself). */
-    color: var(--ds-gray-700);
-    font-family: var(--font-sans, inherit);
-    font-size: 14px;
-    font-weight: 400;
-    /* `text-left` sits in the base class list, so every variant gets it,
-       compact included. */
-    text-align: left;
-    /* Kursor teks saat diam (ini input teks sungguhan), berubah jadi pointer
-       hanya saat hover. Terukur di produksi: cursor=text (diam), class
-       `hover:cursor-pointer`. */
-    cursor: text;
-    white-space: nowrap;
-    transition: box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+@media (min-width: 601px) {
+    .beside {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+    }
 }
 
-/* small: `px-[34px]` (while no range is picked) plus `pr-[34px]`. */
-.calendar.sizeSmall .comboboxInput {
-    height: 32px;
-    padding: 0 34px;
-}
-
-/* small WITH a range picked: production drops `px-[34px]` (its condition is
-   `!value`), so the left side falls back to the base `px-9`. The right side
-   stays 34px through `pr-[34px]`. */
-.calendar.sizeSmall .comboboxInput.comboboxHasRange {
-    padding-left: 36px;
-}
-
-.comboboxInput::placeholder {
-    color: var(--ds-gray-700);
-}
-
-/*
- * Begitu sebuah preset terpilih, teksnya berubah dari abu-abu placeholder ke
- * gray-1000. Terukur di seksi "Presets with default value": rgb(23, 23, 23),
- * sedangkan combobox kosong di seksi lain tetap rgb(143, 143, 143).
- */
-.comboboxInputFilled {
-    color: var(--ds-gray-1000);
-}
-
-.comboboxInput:hover:not(:disabled) {
-    /* background-color, not the shorthand: `hover:!bg-[…]` leaves
-       background-clip at padding-box. */
-    background-color: var(--ds-gray-100);
-    box-shadow: 0 0 0 1px var(--ds-gray-500);
-    cursor: pointer;
-    z-index: 10;
-}
-
-/*
- * Focus wins over hover (Tailwind emits focus: after hover:), so the selector
- * carries the same weight as the hover rule and comes after it.
- * A focused box also reads gray-1000: production adds
- * `text-[var(--ds-gray-1000)]` while the input has focus.
- */
-.comboboxInput:focus:not(:disabled) {
-    box-shadow:
-        0 0 0 1px var(--ds-gray-600),
-        0px 0px 0px 4px rgba(0, 0, 0, 0.16);
-    color: var(--ds-gray-1000);
-    z-index: 10;
-}
-
-:global(.dark-theme) .comboboxInput:focus:not(:disabled) {
-    box-shadow:
-        0 0 0 1px var(--ds-gray-600),
-        0px 0px 0px 4px rgba(255, 255, 255, 0.24);
-}
-
-/* Compact: combobox is the right-hand element (button renders first), so
-   round only its right side. pl-2 (8px): production renders NO prefix icon
-   in this layout (chevron suffix only). */
-.compact .comboboxInput {
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
-    padding-left: 8px;
-    /*
-     * The minimized look (a box as wide as the row is tall, transparent text,
-     * no right padding) is NOT here: production sets those three with an inline
-     * style on the input, and only while the box is minimized. See Calendar.tsx.
-     */
-}
-
-/*
- * Bobot selektornya sengaja dinaikkan. Aturan `.calendar.sizeSmall
- * .comboboxInput` memakai shorthand `padding` dan bobotnya lebih tinggi
- * daripada `.compact .comboboxInput`, sehingga padding 34px sempat menang dan
- * menahan lebar kotak di 34px meski lebarnya sudah disetel 32px.
- */
-.calendar.compact.sizeSmall .comboboxInput {
-    padding-left: 8px;
-}
-
-/*
- * Preset tanpa compact dan tanpa stacked: combobox di kiri, tombol di kanan,
- * jadi hanya sisi kirinya yang membulat. Terukur `5px 0 0 5px` di produksi.
- */
-.hasSelect:not(.compact):not(.stacked) .comboboxInput {
-    border-radius: 5px 0 0 5px;
-}
-
-/* Stacked: combobox on top, square its bottom edge against the button. */
-.stacked .comboboxInput {
-    border-bottom-right-radius: 0;
-    border-bottom-left-radius: 0;
-}
-
-/* Stacked and not compact: `pl-[39px]` at medium, `pl-[35px]` at small. The
-   selectors carry enough classes to win over the size and range rules above. */
-.calendar.stacked:not(.compact) .comboboxInput.comboboxInput {
-    padding-left: 39px;
-}
-
-.calendar.stacked.sizeSmall:not(.compact) .comboboxInput.comboboxInput {
-    padding-left: 35px;
-}
-
-/* At 600px and below production swaps the left padding with
-   `[@media(max-width:600px)]:pl-*`:
-     compact:      medium 12px (pl-3), small 34px
-     not compact:  medium 39px,        small 35px */
+/* Anything but compact fills a phone's width. */
 @media (max-width: 600px) {
-    .calendar .comboboxInput.comboboxInput.comboboxInput {
-        padding-left: 39px;
-    }
-
-    .calendar.sizeSmall .comboboxInput.comboboxInput.comboboxInput {
-        padding-left: 35px;
-    }
-
-    .calendar.compact .comboboxInput.comboboxInput.comboboxInput {
-        padding-left: 12px;
-    }
-
-    .calendar.compact.sizeSmall .comboboxInput.comboboxInput.comboboxInput {
-        padding-left: 34px;
+    .fluid:not(.standalone) {
+        --width: 100%;
+        width: 100%;
     }
 }
 
-/* Clock prefix icon — medium: top-[11px] left-[13px]; small: top/left 9px
-   (per-instance evidence across both Sizes groups).
-   inline-flex: collapse the span to the svg box — without it the inline svg
-   sits on the text baseline inside the span's 21px line box and drifts off
-   its offset (production relies on Tailwind preflight's svg{display:block}). */
-/* Kelas ini menempel LANGSUNG pada svg, bukan pada pembungkus. */
-.comboboxInputPrefix {
-    position: absolute;
-    top: 11px;
-    left: 13px;
-    z-index: 10;
-    /* svg beratribut 16, dikecilkan ke 14px (--ds-control-decoration-size)
-       lewat CSS, sama seperti produksi. */
-    width: 14px;
-    height: 14px;
-    pointer-events: none;
-    color: var(--ds-gray-700);
-}
+/* ------------------------------------------------------------------ */
+/*  Trigger: a secondary Button                                        */
+/* ------------------------------------------------------------------ */
 
-.calendar.sizeSmall .comboboxInputPrefix {
-    top: 9px;
-    left: 9px;
-}
-
-/* Minimized compact box, medium: `right-[11px]` instead of `right-3`. The
-   small size keeps its own 9px through the rule below. */
-.comboboxMinimized .comboboxInputSuffix {
-    right: 11px;
-}
-
-.calendar.sizeSmall .comboboxInputSuffix {
-    right: 9px;
-}
-
-/* Chevron suffix — same inline-flex reason as the prefix: keeps the svg
-   exactly centered by top-50%/translateY(-50%) in both the closed (down)
-   and open (rotated up) states. */
-.comboboxInputSuffix {
-    position: absolute;
-    top: 50%;
-    right: 12px;
-    z-index: 10;
-    /* svg beratribut 16, dikecilkan ke 14px lewat CSS, sama seperti produksi. */
-    width: 14px;
-    height: 14px;
-    pointer-events: none;
-    color: var(--ds-gray-700);
-    /*
-     * Properti `translate` dan `rotate` yang berdiri sendiri, BUKAN `transform`.
-     * Itu yang dipakai Tailwind v4 di produksi, dan hasilnya `transform` tetap
-     * bernilai `none` di sana. Dipakai supaya nilai terhitungnya sama persis.
-     */
-    translate: 0 -50%;
-    /*
-     * Utilitas `transition` polos milik Tailwind v4, disalin utuh: 23 properti,
-     * bukan sekadar warna. Daftar ini dibaca dari nilai terhitung di halaman
-     * live, bukan dikira-kira.
-     */
-    /* Longhand terpisah, seperti produksi: satu durasi dan satu
-       lengkung waktu untuk seluruh daftar properti. Bentuk shorthand
-       berdaftar membuat tiap longhand terhitung berisi sepuluh nilai,
-       dan itu terbaca beda di setiap elemen. */
-    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;
+/* The attribute lifts these rules over the Button's own, whatever the load order. */
+.trigger[data-oxobz-button] {
+    justify-content: space-between;
+    width: var(--width);
+    color: var(--ds-gray-700) !important;
+    font-weight: 400;
+    text-align: left;
+    transition-property: box-shadow;
     transition-duration: 0.15s;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/*
- * Garis 1px di tepi kanan combobox: menempel pada kotak input dengan sisi -1px
- * di atas, kanan, dan bawah, jadi tingginya selalu 2px lebih dari input.
- */
-.comboboxDivider {
-    position: absolute;
-    top: -1px;
-    right: -1px;
-    bottom: -1px;
-    z-index: 1;
-    width: 1px;
-    background: var(--ds-gray-900);
-    opacity: 0;
-    transition: opacity 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+.triggerFilled.triggerFilled[data-oxobz-button] {
+    color: var(--ds-gray-1000) !important;
 }
 
-/*
- * Di tata letak compact combobox ada di KANAN (tombol di kiri), jadi garisnya
- * pindah ke tepi KIRI combobox (di antara tombol dan combobox). Terukur di
- * produksi: `left:1px; right:auto` (bukan right:-1px milik tata letak biasa).
- */
-.compact .comboboxDivider {
-    left: 1px;
-    right: auto;
+.small .trigger[data-oxobz-button] {
+    min-height: var(--ds-size-small);
 }
 
-/* `peer-focus/comboboxInput:rotate-180`: the chevron flips while the INPUT
-   has focus, which is not the same as the list being open. */
-.comboboxInput:focus ~ .comboboxInputSuffix {
-    rotate: 180deg;
-}
-
-/* ---- Preset dropdown (Radix Popover content, portaled to <body>) ----
- * Production (source read 10 Nov 2026):
- *   grid bg-[var(--ds-background-100)] rounded-[8px]
- *   shadow-[var(--ds-shadow-menu)] overflow-hidden absolute left-0
- *   z-[99999999] data-[state='closed']:animate-fadeOutPopover
- *   grid-cols-2 (with typing hints) or grid-cols-1 (compact)
- * Width and min-width are inline styles there, set from Calendar.tsx. */
-.comboboxPopover {
-    position: absolute;
-    left: 0;
-    z-index: 99999999;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: hidden;
-    border-radius: 8px;
-    background-color: var(--ds-background-100);
-    box-shadow: var(--ds-shadow-menu);
-}
-
-.comboboxPopoverSingle {
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-}
-
-/* --animate-fadeOutPopover: fadeOut <popover timing> <popover duration> */
-.comboboxPopover[data-state='closed'] {
-    animation: calendarPresetFadeOut var(--ds-motion-popover-timing) var(--ds-motion-popover-duration);
-}
-
-@keyframes calendarPresetFadeOut {
-    0% {
-        opacity: 1;
-    }
-
-    to {
-        opacity: 0;
-    }
-}
-
-/* Left column: `p-2`, plus `border-r border-[var(--ds-gray-alpha-400)]` when
-   the hints column is shown. The colour class paints all four sides and only
-   the right one gets a width. */
-.suggestionsPane {
-    padding: 8px;
-}
-
-.suggestionsPaneBordered {
-    border: 0 solid var(--ds-gray-alpha-400);
-    border-right-width: 1px;
-}
-
-/* cmdk list: `max-md:p-2! max-sm:min-h-[256px]` */
-@media (width < 48rem) {
-    .suggestions {
-        padding: 8px !important;
-    }
-}
-
-@media (width < 40rem) {
-    .suggestions {
-        min-height: 256px;
-    }
-}
-
-/* cmdk item: max-sm:h-12 max-sm:text-[16px] h-9 text-[14px] px-2 rounded-[5px]
-   flex scroll-m-2 cursor-pointer items-center overflow-hidden font-normal
-   text-[var(--ds-gray-1000)] aria-selected:bg-[var(--ds-gray-alpha-300)].
-   There is no hover rule: cmdk marks the item under the pointer as selected. */
-.comboboxItem {
-    display: flex;
-    align-items: center;
-    height: 36px;
-    padding-inline: 8px;
-    border-radius: 5px;
-    scroll-margin: 8px;
-    overflow: hidden;
-    color: var(--ds-gray-1000);
-    font-size: 14px;
-    font-weight: 400;
-    cursor: pointer;
-}
-
-@media (width < 40rem) {
-    .comboboxItem {
-        height: 48px;
-        font-size: 16px;
-    }
-}
-
-.comboboxItem[aria-selected='true'] {
-    background-color: var(--ds-gray-alpha-300);
-}
-
-/* The fallback item that carries the typed text when no preset matches:
-   h-9 text-sm px-2 rounded-[var(--geist-radius)] flex scroll-m-2
-   cursor-pointer items-center overflow-hidden font-normal text-gray-1000
-   [&[aria-selected='true']]:bg-gray-300 */
-.comboboxItemTyped {
-    display: flex;
-    align-items: center;
-    height: 36px;
-    padding-inline: 8px;
-    border-radius: var(--oxobz-radius);
-    scroll-margin: 8px;
-    overflow: hidden;
-    color: var(--ds-gray-1000);
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 400;
-    cursor: pointer;
-}
-
-.comboboxItemTyped[aria-selected='true'] {
-    background-color: var(--ds-gray-300);
-}
-
-/* flex w-full min-w-0 items-center justify-between gap-1 */
-.comboboxItemRow {
-    display: flex;
+/* The label takes the room that is left, instead of drifting to the right edge. */
+.trigger > span:nth-child(2) {
     width: 100%;
-    min-width: 0;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
 }
 
-/* min-w-0 flex-1 truncate */
-.comboboxItemText {
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+.triggerIcon {
+    margin-top: -1px;
 }
 
-/* flex-none text-gray-900 (holds the lock icon of a locked preset) */
-.comboboxItemAside {
-    flex: none;
-    color: var(--ds-gray-900);
+/* Hovering darkens the ring and nothing else. On a phone the trigger keeps the
+   Button's own hover background. */
+.triggerGroup > .trigger[data-oxobz-button][data-hover]:not(:disabled) {
+    background-color: var(--ds-background-100) !important;
 }
 
-/* Right column — "Type relative/fixed times" hint panel (p-4 pr-[30px]). */
-.hintPanel {
-    padding: 16px 30px 16px 16px;
+@media (hover: hover) {
+    .trigger[data-oxobz-button]:hover {
+        z-index: 1;
+    }
+
+    /* The clear button lies over the trigger, so the pair is watched together. */
+    :where(.calendar:not(.joined)) .trigger[data-oxobz-button]:where(:hover, .triggerGroup:hover > *):where(:not(:disabled)) {
+        box-shadow: 0 0 0 1px var(--ds-gray-alpha-500);
+    }
 }
 
-/* text-copy-14: Geist Sans 14px / 20px line-height, gray-900. The second
-   title gets its 16px top margin from an inline style, as in production. */
-.hintTitle {
-    margin: 0;
-    color: var(--ds-gray-900);
-    font-family: var(--font-geist-sans);
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 400;
+/* ---- Joined to the preset box: a line on the shared side, no ring ---- */
+.joined .trigger[data-oxobz-button] {
+    border-color: var(--ds-gray-alpha-400);
+    background-clip: padding-box !important;
 }
 
-.hintChips {
-    display: flex;
-    flex-wrap: wrap;
-    margin-top: 8px;
-    gap: 4px;
+:where(.joined) .trigger[data-oxobz-button]:where(:not(:disabled)) {
+    box-shadow: none;
 }
 
-.hintChip {
+@media (hover: hover) {
+    .joined:hover .trigger[data-oxobz-button] {
+        border-color: var(--ds-gray-alpha-500);
+    }
+}
+
+.joined.compact .trigger[data-oxobz-button] {
+    padding-right: calc(var(--x-padding) - 1px);
+    border-right-width: 1px;
+    border-radius: 5px 0 0 5px;
+}
+
+.stacked .trigger[data-oxobz-button],
+.beside .trigger[data-oxobz-button] {
+    padding-bottom: 1px;
+    border-top-width: 1px;
+    border-radius: 0 0 5px 5px;
+}
+
+@media (min-width: 601px) {
+    .beside .trigger[data-oxobz-button] {
+        padding-bottom: 0;
+        padding-left: calc(var(--x-padding) - 1px);
+        border-top-width: 0;
+        border-left-width: 1px;
+        border-radius: 0 5px 5px 0;
+    }
+}
+
+/* ---- Compact while the preset box is the wide one: only the icon is left ---- */
+.joined.compact .triggerMinimized[data-oxobz-button] {
+    justify-content: center;
+    min-width: var(--ds-size-medium);
+    max-width: var(--ds-size-medium);
+    padding-right: 0;
+    padding-left: 1px;
+}
+
+.joined.compact.small .triggerMinimized[data-oxobz-button] {
+    min-width: var(--ds-size-small);
+    max-width: var(--ds-size-small);
+}
+
+.triggerMinimized[data-oxobz-button] > span:first-child {
+    margin-right: 0;
+}
+
+.triggerMinimized[data-oxobz-button] > span:nth-child(2) {
+    display: none;
+}
+
+/* ---- Focus and disabled come last, they win over everything above ---- */
+.trigger[data-oxobz-button]:focus {
+    z-index: 10;
+    box-shadow: var(--ds-focus-border);
+}
+
+/* Focus from the keyboard: over the Button's own ring as well. */
+.trigger[data-oxobz-button][data-focus] {
+    box-shadow: var(--ds-focus-border) !important;
+    transition-property: none;
+}
+
+/* Over the inline value that Calendar.tsx sets. */
+.trigger[data-oxobz-button]:disabled {
+    --themed-border: var(--ds-gray-400) !important;
+}
+
+/* ---- Clear button ---- */
+.triggerGroup {
+    position: relative;
     display: inline-flex;
-    align-items: center;
-    height: 20px;
-    padding: 0 6px;
-    /* `border-none` only switches the style off. Width is already 0 and the
-       colour stays the page default (gray-200); the shorthand `border: none`
-       would reset the colour to the text colour. */
-    border: 0 none var(--ds-gray-200);
-    border-radius: 4px;
-    background: var(--accents-2);
-    color: var(--ds-gray-1000);
-    /* No font-family. The production class is `font-[var(--font-mono)]`, which
-       Tailwind reads as a font-WEIGHT, so the chips keep the inherited Geist
-       Sans (measured on the live page, 10 Nov 2026). */
-    font-size: 13px;
-    cursor: pointer;
+    width: 100%;
 }
 
-.hintChip:hover {
-    background: hsl(0, 0%, 87%);
-}
-
-:global(.dark-theme) .hintChip:hover {
-    background: hsl(0, 0%, 30%);
-}
-
-.hintChip:focus-visible {
-    outline: 2px solid var(--ds-gray-700);
-}
-
-/* ---- Clear button (calendar-module __clearButton) ---- */
-/* Tombol hapus. Kelas produksi (sumber bundel live, 10 Nov 2026):
-   transition-colors text-gray-700! group-hover/calendar:text-gray-1000!
-   right-[2px] absolute top-1/2 z-25 flex -translate-x-1/2 -translate-y-1/2
-   cursor-pointer border-none bg-none p-[1.5px], dan -right-[2px] untuk small.
-   Ikonnya size-(--ds-control-decoration-size). */
 .clearButton {
     position: absolute;
     top: 50%;
@@ -775,139 +228,560 @@
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+.small .clearButton {
+    right: -2px;
+}
+
 @media (hover: hover) {
-    .calendarRoot:hover .clearButton {
+    .triggerGroup:hover > .clearButton {
         color: var(--ds-gray-1000) !important;
     }
 }
 
-.clearButtonSmall {
-    right: -2px;
-}
-
-.clearIcon {
+.icon {
     width: var(--ds-control-decoration-size);
     height: var(--ds-control-decoration-size);
 }
 
-/* ---- Popover (role="dialog") ---- */
-/*
- * Pemosisian kini urusan Radix (pembungkus popper-nya yang menempatkan
- * elemen ini), jadi position/top/left dilepas dari sini. z-index mengikuti
- * nilai produksi: 30, bukan 99999999.
- */
+/* ------------------------------------------------------------------ */
+/*  Preset box                                                         */
+/* ------------------------------------------------------------------ */
+
+.combobox {
+    position: relative;
+    display: flex;
+    height: var(--ds-size-medium);
+}
+
+.small .combobox {
+    height: var(--ds-size-small);
+}
+
+.fluid .combobox {
+    width: var(--width);
+}
+
+.comboboxAnchor {
+    position: relative;
+}
+
+.fluid .comboboxAnchor,
+.fill .comboboxAnchor {
+    width: 100%;
+}
+
+/* The box itself: an input, or on a phone a button. */
+.comboboxInput,
+.comboboxButton {
+    position: relative;
+    width: var(--width);
+    height: var(--ds-size-medium);
+    overflow: hidden;
+    border: 0 solid var(--ds-gray-200);
+    border-radius: 5px 5px 0 0;
+    outline-style: none;
+    background: var(--ds-background-100);
+    background-clip: padding-box;
+    color: var(--ds-gray-700);
+    font-size: 14px;
+    font-weight: 400;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition-duration: 0.15s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.comboboxInput {
+    display: inline-block;
+    padding: 0 36px;
+    transition-property: box-shadow;
+}
+
+.comboboxButton {
+    padding: 0 40px 0 39px;
+    cursor: pointer;
+    transition-property: box-shadow, border-color, background;
+}
+
+.comboboxInput::placeholder {
+    color: var(--ds-gray-700);
+}
+
+.comboboxFilled {
+    color: var(--ds-gray-1000);
+}
+
+/* The edge is the root's, unless the box stands without the trigger. */
+:where(.calendar:not(.joined)) .comboboxInput,
+:where(.calendar:not(.joined)) .comboboxButton {
+    box-shadow: 0 0 0 1px var(--ds-gray-alpha-400);
+}
+
+@media (hover: hover) {
+    .comboboxInput:hover,
+    .comboboxButton:hover {
+        z-index: 10;
+        background-color: var(--ds-gray-100);
+        cursor: pointer;
+    }
+
+    :where(.calendar:not(.joined)) .comboboxInput:hover,
+    :where(.calendar:not(.joined)) .comboboxButton:hover {
+        box-shadow: 0 0 0 1px var(--ds-gray-alpha-500);
+    }
+}
+
+.comboboxInput:focus,
+.comboboxButton:focus {
+    z-index: 10;
+    box-shadow: var(--ds-focus-border);
+}
+
+/* ---- Corners and paddings per layout ---- */
+@media (min-width: 601px) {
+    .beside .comboboxInput {
+        border-radius: 5px 0 0 5px;
+    }
+}
+
+.compact .comboboxInput,
+.compact .comboboxButton {
+    border-radius: 0 5px 5px 0;
+}
+
+.standalone .comboboxInput,
+.standalone .comboboxButton {
+    border-radius: 5px;
+}
+
+.small .comboboxInput {
+    height: var(--ds-size-small);
+    padding: 0 34px;
+}
+
+.small .comboboxInput.comboboxHasText {
+    padding-left: 36px;
+}
+
+.small .comboboxButton {
+    height: var(--ds-size-small);
+    padding: 0 34px 0 35px;
+}
+
+.comboboxInput.comboboxStacked {
+    padding-left: 39px;
+}
+
+.small .comboboxInput.comboboxStacked {
+    padding-left: 35px;
+}
+
+.compact .comboboxInput.comboboxInput {
+    padding-left: 8px;
+}
+
+.compact .comboboxButton {
+    padding-left: 12px;
+}
+
+.compact.small .comboboxButton {
+    padding-left: 34px;
+}
+
+/* A phone shows the input only until the page has started up. */
+@media (max-width: 600px) {
+    .fluid .comboboxInput.comboboxInput {
+        padding-left: 39px;
+    }
+
+    .fluid.small .comboboxInput.comboboxInput {
+        padding-left: 35px;
+    }
+
+    .compact .comboboxInput.comboboxInput {
+        padding-left: 12px;
+    }
+
+    .compact.small .comboboxInput.comboboxInput {
+        padding-left: 34px;
+    }
+}
+
+/* ---- Icons ---- */
+.comboboxClock,
+.comboboxChevron {
+    position: absolute;
+    z-index: 10;
+    width: var(--ds-control-decoration-size);
+    height: var(--ds-control-decoration-size);
+    pointer-events: none;
+}
+
+.comboboxClock {
+    top: 11px;
+    left: 13px;
+}
+
+.small .comboboxClock {
+    top: 9px;
+    left: 9px;
+}
+
+.comboboxChevron {
+    top: 50%;
+    right: 12px;
+    translate: 0 -50%;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to, opacity, box-shadow, transform, translate, scale, rotate, filter, -webkit-backdrop-filter, backdrop-filter, display, content-visibility, overlay, pointer-events;
+    transition-duration: 0.15s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.comboboxMinimized .comboboxChevron {
+    right: 11px;
+}
+
+.small .comboboxChevron {
+    right: 9px;
+}
+
+/* The chevron follows the focus of the input, not the list being open. */
+.comboboxInput:focus ~ .comboboxChevron {
+    rotate: 180deg;
+}
+
+@media (max-width: 600px) {
+    .comboboxClock {
+        left: 12px;
+    }
+
+    .small .comboboxClock {
+        top: 8px;
+        left: 9px;
+    }
+
+    .small .combobox:not(.comboboxMinimized) .comboboxChevron,
+    .small .comboboxInput ~ .comboboxChevron {
+        right: 8px;
+    }
+}
+
+/* Production draws this line and never shows it. */
+.comboboxDivider {
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    bottom: -1px;
+    z-index: 1;
+    width: 1px;
+    background-color: var(--ds-gray-900);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.15s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.compact .comboboxDivider {
+    right: auto;
+}
+
+.compact .comboboxInput ~ .comboboxDivider {
+    left: 1px;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Preset list                                                        */
+/* ------------------------------------------------------------------ */
+
+/* Its width and minimum width are set inline, in PresetCombobox.tsx. */
+.presetPopover {
+    position: absolute;
+    left: 0;
+    z-index: 99999999;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+    border-radius: 8px;
+    background-color: var(--ds-background-100);
+    box-shadow: var(--ds-shadow-menu);
+}
+
+.presetPopoverSingle {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+
+.presetPopover[data-state='closed'],
+.popover[data-state='closed'] {
+    animation: fadeOut var(--ds-motion-popover-timing) var(--ds-motion-popover-duration);
+}
+
+@keyframes fadeOut {
+    0% {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+}
+
+.presetPane {
+    padding: 8px;
+}
+
+.presetPaneBordered {
+    border: 0 solid var(--ds-gray-alpha-400);
+    border-right-width: 1px;
+}
+
+/* Geist's own breakpoints: `sm` starts at 401px and `md` at 601px. */
+@media (max-width: 600px) {
+    .presetList {
+        padding: 8px !important;
+    }
+}
+
+@media (max-width: 400px) {
+    .presetList {
+        min-height: 256px;
+    }
+}
+
+/* cmdk marks the item under the pointer as selected, so there is no hover rule. */
+.presetItem,
+.presetItemTyped {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding-inline: 8px;
+    border-radius: 5px;
+    scroll-margin: 8px;
+    overflow: hidden;
+    color: var(--ds-gray-1000);
+    font-size: 14px;
+    font-weight: 400;
+    cursor: pointer;
+}
+
+.presetItem[aria-selected='true'] {
+    background-color: var(--ds-gray-alpha-300);
+}
+
+@media (max-width: 400px) {
+    .presetItem {
+        height: 48px;
+        font-size: 16px;
+    }
+}
+
+.presetItemTyped {
+    border-radius: var(--oxobz-radius);
+    line-height: 20px;
+}
+
+.presetItemTyped[aria-selected='true'] {
+    background-color: var(--ds-gray-300);
+}
+
+.presetItemRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-width: 0;
+    gap: 4px;
+}
+
+/* Starts before `minValue`. */
+.presetItemLocked {
+    color: var(--ds-gray-900);
+}
+
+.presetItemText {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.presetItemAside {
+    flex: none;
+    color: var(--ds-gray-900);
+}
+
+/* ---- Presets under a heading ---- */
+.presetGroup {
+    margin: 8px -8px 0;
+    padding: 8px 8px 0;
+}
+
+.presetGroupDivided {
+    border: 0 solid var(--ds-gray-100);
+    border-top-width: 1px;
+}
+
+.presetGroup > [cmdk-group-heading] {
+    display: block;
+    padding: 4px;
+    color: var(--ds-gray-900);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* ---- Hints ---- */
+.hints {
+    padding: 16px 30px 16px 16px;
+}
+
+.hintTitle {
+    margin: 0;
+    color: var(--ds-gray-900);
+}
+
+.hintChips {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 8px;
+    gap: 4px;
+}
+
+.hintChip {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 6px;
+    /* The style is off, but the colour stays the page default, as in production. */
+    border: 0 none var(--ds-gray-200);
+    border-radius: 4px;
+    background: var(--accents-2);
+    color: var(--ds-gray-1000);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+@media (hover: hover) {
+    .hintChip:hover {
+        background: hsl(0, 0%, 87%);
+    }
+
+    :global(.dark-theme) .hintChip:hover {
+        background: hsl(0, 0%, 30%);
+    }
+}
+
+.hintChip:focus {
+    outline: 2px solid var(--ds-gray-700);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Date popover                                                       */
+/* ------------------------------------------------------------------ */
+
 .popover {
     z-index: 30;
     max-height: var(--radix-popover-content-available-height, calc(100vh - 32px));
     overflow-x: hidden;
     overflow-y: auto;
-    outline: none;
-    /* width: min(280px, calc(100vw - 32px)) — from the dialog's own style. */
-    width: min(280px, calc(100vw - 32px));
     border-radius: 12px;
+    outline-style: none;
     background: var(--ds-background-100);
     box-shadow: var(--ds-shadow-menu);
 }
 
-/* horizontalLayout renders inputs beside the grid — the dialog grows to fit. */
-.popoverHorizontal {
-    width: fit-content;
+.close {
+    cursor: pointer;
 }
 
-/* Radix-style flip: when there is not enough room below the trigger the
-   dialog opens ABOVE it (data-side="top") — and the column is NOT reversed
-   there (production's flex-col-reverse is gated on data-side='bottom'), so
-   the inputs header sits on top and the grid stays nearest the trigger on
-   either side. */
-.popover[data-side='top'] .calendarContentWrapper {
-    flex-direction: column;
-}
-
-/* side=top inputs header: the non-reversed variant, mb-3 pb-3, no top
-   margin. It has NO divider line: the production class meant to draw it is
-   `not:group-data-[side='bottom']/popover:border-b`, which is not a valid
-   Tailwind variant and produces no rule. Measured 10 Nov 2026 with the popover
-   above the trigger: all four border widths are 0. The colour class
-   (border-gray-100) still applies. */
-.popover[data-side='top'] .inputsWrapper {
-    margin-top: 0;
-    margin-bottom: 12px;
-    padding: 0 12px 12px;
-    border: 0 solid var(--ds-gray-100);
-}
-
-.content {
-    /* Produksi: `relative rounded-[6px]` pada pembungkus konten popover. */
-    position: relative;
-    border-radius: 6px;
+.popoverBody {
     --padding: 12px;
+    position: relative;
     padding: var(--padding);
+    border-radius: 6px;
 }
 
 /*
- * ---- Content layout ----
- * Production writes the inputs header BEFORE the grid in the DOM but
- * reverses the column when the popover opens below the trigger
- * (`group-data-[side='bottom']:flex-col-reverse`) — our popover always
- * opens below, so the reversed order (grid on top, inputs at the bottom)
- * is the one and only rendered order here.
+ * The inputs come first in the DOM. Above the trigger and in the drawer they
+ * are on top; below the trigger the column is reversed, so that the grid stays
+ * next to it.
  */
-.calendarContentWrapper {
+.panel {
     display: flex;
+    flex-direction: column;
+}
+
+.popover[data-side='bottom'] .panel {
     flex-direction: column-reverse;
 }
 
-/* horizontalLayout: `flex-row-reverse` + 20px gap (inputs column on the
-   left, grid on the right — reversed row over the same DOM order). */
-.calendarContentWrapperHorizontal {
-    display: flex;
+.popover .panel.panelHorizontal {
     flex-direction: row-reverse;
     gap: 20px;
 }
 
-/* ---- Inputs header (bottom side: mt-3 pt-2.5 border-t, full bleed) ---- */
-.inputsWrapper {
-    margin-top: 12px;
-    margin-left: -12px;
-    margin-right: -12px;
-    padding: 10px 12px 0;
-    /* Produksi memberi warna gray-100 di KEEMPAT sisi (hanya sisi atas yang
-       lebar 1px terlihat), jadi border-color dipasang menyeluruh. */
+/* Full bleed. The line belongs to the reversed order only: production's class
+   for it on the other side does not exist in its stylesheet. */
+.inputs {
+    margin: 0 -12px 12px;
+    padding: 0 12px 12px;
     border: 0 solid var(--ds-gray-100);
+}
+
+.popover[data-side='bottom'] .inputs {
+    margin-top: 12px;
+    margin-bottom: 0;
+    padding-top: 10px;
+    padding-bottom: 0;
     border-top-width: 1px;
 }
 
-/* horizontalLayout has NO rule of its own for this block. Production puts the
-   same class list on it in both layouts, so the full-bleed margins, padding and
-   side-dependent border above apply to the inputs column as well (measured
-   10 Nov 2026 with the popover above the trigger: margin 0 -12px 12px). */
+/* ------------------------------------------------------------------ */
+/*  Inputs                                                             */
+/* ------------------------------------------------------------------ */
 
-/*
- * Produksi membungkus keempat baris dalam satu div `space-y-2`. Jaraknya 8px
- * lahir dari margin-bottom tiap baris kecuali yang terakhir; timezone (baris
- * terakhir) menambah margin-top 4px (mt-1) sendiri. Terukur dari DOM live:
- * Start/End/Apply margin-bottom 8px, timezone margin-top 4px margin-bottom 0.
- * Antar-baris margin-nya kolaps jadi gap tetap 8px.
- */
-/* Written with :where() like Tailwind's own `space-y-2` rule, so it carries
-   no weight: a child with its own margin class keeps it. That matters in the
-   horizontal layout, where the "End" label row is a direct child and keeps its
-   `mb-1` (4px) instead of taking the 8px. */
+/* Without weight, as in production: a row with a margin of its own keeps it. */
 :where(.inputGroups > :not(:last-child)) {
     margin-block-start: 0;
     margin-block-end: 8px;
 }
 
-/* horizontalLayout on desktop: "flex flex-col justify-between h-full" around
-   two blocks, the fields on top and Apply + timezone at the bottom. */
-.inputsColumns {
+.inputColumns {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     height: 100%;
 }
 
-/* "flex gap-2" > "flex-1" around the Apply button in that layout. */
+.inputGroupHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.inputGroupHeader label > div {
+    margin-bottom: 0;
+}
+
+.inputError {
+    color: var(--ds-red-700);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.inputRow {
+    display: flex;
+    gap: 8px;
+}
+
+.dateField {
+    width: 100%;
+}
+
+.timeField {
+    width: 144px;
+}
+
 .applyRow {
     display: flex;
     gap: 8px;
@@ -917,193 +791,91 @@
     flex: 1;
 }
 
-/* Label wrapper (`mb-1 flex items-center justify-between`). */
-.inputGroupHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 4px;
-}
-
-/*
- * Validation message, sitting at the right end of the label row (the header is
- * `justify-content: space-between`, so the label stays left and this goes
- * right). Production renders it as `<div class="text-xs text-red-700">`.
- *
- * Measured live on the Geist docs: color rgb(229, 72, 77) which is
- * --ds-red-700 exactly, font-size 12px, line-height 16px, weight 400.
- */
-.inputError {
-    font-size: 12px;
-    line-height: 16px;
-    font-weight: 400;
-    color: var(--ds-red-700);
-}
-
-/* `block text-[13px] text-gray-900 capitalize mb-0 cursor-text` */
-.inputGroupLabel {
-    display: block;
-    max-width: 100%;
-    color: var(--ds-gray-900);
-    font-size: 13px;
-    font-weight: 400;
-    text-transform: capitalize;
-    cursor: text;
-}
-
-/* Row: `flex gap-2` — date input w-full, time input w-36 (144px). */
-.inputRow {
-    display: flex;
-    gap: 8px;
-}
-
-.dateInput {
-    width: 100%;
-    min-width: 0;
-}
-
-/*
- * Pembungkus kolom tanggal selebar penuh (produksi:
- * `innerWrapperClassName="w-full"`). Inilah yang membuat dasar lebarnya 256px,
- * sedangkan kolom jam berdasar 144px, sehingga saat keduanya menyusut berbagi
- * 248px hasilnya 158,7px dan 89,3px seperti produksi.
- */
-.dateInputWrapper {
-    width: 100%;
-}
-
-/*
- * Kolom jam berdasar 144px. Terukur di popover produksi: pembungkus
- * tanggal 158,7px dan pembungkus jam 89,3px, dua-duanya `flex: 0 1 auto`
- * sehingga lebarnya lahir dari isi lalu menyusut berbagi 256px. Patokan 144px
- * membuat kolom jam meluber keluar pembungkusnya.
- */
-.timeInput {
-    width: 144px;
-    min-width: 0;
-}
-
-/*
- * Warna teks kolom tanggal dan jam TIDAK disetel di sini. Produksi
- * membiarkannya memakai warna bawaan peramban (hitam di terang, putih di
- * gelap); aturan gray-1000 di sini menimpanya dan membuatnya meleset.
- */
-
-.timeInput input {
-    text-transform: uppercase;
-}
-
-/* ---- Apply (commits typed Start/End time onto the range) ---- */
 .applyButton {
-    /* The hint's containing block: production's button establishes one via
-       its own transform; ours declares position explicitly. */
-    position: relative;
     width: 100%;
 }
 
-/* The Enter-key hint: `absolute top-2.5 ml-2 text-xs` (10px / 8px / 12px). */
 .applyHint {
     position: absolute;
     top: 10px;
     margin-left: 8px;
-    /* `text-xs` milik Tailwind: 12px dengan tinggi baris 16px. */
-    line-height: 16px;
     font-size: 12px;
+    line-height: 16px;
 }
 
-/* ---- Timezone row (`mt-1 flex justify-center`, + pl-4 select-only) ---- */
-/* mt-1 flex justify-center (the margin is on the row itself, wherever it sits) */
+/* ---- Timezone ---- */
 .timezoneRow {
     display: flex;
     justify-content: center;
     margin-top: 4px;
 }
 
-
-/*
- * Built-in timezone select — the `geist-ghost` preset: no ring
- * (--themed-border: transparent), text forced gray-800, h-8, px-3 pr-9,
- * hover ring gray-alpha-500. Native select, appearance stripped; the
- * chevron is a sibling span.
- */
-.timezoneSelectWrapper {
+.timezone {
     position: relative;
     display: flex;
     align-items: center;
-    /* geist-ghost: --themed-fg = accents-5 (#666 = rgb 102), bukan gray-800.
-       Select di dalamnya menimpa dengan !text-gray-800; wrapper tetap accents-5. */
     color: var(--accents-5);
 }
 
 .timezoneSelect {
     appearance: none;
-    border: none;
-    /* Lebar 0, warnanya gray-200 seperti produksi. Ditulis SESUDAH `border:
-       none`, karena shorthand itu mengembalikan warnanya ke bawaan peramban. */
-    border-color: var(--ds-gray-200);
+    width: 100%;
     height: 32px;
     padding: 0 36px 0 12px;
-    border-radius: var(--geist-radius, 6px);
+    overflow: hidden;
+    border: 0 none var(--ds-gray-200);
+    border-radius: 6px;
     background: var(--ds-background-100);
     box-shadow: 0 0 0 1px transparent;
     color: var(--ds-gray-800);
     font-size: 14px;
-    cursor: pointer;
-    /* `w-full`: the select fills its label, which production stretches to
-       the full row with an inline `width: 100%`. `truncate` is in the same
-       class list. */
-    width: 100%;
-    overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    /* Produksi: `transition-[box-shadow,color] duration-200` = SATU durasi untuk
-       kedua properti (bukan per-properti), kurva cubic .4,0,.2,1. */
+    cursor: pointer;
     transition-property: box-shadow, color;
     transition-duration: 0.2s;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.timezoneSelect:hover {
-    box-shadow: 0 0 0 1px var(--ds-gray-alpha-500);
+@media (hover: hover) {
+    .timezoneSelect:hover {
+        box-shadow: 0 0 0 1px var(--ds-gray-alpha-500);
+    }
 }
 
 .timezoneSelect:focus {
-    outline: none;
-    box-shadow: var(--ds-focus-border, 0 0 0 1px var(--ds-gray-alpha-600));
+    outline-style: none;
+    box-shadow: var(--ds-focus-border);
 }
 
-.timezoneSelectChevron {
-    position: absolute;
-    right: 12px;
-    display: inline-flex;
-    pointer-events: none;
-    color: var(--ds-gray-700);
-    /* Produksi memakai Tailwind `transition-colors ease-in`: daftar properti
-       warna penuh + kurva cubic .4,0,1,1 (BUKAN kata kunci ease-in). */
-    transition-property: color, background-color, border-color, outline-color,
-        text-decoration-color, fill, stroke, --tw-gradient-from,
-        --tw-gradient-via, --tw-gradient-to;
-    transition-duration: 0.15s;
-    transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+@media (max-width: 400px) {
+    .timezoneSelect {
+        font-size: 16px;
+        line-height: 24px;
+    }
 }
 
-/* Ikon chevron dipasang atribut 16 (seperti produksi) tapi dikecilkan ke
-   14px lewat kelas, sama seperti `size-(--ds-control-decoration-size)`. */
-.timezoneChevronIcon {
-    width: var(--ds-control-decoration-size, 14px);
-    height: var(--ds-control-decoration-size, 14px);
-}
-
-/*
- * Tiap <option> punya kelas (produksi `text-gray-500`), TAPI select memaksa
- * `[&_option]:text-gray-1000`, jadi warna terhitungnya gray-1000.
- */
 .timezoneOption {
     color: var(--ds-gray-1000);
 }
 
-/* Pinned variant: a bare `text-xs text-gray-800` span. `text-xs` is
-   12px with a 16px line height. */
+.timezoneChevron {
+    position: absolute;
+    right: 12px;
+    display: inline-flex;
+    color: var(--ds-gray-700);
+    pointer-events: none;
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-duration: 0.15s;
+    transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (hover: hover) {
+    .timezone:hover > .timezoneChevron {
+        color: var(--oxobz-foreground);
+    }
+}
+
 .pinnedTimezone {
     color: var(--ds-gray-800);
     font-size: 12px;
@@ -1111,298 +883,119 @@
 }
 
 /* ------------------------------------------------------------------ */
-/*  Mobile (drawer, <=600px) — struktur berbeda dari desktop           */
-/* ------------------------------------------------------------------ */
-/*
- * Diukur dari halaman live 375px. Ringkas: (a) pemicu TANPA div .calendarRoot
- * (tombol anak langsung Skeleton), (b) combobox preset jadi <button> polos
- * (bukan cmdk), (c) kalender ber-preset non-compact menumpuk VERTIKAL
- * (combobox atas, pemicu bawah) dengan tinggi dikunci satu kontrol — sama
- * bentuk seperti .stacked, (d) compact tetap horizontal seperti desktop.
- */
-
-/* Non-compact + presets: kolom vertikal (seperti .stacked). */
-.mobile.hasSelect:not(.compact) {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: normal;
-    /* No fixed height, same change as .stacked: the column is as tall as its
-       two rows (measured 10 Nov 2026). */
-}
-
-/* Pemicu di bawah combobox → hanya sisi bawahnya yang membulat. */
-.mobile.hasSelect:not(.compact) .trigger {
-    border-radius: 0 0 5px 5px;
-}
-
-/* ---- Combobox mobile: <div> pembungkus + <button> (bukan cmdk) ---- */
-.comboboxMobile {
-    position: relative;
-    display: flex;
-    height: var(--ds-size-medium);
-}
-
-.sizeSmall .comboboxMobile {
-    height: var(--ds-size-small);
-}
-
-/* Tombol combobox mobile — gaya sama dengan .comboboxInput (ring gray-400,
-   bg-100, teks gray-700 14px, px-34), tapi elemennya <button> dan non-compact
-   hanya membulat di atas (combobox di atas pemicu). */
-.comboboxMobileButton {
-    position: relative;
-    width: 100%;
-    height: var(--ds-size-medium);
-    /* Production (source read 10 Nov 2026): `px-10` then `pl-[39px]` and
-       `pr-10` at medium, so 39px left and 40px right. `truncate` is in the
-       base class list. */
-    padding: 0 40px 0 39px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    border: 0 solid var(--ds-gray-200);
-    border-radius: 5px 5px 0 0;
-    background: var(--ds-background-100);
-    background-clip: padding-box;
-    box-shadow: 0 0 0 1px var(--ds-gray-400);
-    color: var(--ds-gray-700);
-    font-family: var(--font-sans, inherit);
-    font-size: 14px;
-    font-weight: 400;
-    text-align: left;
-    white-space: nowrap;
-    cursor: pointer;
-    outline: none;
-    /* Produksi `transition-[box-shadow,border-color,background] duration-150`:
-       tiga properti, satu durasi. Longhand terpisah agar nilainya cocok. */
-    transition-property: box-shadow, border-color, background;
-    transition-duration: 0.15s;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* small: `px-[34px]` then `pl-[35px]` and `pr-[34px]`. */
-.sizeSmall .comboboxMobileButton {
-    height: var(--ds-size-small);
-    padding: 0 34px 0 35px;
-}
-
-.comboboxMobileButton:hover:not(:disabled) {
-    background: var(--ds-gray-100);
-    box-shadow: 0 0 0 1px var(--ds-gray-500);
-    z-index: 10;
-}
-
-.comboboxMobileButton:focus {
-    box-shadow:
-        0 0 0 1px var(--ds-gray-600),
-        0px 0px 0px 4px rgba(0, 0, 0, 0.16);
-    z-index: 10;
-}
-
-/* Preset terpilih -> teks gray-1000 (produksi). Spesifisitas dinaikkan
-   (0,2,0) agar menang atas `.comboboxMobileButton` yang didefinisikan
-   sesudah `.comboboxInputFilled`. Ditaruh SEBELUM aturan compact agar
-   compact (teks transparan) tetap menang di tata letak itu. */
-.comboboxMobileButton.comboboxInputFilled {
-    color: var(--ds-gray-1000);
-}
-
-/* Compact mobile: combobox di kanan pemicu, menyusut jadi kotak chevron
-   (teks transparan, tanpa padding), hanya membulat kanan. */
-.compact .comboboxMobileButton {
-    border-radius: 0 5px 5px 0;
-    /* Not minimized: `pl-3 w-[var(--width)]` with `pr-10`. The minimized
-       look (box as wide as the row is tall, no padding, transparent text) is
-       an inline style in production, set from Calendar.tsx. */
-    width: var(--width);
-    padding: 0 40px 0 12px;
-}
-
-/* small compact: `px-[34px]` comes after `pl-3` in the class list and wins. */
-.compact.sizeSmall .comboboxMobileButton {
-    padding: 0 34px;
-}
-
-/* Ikon combobox mobile — nilai hand-tuned produksi, BEDA per-ukuran (diukur
-   di 375). clock: medium top11/left12 (desktop 11/13), small top8/left9
-   (desktop 9/9). chevron: medium right12 (=desktop, tak dioverride), small
-   right8 (desktop 9). Spesifisitas .calendar.mobile.sizeSmall (0,4,0) menang
-   atas .calendar.sizeSmall (0,3,0). */
-.calendar.mobile .comboboxInputPrefix {
-    left: 12px;
-}
-
-.calendar.mobile.sizeSmall .comboboxInputPrefix {
-    top: 8px;
-    left: 9px;
-}
-
-.calendar.mobile.sizeSmall .comboboxInputSuffix {
-    right: 8px;
-}
-
-/* Minimized compact box keeps the desktop offset on mobile too: production
-   picks right-[9px] (small) or right-[11px] (medium) whenever the box is
-   minimized, and right-2 / right-3 only when it is not. */
-.calendar.mobile.sizeSmall .comboboxMinimized .comboboxInputSuffix {
-    right: 9px;
-}
-
-/* Compact mobile: garis tepi di kiri 0 (produksi memakai kelas `left-1px`
-   yang tidak valid -> jatuh ke 0), beda dari compact desktop (1px). */
-.mobile.compact .comboboxDivider {
-    left: 0;
-}
-
-/* ------------------------------------------------------------------ */
-/*  Drawer (layar sempit)                                              */
+/*  Drawer (600px and narrower)                                        */
 /* ------------------------------------------------------------------ */
 
-/*
- * Di bawah 601px produksi tidak memakai popover melainkan drawer dari bawah.
- * Nilai di sini dibaca dari DOM live (18 Agu 2026):
- *
- *   latar : fixed inset-0 z-[var(--ds-z-modal)] bg-background-200/50
- *   panel : w-full bg-background-100 rounded-t-xl outline-none
- *           max-h-[90dvh] border-t border-gray-alpha-400
- *
- * Ambang 600px-nya diukur langsung, bukan diambil dari angka bawaan Tailwind:
- * halaman live membuka drawer pada 600px dan popover pada 601px.
- */
-
-/*
- * Backdrop: bg-background-200/50 dihitung lewat oklab (persis Tailwind live),
- * bukan srgb, plus transisi opacity 0.3s kurva cubic-bezier(0.32,0.72,0,1).
- */
 .drawerBackdrop {
     position: fixed;
     inset: 0;
     z-index: var(--ds-z-modal);
-    background: color-mix(in oklab, var(--ds-background-200) 50%, transparent);
+    background-color: color-mix(in oklab, var(--ds-background-200) 50%, transparent);
     transition-property: opacity;
     transition-duration: 0.3s;
     transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/*
- * Viewport: kontainer full-screen (fixed) yang menaruh drawer menempel ke
- * bawah lewat flex align-items:flex-end. Produksi z-index 300,
- * pointer-events:none (celah viewport meneruskan klik ke backdrop; drawer
- * sendiri memasang pointer-events:auto).
- */
+.drawerBackdrop[data-starting-style],
+.drawerBackdrop[data-ending-style] {
+    opacity: 0;
+}
+
 .drawerViewport {
     position: fixed;
     inset: 0;
-    z-index: 300;
+    z-index: var(--ds-z-modal);
     display: flex;
     align-items: flex-end;
     pointer-events: none;
 }
 
-/*
- * Popup: blok STATIS di dalam Viewport (diposisikan flex-end), bukan fixed.
- * Flatten kelas produksi: bg-background-100, rounded-t-xl (12px), border-t
- * gray-alpha-400 (warna border keempat sisi = alpha-400 walau hanya atas yang
- * berlebar), max-h 90dvh, overflow-y auto, transition-transform 400ms kurva
- * cubic-bezier(0.32,0.72,0,1), translate-y dari var swipe (0px saat diam).
- */
 .drawer {
-    position: static;
     width: 100%;
     max-height: 90dvh;
     overflow-y: auto;
     border: 0 solid var(--ds-gray-alpha-400);
     border-top-width: 1px;
     border-radius: 12px 12px 0 0;
+    outline-style: none;
     background: var(--ds-background-100);
-    outline: none;
     pointer-events: auto;
-    translate: var(--drawer-swipe-movement-y, 0px);
+    /* Follows the finger while the drawer is swiped down. */
+    translate: 0 var(--drawer-swipe-movement-y, 0px);
     transition-property: transform, translate, scale, rotate;
     transition-duration: 0.4s;
     transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/*
- * Handle: pembungkusnya memakai INLINE style di JSX (sticky, top 0, z 10) —
- * produksi menulis gaya itu inline, bukan lewat class. Anaknya di bawah ini
- * adalah gradien pudar absolute 24px yang membuat konten memudar di tepi atas
- * saat tergulir. Bukan bar geser yang terlihat.
- */
-.drawerHandleGradient {
+.drawer[data-starting-style],
+.drawer[data-ending-style] {
+    translate: 0 100%;
+}
+
+/* What scrolls away under the rounded top edge fades out. */
+.drawerFade {
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 24px;
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
     background: linear-gradient(
         180deg,
         var(--ds-background-100) 25%,
         rgba(255, 255, 255, 0) 100%
     );
-    border-top-left-radius: 12px;
-    border-top-right-radius: 12px;
     pointer-events: none;
 }
 
-/*
- * Judul drawer: disembunyikan sr-only lewat kelas global oxobz-sr-only, gaya
- * huruf dari text-heading-20; di sini hanya warna dan rata kiri (meniru
- * text-gray-1000 text-left produksi, terlihat hanya saat konteks .sticky).
- */
 .drawerTitle {
     color: var(--ds-gray-1000);
     text-align: left;
 }
 
-/*
- * Body drawer: isi (panel) padding 20px, jangkar relative, potong luapan
- * mendatar, tinggi minimum 500px. Huruf (size 14 / line-height 20 / font
- * design-system) datang dari kelas global text-copy-14; di sini hanya warna
- * gray-900 (text-gray-900 produksi).
- */
 .drawerBody {
     position: relative;
-    padding: var(--modal-padding, 20px);
+    padding: 0;
     overflow-x: hidden;
-    min-height: 500px;
     color: var(--ds-gray-900);
 }
 
-/* Di tema gelap produksi memberi body drawer background-200. */
-:global(.dark-theme) .drawerBody {
-    background: var(--ds-background-200);
+.drawerBodyDates {
+    min-height: 500px;
+    padding: var(--modal-padding);
 }
 
-/* Body drawer preset: `p-0`, tingginya mengikuti isinya, dan tanpa latar
-   sendiri di tema gelap (diukur di halaman live: transparan). */
-.drawerBodyFlush {
-    padding: 0;
-    min-height: 0;
+:global(.dark-theme) .drawerBodyDates {
+    background-color: var(--ds-background-200);
 }
 
-:global(.dark-theme) .drawerBody.drawerBodyFlush {
-    background: transparent;
+/* Watched, to know whether the content still goes on below the fold. */
+.drawerStart,
+.drawerEnd {
+    width: 100%;
+    height: 1px;
+    pointer-events: none;
 }
 
-/* ---- Drawer preset (ponsel) ----
-   Kelas produksi dari sumber bundel live, 10 Nov 2026. */
+.drawerStart {
+    position: absolute;
+    top: 0;
+    left: 0;
+}
 
-/* pembungkus kolom ketik: `sticky` */
+/* ---- Search field of the preset drawer ---- */
 .presetSearch {
     position: sticky;
 }
 
-/* font-normal w-[var(--width)] transition-[box-shadow] duration-150 px-10 h-12
-   border-gray-400 relative w-full border-b text-[16px] focus:outline-none */
 .presetSearchInput {
-    box-sizing: border-box;
     position: relative;
     width: 100%;
-    height: 3rem;
+    height: 48px;
     margin: 0;
-    padding-block: 0;
-    padding-inline: 2.5rem;
-    border: 0 solid var(--ds-gray-400);
+    padding: 0 40px;
+    border: 0 solid var(--ds-gray-alpha-400);
     border-bottom-width: 1px;
     border-radius: 0;
     background-color: transparent;
@@ -1413,24 +1006,20 @@
     transition-property: box-shadow;
     transition-duration: 0.15s;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    animation-duration: 0.15s;
 }
 
 .presetSearchInput:focus {
     outline-style: none;
 }
 
-/* left-2 absolute top-1/2 flex -translate-y-1/2 */
 .presetSearchIcon {
     position: absolute;
     top: 50%;
-    left: 0.5rem;
+    left: 8px;
     display: flex;
     translate: 0 -50%;
 }
 
-/* right-0 p-0 absolute top-1/2 h-[30px] w-[40px] -translate-y-1/2 border-none
-   bg-transparent text-[var(--ds-gray-700)] */
 .presetSearchClose {
     position: absolute;
     top: 50%;
@@ -1441,33 +1030,21 @@
     border-style: none;
     background-color: transparent;
     color: var(--ds-gray-700);
-    /* tombol di produksi berkursor pointer dari aturan dasarnya */
     cursor: pointer;
     translate: 0 -50%;
 }
 
-/* ---- Kaki drawer ----
-   sticky bottom-0 p-3 flex shrink-0 justify-between [&>div]:flex [&>div]:gap-4
-   before:{left-0 bottom-full absolute w-full h-3 bg-black/[0.075] blur-[3px]
-   translate-y-[275%] -z-10 transition-transform duration-200}
-   dark-theme:before:bg-white/10
-   after:{absolute inset-0 bg-[var(--ds-background-200)]
-   shadow-[0_-1px_0_0_var(--ds-gray-alpha-400)] -z-10 rounded-none
-   sm:rounded-b-xl} */
+/* ---- Footer of the preset drawer ---- */
 .drawerActions {
     position: sticky;
     bottom: 0;
     display: flex;
     flex-shrink: 0;
     justify-content: space-between;
-    padding: 0.75rem;
+    padding: 12px;
 }
 
-.drawerActions > div {
-    display: flex;
-    gap: 1rem;
-}
-
+/* A soft shadow above the footer, shown while the list goes on underneath. */
 .drawerActions::before {
     content: '';
     position: absolute;
@@ -1475,22 +1052,21 @@
     left: 0;
     z-index: -10;
     width: 100%;
-    height: 0.75rem;
-    /* bg-black/[0.075], verbatim produksi: color-mix di oklab atas token
-       --ds-black. Karena lewat var(), pengolah CSS tidak menghitungnya lebih
-       dulu (kalau dihitung, hasilnya jadi lab() dan beda dari produksi). */
+    height: 12px;
     background-color: color-mix(in oklab, var(--ds-black) 7.5%, transparent);
     filter: blur(3px);
     translate: 0 275%;
     transition-property: transform, translate, scale, rotate;
     transition-duration: 0.2s;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    animation-duration: 0.2s;
 }
 
-/* dark-theme:before:bg-white/10 */
 :global(.dark-theme) .drawerActions::before {
     background-color: color-mix(in oklab, var(--ds-white) 10%, transparent);
+}
+
+.drawerBodyCut ~ .drawerActions::before {
+    translate: 0 75%;
 }
 
 .drawerActions::after {
@@ -1498,81 +1074,52 @@
     position: absolute;
     inset: 0;
     z-index: -10;
-    border-radius: 0;
     background-color: var(--ds-background-200);
     box-shadow: 0 -1px 0 0 var(--ds-gray-alpha-400);
 }
 
-@media (min-width: 40rem) {
+@media (min-width: 401px) {
     .drawerActions::after {
-        border-bottom-right-radius: 0.75rem;
-        border-bottom-left-radius: 0.75rem;
+        border-bottom-right-radius: 12px;
+        border-bottom-left-radius: 12px;
     }
 }
 
-/* tombol "Done": Modal.Action fullWidth */
 .drawerAction {
     width: 100%;
 }
 
-/*
- * Sentinel bayangan gulir setinggi 1px, tak menangkap pointer. Yang atas
- * absolute di puncak body, yang bawah statis di dasar. Di produksi keduanya
- * sasaran IntersectionObserver untuk memunculkan bayangan atas/bawah.
- */
-.scrollSentinelTop {
-    position: absolute;
-    top: 0;
-    width: 100%;
-    height: 1px;
-    pointer-events: none;
-}
+/* ------------------------------------------------------------------ */
+/*  High contrast mode: shadows are not painted there                  */
+/* ------------------------------------------------------------------ */
 
-.scrollSentinelBottom {
-    width: 100%;
-    height: 1px;
-    pointer-events: none;
-}
+@media (forced-colors: active) {
+    .comboboxInput,
+    .comboboxButton,
+    .presetPopover,
+    .popover,
+    .timezoneSelect {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
 
-/*
- * Override khusus DRAWER (portal, jadi tak bisa lewat .calendar.mobile).
- * Produksi drawer memakai urutan kolom NORMAL (input di atas, grid di bawah),
- * bukan column-reverse popover: tak ada konteks group/popover side=bottom.
- * Konsekuensinya input berpindah ke atas dengan pembatas di BAWAH: margin
- * bawah 12, full-bleed -12 mendatar, padding 0 12 12, tanpa border (diukur
- * lebar border 0 di drawer live).
- */
-.drawerBody .calendarContentWrapper {
-    flex-direction: column;
-}
+    .comboboxInput:focus,
+    .comboboxButton:focus-visible,
+    .timezoneSelect:focus {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
 
-.drawerBody .inputsWrapper {
-    margin: 0 -12px 12px;
-    padding: 0 12px 12px;
-    border-top-width: 0;
-}
+    .presetItem[aria-selected='true'],
+    .presetItemTyped[aria-selected='true'],
+    .presetSearchInput:focus {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
 
-/*
- * Di drawer, grid MEWARISI konteks body (warna gray-900, huruf 14/20) seperti
- * produksi. Komponen grid memasang nilai eksplisit yang pas untuk popover
- * desktop, jadi di sini judul bulan & tombol caret dikembalikan ke inherit.
- */
-.drawerBody h2 {
-    color: inherit;
-}
-
-.drawerBody button[aria-label='Previous'],
-.drawerBody button[aria-label='Next'] {
-    font-size: inherit;
-    line-height: inherit;
-}
-
-/*
- * Select zona waktu di drawer memakai huruf 16/24 (produksi; select lebar
- * penuh memakai ukuran lebih besar di drawer), termasuk option-nya.
- */
-.drawerBody .timezoneSelect,
-.drawerBody .timezoneOption {
-    font-size: 16px;
-    line-height: 24px;
+    /* The minimized box hides its text by colour, which is overruled there. */
+    .comboboxMinimized .comboboxInput,
+    .comboboxMinimized .comboboxButton {
+        font-size: 0 !important;
+    }
 }

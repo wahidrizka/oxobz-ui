@@ -1,51 +1,15 @@
 /**
- * CalendarGrid — CSS Module
+ * CalendarGrid: CSS Module for the month title, the two arrows and the days.
  *
- * Production sources:
- * - _nextstatic/chunks/1c419a75d7e589ae.css
- *   Module: calendar-module__lCNR3G — .contentWrapper, .currentMonth,
- *   .caretButton, .table (thead/tbody/tr/th/td/span), and the day-state
- *   classes .selected, .highlight, .focused, .inRange, .firstInRange,
- *   .lastInRange, .disabled, .outsideMonth, .weekend, .hovered.
- * - _nextstatic/component-inspect-element/calendar-popovers.html
- *   geistcn/Tailwind rendered day-grid (source of truth on conflicts). Where
- *   the module and the snapshot disagree the snapshot wins: range endpoint /
- *   band radius is 4px (snapshot rounded-l-[4px]) not the module's 6px, and
- *   the range band is var(--ds-gray-300) (snapshot aria-selected:bg-gray-300)
- *   not the module's var(--accents-2).
+ * Production source: live chunk 41k8893xqoz_4.js (cells and month header),
+ * read 24 Dec 2026. Production writes Tailwind classes; the values here are
+ * what they compile to in the live stylesheets.
  *
- * Legacy --geist-space-2x / --geist-gap-half are not defined as oxobz tokens,
- * so their production value (8px) is inlined. Dark theme needs no override:
- * every color is a --ds- token that already flips with .dark-theme.
- *
- * Renamed from Calendar.module.css when the grid was made internal
- * (CalendarGrid) and the public `Calendar` chrome took over the
- * Calendar.tsx / Calendar.module.css file pair. Class names below are
- * unchanged from the original module — do not edit them without re-checking
- * against the production sources above.
+ * Every state is one class of the same weight, so the order of the rules
+ * decides, as it does in production.
  */
 
-/* ---- Panel wrapper (calendar-module __contentWrapper) ---- */
-/*
- * Pembungkus kisi. Diukur di popover produksi: elemen ini POLOS, tanpa kelas,
- * tanpa padding, tanpa sudut membulat, dan tanpa gradien; lebarnya penuh
- * mengikuti induknya (256px di dalam popover 280px).
- *
- * Sebelumnya di sini ada padding 8px plus gradien tepi, yang ternyata milik
- * pembungkus KONTEN POPOVER, bukan milik kisi. Akibatnya kisi menyempit jadi
- * 240px dan tiap kolom tanggal jadi 32px, padahal aslinya 36,6px.
- */
-.contentWrapper {
-    position: relative;
-}
-
-/* ---- Header row: month title + prev/next carets ---- */
-/*
- * Header bulan. Produksi memberinya margin atas dan bawah -3px, lalu
- * memisahkannya dari tabel dengan elemen kosong setinggi 8px (lihat
- * .headerSpacer), bukan dengan margin-bottom.
- */
-/* Margin -3px 0 dipasang inline (produksi juga inline), bukan di sini. */
+/* ---- Month title and arrows ---- */
 .header {
     display: flex;
     flex-direction: row;
@@ -53,124 +17,58 @@
     justify-content: space-between;
 }
 
-/* Pemisah 8px antara header dan tabel (produksi: <span class="h-2 block">). */
+/* No colour: production's class for it is misspelled and does nothing. */
+.title {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* The arrows are unstyled Buttons, with the browser's own focus ring. */
+.caret {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    aspect-ratio: 1;
+    padding: 2px;
+    border-radius: 3.40282e38px;
+    color: var(--ds-gray-700);
+}
+
+@media (hover: hover) {
+    .caret:hover {
+        color: var(--ds-gray-1000);
+    }
+}
+
+.caret:active {
+    background: var(--ds-gray-300);
+}
+
+.caret:disabled {
+    color: var(--ds-gray-700);
+    cursor: not-allowed;
+}
+
+.caretIconPrevious,
+.caretIconNext {
+    flex-shrink: 0;
+}
+
+.caretIconPrevious {
+    width: var(--ds-control-decoration-size);
+    height: var(--ds-control-decoration-size);
+}
+
 .headerSpacer {
     display: block;
     height: 8px;
 }
 
-/*
- * Pembungkus judul bulan. Produksi memberinya padding kiri 16px yang ditarik
- * balik oleh margin kiri -16px, sehingga tulisannya tetap rata kiri tapi
- * punya ruang aman saat teksnya panjang.
- */
-.monthTitleWrap {
-    flex: 1 1 0%;
-    overflow: hidden;
-    padding-left: 16px;
-    margin-left: -16px;
-}
-
-/* ---- Month/year label (calendar-module __currentMonth) ---- */
-.currentMonth {
-    width: fit-content;
-    max-width: 100%;
-    margin: 0;
-    color: var(--ds-gray-1000);
-    font-size: 14px;
-    font-weight: 500;
-    white-space: nowrap;
-}
-
-/* ---- Prev / Next caret buttons (calendar-module __caretButton) ---- */
-/*
- * Panah bulan. Ukurannya TIDAK dipatok: ia lahir dari isinya (ikon + padding
- * span isi + padding tombol), persis seperti produksi, sehingga panah kiri
- * 30x30 dan kanan 32x32 mengikuti ukuran ikonnya.
- */
-/*
- * Geometri tombol panah diberikan lewat variabel milik Button, bukan lewat
- * padding langsung, supaya tidak berebut kekhususan dengan aturan dasar
- * Button. `--height: auto` membuat tingginya lahir dari isi, dan
- * `--x-padding: 2px` menyamai `p-0.5` milik produksi.
- *
- * Selektor atributnya sengaja dipakai untuk menaikkan bobot di atas `.button`.
- */
-.caretButton[data-oxobz-button] {
-    --height: auto;
-    --x-padding: 2px;
-    display: flex;
-    align-items: center;
-    aspect-ratio: 1;
-    flex-shrink: 0;
-    /*
-     * Keempat sisinya ditulis eksplisit. Kelas `.shape` milik Button menyetel
-     * `padding: 0` untuk tombol ikon, dan itu mengalahkan padding lewat
-     * variabel. Produksi memakai `p-0.5`, yaitu 2px di semua sisi.
-     */
-    padding: 2px;
-    /* rounded-full milik Tailwind v4 = calc(infinity * 1px). */
-    border-radius: 3.40282e38px;
-    background: transparent;
-    color: var(--ds-gray-700);
-    cursor: pointer;
-    /* Tombol ini tidak memakai kelas ukuran di produksi, jadi hurufnya jatuh
-       ke `text-base`: 16px dengan tinggi baris 24px. */
-    font-size: 16px;
-    line-height: 24px;
-    /*
-     * Panah produksi = tombol POLOS: teks bisa diseleksi (auto), tanpa batas
-     * lebar, tanpa translate, dan TANPA transisi (durasi 0). Semua ini
-     * menimpa gaya dasar Button (user-select:none, max-w-full, translate,
-     * transisi 0.15s).
-     */
-    user-select: auto;
-    max-width: none;
-    translate: none;
-    transition-duration: 0s;
-    transition-timing-function: ease;
-}
-
-/* Panah kiri didorong ke kanan oleh margin-left auto (produksi memakainya
-   sebagai gaya inline). */
-.caretButtonPrev {
-    margin-left: auto;
-}
-
-/*
- * Ikon panah. Produksi: keduanya `shrink-0`; panah KIRI juga
- * `size-(--ds-control-decoration-size)` (atribut 16 tapi computed 14), panah
- * KANAN tetap 16. Atribut svg dipasang 16 di TSX, kelas ini yang mengecilkan.
- */
-.navIcon {
-    flex-shrink: 0;
-}
-
-.navIconPrev {
-    flex-shrink: 0;
-    width: var(--ds-control-decoration-size, 14px);
-    height: var(--ds-control-decoration-size, 14px);
-}
-
-.caretButton[data-oxobz-button]:hover:not(:disabled) {
-    color: var(--ds-gray-1000);
-}
-
-.caretButton[data-oxobz-button]:active:not(:disabled) {
-    background: var(--ds-gray-300);
-}
-
-.caretButton[data-oxobz-button]:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--ds-gray-700);
-}
-
-.caretButton[data-oxobz-button]:disabled {
-    color: var(--ds-gray-700);
-    cursor: not-allowed;
-}
-
-/* ---- Grid table (calendar-module __table) ---- */
+/* ---- Table ---- */
 .table {
     position: relative;
     display: block;
@@ -178,18 +76,18 @@
     table-layout: fixed;
 }
 
-/*
- * thead / tbody / tr diberi kelas sendiri (bukan selektor turunan) supaya tiap
- * elemen punya atribut class seperti produksi (`block`, `flex flex-nowrap
- * my-2`). Nilai terhitungnya sama, hanya bentuk atributnya yang disamakan.
- */
-.thead {
+.thead,
+.tbody {
     display: block;
 }
 
 .tbody {
-    display: block;
     margin-top: 14.5px;
+}
+
+.tbodyCompact {
+    margin-top: 0;
+    padding-top: 3px;
 }
 
 .row {
@@ -198,25 +96,14 @@
     margin: 8px 0;
 }
 
-.row:last-of-type {
-    margin-bottom: 0;
-}
-
-/* compact: rows `my-0.5`, body `!pt-[3px]` and no top margin. */
 .rowCompact {
     margin: 2px 0;
 }
 
-.rowCompact:last-of-type {
+.row:last-child {
     margin-bottom: 0;
 }
 
-.tbodyCompact {
-    margin-top: 0;
-    padding-top: 3px;
-}
-
-/* ---- Weekday header cell (__table th) ---- */
 .weekday {
     flex: 1;
     padding: 0;
@@ -227,7 +114,7 @@
     text-transform: uppercase;
 }
 
-/* ---- Day cell wrapper (__table td) ---- */
+/* ---- The band behind the days ---- */
 .cell {
     display: flex;
     flex: 1;
@@ -239,7 +126,42 @@
     cursor: pointer;
 }
 
-/* Range band: any cell inside the selected range (aria-selected=true). */
+/* The outer half of the first and the last day is masked, so that the band
+   starts and ends behind the day itself. */
+.rangeStart,
+.rangeEnd {
+    position: relative;
+}
+
+.rangeStart {
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px;
+}
+
+.rangeEnd {
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+
+.rangeStart::before,
+.rangeEnd::after {
+    content: '';
+    position: absolute;
+    z-index: 0;
+    display: block;
+    width: 50%;
+    height: 100%;
+    background: var(--ds-background-100);
+}
+
+.rangeStart::before {
+    left: 0;
+}
+
+.rangeEnd::after {
+    right: 0;
+}
+
 .cell[aria-selected='true'] {
     background: var(--ds-gray-300);
 }
@@ -254,41 +176,7 @@
     border-bottom-right-radius: 4px;
 }
 
-/* Range start: round the left, mask the left half so the band starts centered. */
-.firstInRange {
-    position: relative;
-    border-radius: 4px 0 0 4px;
-}
-
-.firstInRange::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    z-index: 0;
-    display: block;
-    width: 50%;
-    height: 100%;
-    background: var(--ds-background-100);
-}
-
-/* Range end: round the right, mask the right half. */
-.lastInRange {
-    position: relative;
-    border-radius: 0 4px 4px 0;
-}
-
-.lastInRange::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    z-index: 0;
-    display: block;
-    width: 50%;
-    height: 100%;
-    background: var(--ds-background-100);
-}
-
-/* ---- Day button (__table td span) ---- */
+/* ---- Day ---- */
 .day {
     z-index: 1;
     display: block;
@@ -297,11 +185,15 @@
     margin: 0;
     border: 1px solid transparent;
     border-radius: 4px;
-    outline: none;
+    outline-style: none;
     font-size: 14px;
     font-weight: 400;
     line-height: 30px;
     text-align: center;
+}
+
+.outsideMonth {
+    color: var(--ds-gray-700);
 }
 
 .disabled {
@@ -309,64 +201,81 @@
     cursor: not-allowed;
 }
 
-/*
- * Hari milik bulan sebelah: gray-700. Aturannya ditaruh SESUDAH .disabled
- * karena react-aria ikut menandai hari-hari itu sebagai disabled.
- */
-.outsideMonth {
-    color: var(--ds-gray-700);
-}
-
-/*
- * Akhir pekan SELALU gray-900, di dalam maupun di luar bulan, dan itu sebabnya
- * aturan ini harus berada paling akhir. Terbaca dari deretan warna produksi:
- * Minggu 26 Juli (luar bulan) rgb(77,77,77), Senin sampai Jumat 27-31 Juli
- * (luar bulan) rgb(143,143,143), Sabtu 1 dan Minggu 2 Agustus rgb(77,77,77),
- * lalu Senin sampai Jumat 3-7 Agustus rgb(23,23,23).
- */
 .weekend {
     color: var(--ds-gray-900);
 }
 
-/* .inRange carries no colour. Production has no text class for a day in the
-   middle of a range, so it keeps whatever the rules above give it: a weekend
-   stays gray-900 and a day of the neighbouring month stays gray-700 (measured
-   10 Nov 2026 on Saturday Oct 31 inside a selected range: rgb(77, 77, 77)). */
-
-/* Hover preview on an eligible day (not disabled / selected / today). */
-.hovered:not(.disabled):not(.selected):not(.highlight) {
-    color: var(--ds-gray-1000);
-    border-color: var(--ds-gray-500);
-}
-
-/* Range endpoints / single selection. */
-.selected {
-    background: var(--ds-gray-1000);
-    color: var(--ds-background-100);
-}
-
-/* Today. */
-.highlight {
+.today {
     background: var(--ds-blue-900);
-    color: var(--ds-background-100);
+    color: var(--ds-background-100) !important;
 }
 
-/* The cell that currently holds the grid's roving focus:
-   shadow-[0_0_0_1px_var(--ds-background-100),_0_0_0_2.5px_var(--ds-gray-1000)].
-   Set from state, so it shows even while DOM focus sits elsewhere. */
+.endpoint {
+    background: var(--ds-gray-1000);
+    color: var(--ds-background-100) !important;
+}
+
+/* Further from the first click than `maxDuration` allows. */
+.tooFar {
+    background: transparent;
+    color: var(--ds-gray-700);
+    cursor: not-allowed;
+}
+
+.todayTooFar {
+    background: var(--ds-gray-100);
+    color: var(--ds-gray-700) !important;
+    cursor: not-allowed;
+}
+
 .focused {
     box-shadow:
         0 0 0 1px var(--ds-background-100),
         0 0 0 2.5px var(--ds-gray-1000);
 }
 
-
-/*
- * Today only: `focus:!shadow-[var(--ds-focus-ring)]`. While today's cell has
- * DOM focus the blue focus ring replaces the dark one above; every other day
- * keeps the dark ring. `:focus`, not `:focus-visible`: opening the popover
- * moves focus by script and the ring is there from the start in production.
- */
 .today:focus {
     box-shadow: var(--ds-focus-ring) !important;
+}
+
+/* ---- High contrast mode: backgrounds are not painted there ---- */
+@media (forced-colors: active) {
+    .day {
+        border-color: Canvas;
+    }
+
+    .day[aria-disabled='true'] {
+        color: GrayText;
+    }
+
+    .cell[aria-selected='true'] > .day {
+        text-decoration-line: underline;
+    }
+
+    .endpoint {
+        border-color: CanvasText;
+    }
+
+    .today {
+        font-weight: 700;
+    }
+
+    .focused {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
+}
+
+/* Last, because hovering wins over the high contrast colours as well. Days out
+   of range react too, as in production. */
+@media (hover: hover) {
+    .hovered:where(:hover) {
+        border-color: var(--ds-gray-alpha-500);
+        color: var(--ds-gray-1000);
+    }
+
+    .tooFar:where(:hover) {
+        border-color: transparent;
+        color: var(--ds-gray-700);
+    }
 }

@@ -245,9 +245,10 @@ export type {
     CalendarSize,
     CalendarPresets,
     CalendarPresetEntry,
+    CalendarPresetGroup,
+    CalendarDuration,
     DateValue,
     RangeValue,
-    WeekDayIndex,
 } from './components/Calendar';
 
 // Tokens CSS export — users import via:
