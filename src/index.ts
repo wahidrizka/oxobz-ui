@@ -37,14 +37,17 @@ export type { RadioProps, RadioGroupProps, RadioGroupItemProps, UseRadioOptions,
 export { Label } from './components/Label';
 export type { LabelProps } from './components/Label';
 
+export { Link } from './components/Link';
+export type { LinkProps, LinkVariant } from './components/Link';
+
 export { ChoiceboxGroup, ChoiceboxGroupItem } from './components/ChoiceboxGroup';
 export type { ChoiceboxGroupProps, ChoiceboxGroupItemProps } from './components/ChoiceboxGroup';
 
 export { CodeBlock } from './components/CodeBlock';
 export type { CodeBlockProps, SwitcherOption, SwitcherConfig } from './components/CodeBlock';
 
-export { Grid, GridSystem, GridCell } from './components/Grid';
-export type { GridSystemProps, GridProps, GridCellProps, GridCross } from './components/Grid';
+export { Grid, GridCell, GridCross, GridPage, GridSystem } from './components/Grid';
+export type { GridCellProps, GridCrossProps, GridPageProps, GridProps, GridSystemProps } from './components/Grid';
 
 export { Button, ButtonLink, CustomButton } from './components/Button';
 export type { ButtonProps, ButtonLinkProps, CustomButtonProps, CustomButtonColors, ButtonVariant, ButtonSize, ButtonShape } from './components/Button';
@@ -105,7 +108,7 @@ export type {
 } from './components/Modal';
 
 export { Menu, MenuContainer, MenuButton, MenuItem, MenuItemLocked, MenuLink, MenuSection, MenuDivider } from './components/Menu';
-export type { MenuProps, MenuPosition, MenuContainerProps, MenuButtonProps, MenuItemProps, MenuItemLockedProps, MenuLinkProps, MenuSectionProps, MenuDividerProps } from './components/Menu';
+export type { MenuProps, MenuPosition, MenuCloseReason, MenuContainerProps, MenuButtonProps, MenuItemProps, MenuItemLockedProps, MenuLinkProps, MenuSectionProps, MenuDividerProps } from './components/Menu';
 
 export { Progress } from './components/Progress';
 export type { ProgressProps, ProgressType, ProgressColors, ProgressStop } from './components/Progress';
@@ -135,10 +138,88 @@ export type {
     CommandMenuProps, CommandMenuInputProps, CommandMenuGroupProps, CommandMenuItemProps,
 } from './components/CommandMenu';
 
+export { ContextCardProvider, ContextCardTrigger } from './components/ContextCard';
+export type {
+    ContextCardAlign,
+    ContextCardProviderProps,
+    ContextCardSide,
+    ContextCardTriggerProps,
+} from './components/ContextCard';
+
+export { RelativeTimeCard } from './components/RelativeTimeCard';
+export type { RelativeTimeCardProps } from './components/RelativeTimeCard';
+
+export { DestructiveConfirmationInput } from './components/DestructiveConfirmationInput';
+export type { DestructiveConfirmationInputProps } from './components/DestructiveConfirmationInput';
+
+export { SecretValue } from './components/SecretValue';
+export type { SecretValueProps } from './components/SecretValue';
+
+export { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from './components/ContextMenu';
+export type {
+    ContextMenuContentProps,
+    ContextMenuItemProps,
+    ContextMenuProps,
+    ContextMenuTriggerProps,
+} from './components/ContextMenu';
+
+export { MultiSelectContent, MultiSelectRoot, MultiSelectRow, MultiSelectTrigger } from './components/MultiSelect';
+export type {
+    MultiSelectContentProps,
+    MultiSelectRootProps,
+    MultiSelectRowProps,
+    MultiSelectTriggerProps,
+} from './components/MultiSelect';
+
+export { DotsMenu } from './components/DotsMenu';
+export type { DotsMenuProps } from './components/DotsMenu';
+
+export {
+    Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger,
+} from './components/Sheet';
+export type {
+    SheetCloseProps, SheetContentProps, SheetDescriptionProps, SheetFooterProps, SheetHeaderProps, SheetProps,
+    SheetSide, SheetTitleProps, SheetTriggerProps, SheetVariant,
+} from './components/Sheet';
+
+export {
+    FilterParamsBar, decodeDateRangeValue, encodeDateRangeValue, useFilterParam, useSearchParamState,
+} from './components/FilterParams';
+export type {
+    AnyFilterParam, BooleanFilterParam, DateRangeFilterParam, DateRangeOptions, DateRangePreset, DateRangeValue,
+    FilterOption, FilterOptionSource, FilterOptionsContext, FilterParam, FilterParamBase, FilterParamsAi, FilterParamsBarProps,
+    FilterRouteParams, FilterSearchParams, MultiSelectFilterParam, ReadonlyFilterParam, SelectFilterParam,
+    TextInputFilterParam, TextSearchFilterParam,
+} from './components/FilterParams';
+
+export { DestructiveActionModal } from './components/DestructiveActionModal';
+export type { DestructiveActionModalProps } from './components/DestructiveActionModal';
+
+export { PieGauge } from './components/PieGauge';
+export type { PieGaugeProps } from './components/PieGauge';
+
 export { Drawer } from './components/Drawer';
 export type { DrawerProps } from './components/Drawer';
 export { Combobox, ComboboxInput, ComboboxList, ComboboxOption } from './components/Combobox';
-export type { ComboboxProps, ComboboxInputProps, ComboboxListProps, ComboboxOptionProps, ComboboxSize } from './components/Combobox';
+export type {
+    ComboboxProps, ComboboxInputProps, ComboboxListProps, ComboboxOptionProps, ComboboxSize,
+    ComboboxHandle, ComboboxOptionData,
+} from './components/Combobox';
+
+export { AddressInput, getAddressErrors } from './components/AddressInput';
+export type {
+    AddressChangeDetails,
+    AddressCountryRules,
+    AddressErrors,
+    AddressField,
+    AddressInputProps,
+    AddressLookupContext,
+    AddressLookupState,
+    AddressProvider,
+    AddressRegion,
+    AddressSuggestion,
+    AddressValue,
+} from './components/AddressInput';
 
 export { Breadcrumb, BreadcrumbItem } from './components/Breadcrumbs';
 export type { BreadcrumbProps, BreadcrumbItemProps, BreadcrumbType } from './components/Breadcrumbs';
@@ -217,11 +298,11 @@ export type { ThemeSwitcherProps } from './components/ThemeSwitcher';
 
 export {
     TableRoot, Table, TableColgroup, TableCol, TableHeader,
-    TableRow, TableHead, TableBody, TableCell, TableFooter,
+    TableRow, TableHead, TableBody, TableCell, TableCellLink, TableFooter,
 } from './components/Table';
 export type {
     TableRootProps, TableProps, TableColgroupProps, TableColProps, TableHeaderProps,
-    TableRowProps, TableHeadProps, TableBodyProps, TableCellProps, TableFooterProps,
+    TableRowProps, TableHeadProps, TableBodyProps, TableCellProps, TableCellLinkProps, TableFooterProps,
 } from './components/Table';
 
 export { Tree, Folder, File } from './components/FileTree';
