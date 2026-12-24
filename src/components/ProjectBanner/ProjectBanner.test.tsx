@@ -3,28 +3,18 @@ import { describe, it, expect, vi } from 'vitest';
 import { createRef } from 'react';
 import { ProjectBanner, type ProjectBannerVariant } from './ProjectBanner';
 
-/** Selects the root aside (the component root). */
 function getRoot(container: HTMLElement) {
-    return container.querySelector('[data-oxobz-project-banner]');
+    return container.querySelector('aside');
 }
 
 describe('ProjectBanner', () => {
     // ── Rendering ──
 
-    it('renders a root aside with data-oxobz-project-banner and data-version="v1"', () => {
+    it('renders an aside without a marker, like production', () => {
         const { container } = render(<ProjectBanner label="Message" />);
         const root = getRoot(container);
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('ASIDE');
-        expect(root).toHaveAttribute('data-version', 'v1');
         expect(root?.className).toContain('banner');
-    });
-
-    it('allows a custom data-version', () => {
-        const { container } = render(
-            <ProjectBanner data-version="v2" label="Message" />,
-        );
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
+        expect(root?.getAttributeNames()).toEqual(['class']);
     });
 
     it('renders the label text', () => {
@@ -34,9 +24,10 @@ describe('ProjectBanner', () => {
         ).toBeInTheDocument();
     });
 
-    it('renders no icon wrapper when icon is omitted', () => {
+    it('keeps the empty boxes of the icon and the action, like production', () => {
         const { container } = render(<ProjectBanner label="Message" />);
-        expect(container.querySelector('[aria-hidden="true"]')).not.toBeInTheDocument();
+        expect(container.querySelector('[aria-hidden="true"]')).toBeEmptyDOMElement();
+        expect(container.querySelector('.actionBox')).toBeEmptyDOMElement();
     });
 
     it('renders the icon inside an aria-hidden wrapper', () => {
@@ -102,6 +93,11 @@ describe('ProjectBanner', () => {
         expect(handleClick).toHaveBeenCalledTimes(1);
     });
 
+    it('renders neither for an action that has only a label', () => {
+        const { container } = render(<ProjectBanner callToAction={{ label: 'Disable' }} label="Message" />);
+        expect(container.querySelector('.actionBox')).toBeEmptyDOMElement();
+    });
+
     it('fires onClick on the anchor when both href and onClick are given', () => {
         const handleClick = vi.fn();
         render(
@@ -148,7 +144,6 @@ describe('ProjectBanner', () => {
         render(<ProjectBanner label="Message" ref={ref} />);
         expect(ref.current).toBeInstanceOf(HTMLElement);
         expect(ref.current?.tagName).toBe('ASIDE');
-        expect(ref.current).toHaveAttribute('data-oxobz-project-banner');
     });
 
     // ── Prop forwarding ──

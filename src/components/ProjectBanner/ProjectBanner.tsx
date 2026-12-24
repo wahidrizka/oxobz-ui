@@ -1,10 +1,4 @@
-import {
-    forwardRef,
-    type CSSProperties,
-    type HTMLAttributes,
-    type MouseEvent,
-    type ReactNode,
-} from 'react';
+import { forwardRef, type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '../../utils/cn';
 import styles from './ProjectBanner.module.css';
 
@@ -12,59 +6,30 @@ import styles from './ProjectBanner.module.css';
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-/**
- * Severity of the project-wide condition being communicated
- * (ProjectBannerProps['variant'] in the Geist docs). Omit for the neutral
- * gray look used when no `variant` is passed in the "Default" example.
- */
+/** `success` is blue: a measure that protects the project, not a job well done. */
 export type ProjectBannerVariant = 'gray' | 'success' | 'warning' | 'error';
 
-/**
- * The single resolving action of the banner (project-banner.html, "Behavior":
- * "Always pass a callToAction that resolves the state."). Pass `href` to
- * render an anchor (Default/Success/Error examples) or `onClick` to render a
- * button (Warning example, "Undo Rollback"). Both may be supplied together.
- */
+/** With an `href` it is a link, without one a button. */
 export interface ProjectBannerCallToAction {
-    /** Text of the underlined call-to-action. */
     label: ReactNode;
-
-    /** Destination URL — renders the action as an `<a>`. */
     href?: string;
-
-    /** Click handler — renders the action as a `<button type="button">` when no `href` is given. */
     onClick?: (event: MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => void;
 }
 
-export interface ProjectBannerProps
-    extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
-    /** Severity driving the color of text, background, and border. Default: `'gray'`. */
+export interface ProjectBannerProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
+    /** How serious it is. @default 'gray' */
     variant?: ProjectBannerVariant;
 
-    /** Icon shown at 16x16 before the message; always from `@oxobz/icons`. */
+    /** Drawn before the message. */
     icon?: ReactNode;
 
-    /** The banner message. */
+    /** The message, in one sentence. */
     label: ReactNode;
 
-    /** The single resolving action (see "Behavior" — a banner should always have one). */
+    /** What resolves the state. A banner cannot be dismissed, so it should always have one. */
     callToAction?: ProjectBannerCallToAction;
-
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Per-variant focus-ring accent                                      */
-/* ------------------------------------------------------------------ */
-
-/**
- * Verified against project-banner.html: every example sets
- * `--banner-focus-color` inline on the call-to-action. Default and Success
- * both use `--ds-blue-600` (ProjectBanner has no distinct "success" hue —
- * it reuses the blue family for the informational state); Warning and Error
- * use their own `-700` accent instead.
- */
 const FOCUS_COLOR: Record<ProjectBannerVariant, string> = {
     gray: 'var(--ds-blue-600)',
     success: 'var(--ds-blue-600)',
@@ -77,92 +42,40 @@ const FOCUS_COLOR: Record<ProjectBannerVariant, string> = {
 /* ------------------------------------------------------------------ */
 
 /**
- * Used for temporary, project-wide notifications that require resolution
- * (project-banner.html, intro copy).
+ * Used for temporary, project-wide notifications that require resolution.
  *
- * Rendered DOM (Geist production / geistcn structure):
- * ```html
- * <aside class="banner [variant]" data-oxobz-project-banner="" data-version="v1">
- *   <div class="inner">
- *     <div class="message">
- *       <div aria-hidden="true" class="icon">…svg…</div>
- *       <p>{label}</p>
- *     </div>
- *     <div class="ctaWrap">
- *       <a class="cta" href={href} style="--banner-focus-color: ...">{label}</a>
- *       <!-- or <button class="cta" type="button"> when no href -->
- *     </div>
- *   </div>
- * </aside>
- * ```
- *
- * Non-dismissible by design (project-banner.html, "Behavior": "If the
- * message can be dismissed without resolving the underlying state, it isn't
- * banner-worthy") — there is intentionally no close/dismiss affordance.
+ * Follows production's own code (function `ii` in module 57215, read 24 Dec
+ * 2026), including the boxes that stay when there is no icon or no action.
  */
 const ProjectBanner = forwardRef<HTMLElement, ProjectBannerProps>(
-    (
-        {
-            callToAction,
-            className,
-            icon,
-            label,
-            variant = 'gray',
-            'data-version': dataVersion = 'v1',
-            ...rest
-        },
-        ref,
-    ) => {
-        const focusColor = FOCUS_COLOR[variant];
+    ({ variant = 'gray', icon, label, callToAction, className, ...rest }, ref) => {
+        const action = {
+            className: styles.action,
+            onClick: callToAction?.onClick,
+            style: { '--banner-focus-color': FOCUS_COLOR[variant] } as CSSProperties,
+        };
 
         return (
-            <aside
-                {...rest}
-                className={cn(styles.banner, styles[variant], className)}
-                data-oxobz-project-banner=""
-                data-version={dataVersion}
-                ref={ref}
-            >
+            <aside ref={ref} className={cn(styles.banner, styles[variant], className)} {...rest}>
                 <div className={styles.inner}>
                     <div className={styles.message}>
-                        {icon && (
-                            <div aria-hidden="true" className={styles.icon}>
-                                {icon}
-                            </div>
-                        )}
-                        <p className={styles.text}>{label}</p>
-                    </div>
-                    {callToAction && (
-                        <div className={styles.ctaWrap}>
-                            {callToAction.href ? (
-                                <a
-                                    className={styles.cta}
-                                    href={callToAction.href}
-                                    onClick={callToAction.onClick}
-                                    style={
-                                        {
-                                            '--banner-focus-color': focusColor,
-                                        } as CSSProperties
-                                    }
-                                >
-                                    {callToAction.label}
-                                </a>
-                            ) : (
-                                <button
-                                    className={styles.cta}
-                                    onClick={callToAction.onClick}
-                                    style={
-                                        {
-                                            '--banner-focus-color': focusColor,
-                                        } as CSSProperties
-                                    }
-                                    type="button"
-                                >
-                                    {callToAction.label}
-                                </button>
-                            )}
+                        <div aria-hidden className={styles.icon}>
+                            {icon}
                         </div>
-                    )}
+                        <p>{label}</p>
+                    </div>
+                    {/* Given both, production draws a button and a link with the same label. */}
+                    <div className={styles.actionBox}>
+                        {callToAction?.href !== undefined ? (
+                            <a {...action} href={callToAction.href}>
+                                {callToAction.label}
+                            </a>
+                        ) : callToAction && 'onClick' in callToAction ? (
+                            <button {...action} type="button">
+                                {callToAction.label}
+                            </button>
+                        ) : null}
+                    </div>
                 </div>
             </aside>
         );

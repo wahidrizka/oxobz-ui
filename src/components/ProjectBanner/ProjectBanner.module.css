@@ -1,70 +1,72 @@
 /**
- * ProjectBanner — CSS Module
- *
- * No dedicated "project-banner-module" exists in any _nextstatic/chunks/*.css
- * file (grepped "[a-zA-Z0-9_-]*banner[a-zA-Z0-9_-]*-module" — no hits). The
- * production markup is built entirely from geistcn/Tailwind utility classes,
- * so this module translates those utilities directly from
- * _nextstatic/component-inspect-element/project-banner.html (source of
- * truth), resolving arbitrary values against Tailwind's documented defaults
- * (`md:` starts at 601px) and against 2dd69db0a79ce415.css for plain
- * utilities (e.g. .rounded-xs{border-radius:2px}, .z-30{z-index:30}).
- *
- * Per-variant colors and the `--banner-focus-color` inline style were read
- * off each of the four documented examples (Default/Success/Warning/Error).
+ * ProjectBanner. Rules read off the utilities of the functions `ii` and `ih`
+ * in module 57215 of Geist's live bundle and what they compile to there
+ * (24 Dec 2026).
  */
 
-/* ---- Root (snapshot <aside>) ---- */
 .banner {
     display: flex;
-    z-index: 30;
-    column-gap: 8px;
     justify-content: center;
     align-items: center;
-    padding-top: 8px;
-    padding-bottom: 8px;
-    line-height: 20px;
-    border-top: 1px solid;
-    border-bottom: 1px solid;
+    column-gap: 8px;
+    z-index: 30;
     min-height: 40px;
-    transform: translateY(-1px);
+    padding-block: 8px;
+    border-block: 1px solid;
     font-size: 14px;
-    box-sizing: border-box;
+    line-height: 20px;
+    translate: 0 -1px;
 }
 
-/* ---- Variants (snapshot: text-*-900 bg-*-100 border-*-400) ---- */
 .gray {
     color: var(--ds-gray-900);
-    background: var(--ds-gray-100);
+    background-color: var(--ds-gray-100);
     border-color: var(--ds-gray-400);
 }
 
 .success {
     color: var(--ds-blue-900);
-    background: var(--ds-blue-100);
+    background-color: var(--ds-blue-100);
     border-color: var(--ds-blue-400);
 }
 
 .warning {
     color: var(--ds-amber-900);
-    background: var(--ds-amber-100);
+    background-color: var(--ds-amber-100);
     border-color: var(--ds-amber-400);
 }
 
 .error {
     color: var(--ds-red-900);
-    background: var(--ds-red-100);
+    background-color: var(--ds-red-100);
     border-color: var(--ds-red-400);
 }
 
-/* ---- Inner (snapshot: flex flex-col gap-2 px-6 w-full md:justify-center md:flex-row md:items-center) ---- */
 .inner {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding-left: 24px;
-    padding-right: 24px;
     width: 100%;
+    padding-inline: 24px;
+}
+
+.message {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.icon {
+    flex-shrink: 0;
+}
+
+/* From Tailwind's reset, which production relies on. */
+.icon svg {
+    display: block;
+}
+
+.actionBox {
+    margin-inline-start: 24px;
 }
 
 @media (min-width: 601px) {
@@ -73,108 +75,78 @@
         justify-content: center;
         align-items: center;
     }
-}
 
-/* ---- Message group (snapshot: flex gap-2 items-center) ---- */
-.message {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
-
-/* ---- Icon wrapper (snapshot: aria-hidden div, "shrink-0") ---- */
-.icon {
-    flex-shrink: 0;
-    display: flex;
-}
-
-.text {
-    margin: 0;
-}
-
-/* ---- Call-to-action wrapper (snapshot: ml-6 md:ml-0) ---- */
-.ctaWrap {
-    margin-left: 24px;
-}
-
-@media (min-width: 601px) {
-    .ctaWrap {
-        margin-left: 0;
+    .actionBox {
+        margin-inline-start: 0;
     }
 }
 
-/* ---- Call-to-action link/button (snapshot CTA classes, shared by <a> and <button>) ---- */
-.cta {
-    cursor: pointer;
-    background: transparent;
-    padding: 4px 0;
-    font-family:
-        var(--font-sans, var(--font-sans-fallback)),
-        ui-sans-serif,
-        system-ui,
-        -apple-system,
-        sans-serif;
-    font-weight: 500;
-    text-decoration: underline;
-    text-underline-offset: 5px;
-    border: none;
-    outline: none;
-    border-radius: 2px;
+.action {
     height: 24px;
-    margin-top: -1px;
-    margin-bottom: -1px;
+    margin-block: -1px;
+    padding: 4px 0;
+    border-style: none;
+    border-radius: 2px;
+    outline-style: none;
+    background-color: transparent;
+    cursor: pointer;
+    font-family: var(--font-geist-sans);
+    font-weight: 500;
+    text-decoration-line: underline;
+    text-underline-offset: 5px;
 }
 
-.cta:focus-visible {
-    box-shadow:
-        0 0 0 2px var(--ds-background-100),
-        0 0 0 4px var(--banner-focus-color, var(--ds-focus-color));
-    outline: none;
-}
-
-/* Underline + text color per variant (snapshot: decoration-*-400/500, text-*-1000, hover:text-*-900) */
-.gray .cta {
+.gray .action {
     color: var(--ds-gray-1000);
     text-decoration-color: var(--ds-gray-500);
 }
 
-.gray .cta:hover {
-    color: var(--ds-gray-900);
-    text-decoration-color: var(--ds-gray-500);
-}
-
-.success .cta {
+.success .action {
     color: var(--ds-blue-1000);
     text-decoration-color: var(--ds-blue-400);
 }
 
-.success .cta:hover {
-    color: var(--ds-blue-900);
-    text-decoration-color: var(--ds-blue-500);
-}
-
-.warning .cta {
+.warning .action {
     color: var(--ds-amber-1000);
     text-decoration-color: var(--ds-amber-400);
 }
 
-.warning .cta:hover {
-    color: var(--ds-amber-900);
-    text-decoration-color: var(--ds-amber-500);
-}
-
-.error .cta {
+.error .action {
     color: var(--ds-red-1000);
     text-decoration-color: var(--ds-red-400);
 }
 
-.error .cta:hover {
-    color: var(--ds-red-900);
-    text-decoration-color: var(--ds-red-500);
+@media (hover: hover) {
+    .gray .action:hover {
+        color: var(--ds-gray-900);
+    }
+
+    .success .action:hover {
+        color: var(--ds-blue-900);
+        text-decoration-color: var(--ds-blue-500);
+    }
+
+    .warning .action:hover {
+        color: var(--ds-amber-900);
+        text-decoration-color: var(--ds-amber-500);
+    }
+
+    .error .action:hover {
+        color: var(--ds-red-900);
+        text-decoration-color: var(--ds-red-500);
+    }
+}
+
+/* In production only a banner that comes from the server has this ring: it is
+   written as an `!important` inline variable, which React cannot set in the browser. */
+.action:focus-visible {
+    box-shadow:
+        0 0 0 2px var(--ds-background-100),
+        0 0 0 4px var(--banner-focus-color);
 }
 
 @media (forced-colors: active) {
-    .cta:focus-visible {
+    .action:focus-visible {
         outline: 2px solid CanvasText;
         outline-offset: 2px;
     }
