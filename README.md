@@ -1,7 +1,7 @@
 # @oxobz/ui
 
 React design system components, styled after [Geist](https://vercel.com/geist).
-66 components, CSS Modules, no runtime CSS-in-JS.
+67 components, CSS Modules, no runtime CSS-in-JS.
 
 > **Pre-1.0.** The public API still changes between minor versions while
 > components are verified against the Geist reference. Pin an exact version if
