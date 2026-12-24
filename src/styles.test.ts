@@ -14,7 +14,8 @@ function selectorsWithoutLayer(css: string): string[] {
         if (char === '{') {
             const prelude = text.trim();
             if (!prelude.startsWith('@') && !open.some((outer) => /^@(layer|keyframes)/.test(outer))) {
-                found.push(...prelude.split(/,(?![^(]*\))/).map((selector) => selector.trim()));
+                const list = prelude.replace(/\((?:[^()]|\([^()]*\))*\)/g, (inner) => inner.replaceAll(',', ' '));
+                found.push(...list.split(',').map((selector) => selector.trim()));
             }
             open.push(prelude);
         } else if (char === '}') open.pop();
@@ -28,7 +29,7 @@ const layerNames = (css: string) => [...css.matchAll(/@layer\s+([^{;]+)/g)].map(
 describe('the stylesheet, seen from the page that imports it', () => {
     it('finds the stylesheets', () => {
         expect(sheets.length).toBeGreaterThan(70);
-        expect(selectorsWithoutLayer('a, .b { c: d } @layer x { i {} } @media y { u { } }')).toEqual(['a', '.b', 'u']);
+        expect(selectorsWithoutLayer('a, .b:is(c, :has(d)) e { } @layer x { i {} } @media y { u { } }')).toEqual(['a', '.b:is(c  :has(d)) e', 'u']);
     });
 
     // A plain `strong` rule once made bold text on dark buttons invisible.
