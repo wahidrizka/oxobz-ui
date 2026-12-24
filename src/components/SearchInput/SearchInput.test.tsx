@@ -17,6 +17,11 @@ describe('SearchInput', () => {
         expect(field()).toHaveAttribute('aria-label', 'Find a repo');
     });
 
+    it.each([true, false])('has the name of its label (clearable=%s)', (clearable) => {
+        show({ clearable, label: 'Find a repo' });
+        expect(screen.getByRole('searchbox', { name: 'Find a repo' })).toBe(field());
+    });
+
     // ── Prefix ──
 
     it('starts with a magnifying glass, a smaller one in the small size', () => {
@@ -42,8 +47,12 @@ describe('SearchInput', () => {
 
     it('shows a spinner while loading, whatever the prefix is', () => {
         show({ loading: true, prefix: <span>custom</span> });
-        expect(prefix()?.querySelector('[role="status"]')).toBeInTheDocument();
+        const spinner = prefix()?.querySelector('[role="status"]');
+        expect(spinner).toBeInTheDocument();
         expect(prefix()).not.toHaveTextContent('custom');
+        // As large as the icon through a class, which the page can still override.
+        expect(spinner).not.toHaveAttribute('style');
+        expect(spinner?.className).toBe('spinner size-md spinner');
     });
 
     // ── Clearing, from ClearableInput ──

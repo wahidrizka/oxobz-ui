@@ -5,6 +5,7 @@ import { MagnifyingGlass, MagnifyingGlassSmall } from '@oxobz/icons';
 import { ClearableInput, type ClearableInputProps } from '../ClearableInput';
 import { Input } from '../Input';
 import { Spinner } from '../Spinner';
+import styles from './SearchInput.module.css';
 
 export interface SearchInputProps extends Omit<ClearableInputProps, 'prefixStyling' | 'type'> {
     /** Clears the field with Escape and with an "Esc" button (default: true). */
@@ -28,13 +29,7 @@ const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
                 {...rest}
                 prefix={
                     loading ? (
-                        <Spinner
-                            size="md"
-                            style={{
-                                width: 'var(--ds-control-decoration-size)',
-                                height: 'var(--ds-control-decoration-size)',
-                            }}
-                        />
+                        <Spinner className={styles.spinner} size="md" />
                     ) : prefix === undefined ? (
                         icon
                     ) : (

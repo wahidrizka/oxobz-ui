@@ -1,0 +1,7 @@
+/* Source: the live bundle, module 941732 (24 Dec 2026). */
+
+/* As large as the icon it stands in for, not the 16 pixels of its own size. */
+.spinner {
+    width: var(--ds-control-decoration-size);
+    height: var(--ds-control-decoration-size);
+}
