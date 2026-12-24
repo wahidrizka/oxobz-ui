@@ -254,6 +254,8 @@
     padding: var(--padding) 0;
     background: var(--ds-background-100);
     counter-reset: line;
+    /* Code reads left to right on a right-to-left page too. */
+    direction: ltr;
 
     /* Shiki token color mapping */
     --shiki-color-text: var(--ds-gray-1000);

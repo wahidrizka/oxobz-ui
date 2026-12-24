@@ -48,6 +48,12 @@ describe('the stylesheet, seen from the page that imports it', () => {
         expect(names.filter((name) => /^(theme|base|components|utilities)$/.test(name))).toEqual([]);
     });
 
+    // Whoever builds an app with the package drops a file that nobody takes anything from.
+    it('says which files do their work by being imported', () => {
+        const { sideEffects } = JSON.parse(readFileSync('package.json', 'utf8'));
+        expect(sideEffects).toEqual(['**/*.css', '**/prism-setup.*', '**/vendor/prismjs/**']);
+    });
+
     // A page may load this sheet ahead of Tailwind v4: whoever names `base` first says where it stands.
     it("states Tailwind's order before it adds to `base`", () => {
         const tokens = sheets.find(({ file }) => /^tokens.index\.css$/.test(file));

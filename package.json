@@ -19,7 +19,8 @@
     },
     "sideEffects": [
         "**/*.css",
-        "**/prism-setup.*"
+        "**/prism-setup.*",
+        "**/vendor/prismjs/**"
     ],
     "files": [
         "dist",
