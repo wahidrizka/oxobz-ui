@@ -103,7 +103,6 @@
     font-family: var(--font-geist-sans);
     font-size: 16px;
     line-height: 20px;
-    letter-spacing: 0;
     font-weight: 500;
 }
 
@@ -111,7 +110,6 @@
     font-family: var(--font-geist-sans);
     font-size: 14px;
     line-height: 20px;
-    letter-spacing: 0;
     font-weight: 500;
 }
 
@@ -119,7 +117,6 @@
     font-family: var(--font-geist-sans);
     font-size: 12px;
     line-height: 16px;
-    letter-spacing: 0;
     font-weight: 500;
 }
 
@@ -131,7 +128,6 @@
     font-family: var(--font-geist-sans);
     font-size: 20px;
     line-height: 32px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -139,7 +135,6 @@
     font-family: var(--font-geist-sans);
     font-size: 18px;
     line-height: 20px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -147,7 +142,6 @@
     font-family: var(--font-geist-sans);
     font-size: 16px;
     line-height: 20px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -155,7 +149,6 @@
     font-family: var(--font-geist-sans);
     font-size: 14px;
     line-height: 20px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -163,7 +156,6 @@
     font-family: var(--font-mono);
     font-size: 14px;
     line-height: 20px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -171,7 +163,6 @@
     font-family: var(--font-geist-sans);
     font-size: 13px;
     line-height: 16px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -179,7 +170,6 @@
     font-family: var(--font-mono);
     font-size: 13px;
     line-height: 20px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -187,7 +177,6 @@
     font-family: var(--font-geist-sans);
     font-size: 12px;
     line-height: 16px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -195,7 +184,6 @@
     font-family: var(--font-mono);
     font-size: 12px;
     line-height: 16px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -207,7 +195,6 @@
     font-family: var(--font-geist-sans);
     font-size: 24px;
     line-height: 36px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -215,7 +202,6 @@
     font-family: var(--font-geist-sans);
     font-size: 20px;
     line-height: 36px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -223,7 +209,6 @@
     font-family: var(--font-geist-sans);
     font-size: 18px;
     line-height: 28px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -231,7 +216,6 @@
     font-family: var(--font-geist-sans);
     font-size: 16px;
     line-height: 24px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -239,7 +223,6 @@
     font-family: var(--font-geist-sans);
     font-size: 14px;
     line-height: 20px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
@@ -247,7 +230,13 @@
     font-family: var(--font-geist-sans);
     font-size: 13px;
     line-height: 18px;
-    letter-spacing: 0;
+    font-weight: 400;
+}
+
+.text-copy-14-mono {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 20px;
     font-weight: 400;
 }
 
@@ -255,7 +244,6 @@
     font-family: var(--font-mono);
     font-size: 13px;
     line-height: 18px;
-    letter-spacing: 0;
     font-weight: 400;
 }
 
