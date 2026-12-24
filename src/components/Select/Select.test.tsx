@@ -85,11 +85,12 @@ describe('Select', () => {
             </Select>,
         );
         const select = screen.getByRole('combobox');
-        expect(select).toHaveValue('Select a fruit');
+        expect(select).toHaveValue('');
+        expect(select).toHaveDisplayValue('Select a fruit');
         const placeholderOption = screen.getAllByRole('option')[0];
         expect(placeholderOption).toBeDisabled();
         expect(placeholderOption).toHaveAttribute('label', 'Select a fruit');
-        expect(placeholderOption).toHaveAttribute('value', 'Select a fruit');
+        expect(placeholderOption).toHaveAttribute('value', '');
         expect(placeholderOption.className).toContain('placeholder');
     });
 
@@ -307,5 +308,34 @@ describe('Select', () => {
 
     it('has the correct displayName', () => {
         expect(Select.displayName).toBe('Select');
+    });
+
+    it('shows the placeholder while the state is empty, and picks the first option from there', () => {
+        const onChange = vi.fn();
+        const box = (value: string) => (
+            <Select aria-label="Region" onChange={(event) => onChange(event.target.value)} placeholder="Pick one" value={value}>
+                <option value="a">Alpha</option>
+            </Select>
+        );
+        const { rerender } = render(box(''));
+        expect(screen.getByRole('combobox')).toHaveDisplayValue('Pick one');
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'a' } });
+        expect(onChange).toHaveBeenCalledWith('a');
+        // 0.7.1 had the text of the placeholder for a value.
+        rerender(box('Pick one'));
+        expect(screen.getByRole('combobox')).toHaveDisplayValue('Pick one');
+        rerender(box('a'));
+        expect(screen.getByRole('combobox')).toHaveDisplayValue('Alpha');
+    });
+
+    it('does not let a form go while `required` still shows the placeholder', () => {
+        render(
+            <Select aria-label="Region" placeholder="Pick one" required>
+                <option value="a">Alpha</option>
+            </Select>,
+        );
+        expect(screen.getByRole('combobox')).toBeInvalid();
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'a' } });
+        expect(screen.getByRole('combobox')).toBeValid();
     });
 });

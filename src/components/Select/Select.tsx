@@ -92,10 +92,9 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
 
         // Production behaviour: with a placeholder and no explicit value,
         // the (disabled) placeholder option is the initially selected one.
-        const resolvedDefaultValue =
-            placeholder != null && defaultValue === undefined
-                ? placeholder
-                : defaultValue;
+        // It has no value of its own, as HTML wants it. On Geist its value is its text, so that
+        // `required` lets it through and a state that starts empty shows the first real option.
+        const asValue = <T,>(given: T) => (placeholder != null && (given ?? placeholder) === placeholder ? '' : given);
 
         return (
             <label
@@ -132,15 +131,15 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
                         id={selectId}
                         ref={ref}
                         {...(value !== undefined
-                            ? { value }
-                            : { defaultValue: resolvedDefaultValue })}
+                            ? { value: asValue(value) }
+                            : { defaultValue: asValue(defaultValue) })}
                     >
                         {placeholder != null && (
                             <option
                                 className={styles.placeholder}
                                 disabled
                                 label={placeholder}
-                                value={placeholder}
+                                value=""
                             >
                                 {placeholder}
                             </option>
