@@ -9,6 +9,7 @@ import {
     useId,
     useRef,
     useState,
+    isValidElement,
     type ChangeEvent,
     type HTMLAttributes,
     type InputHTMLAttributes,
@@ -40,6 +41,21 @@ interface OptionMeta {
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
+
+/** The text of an option, also when JSX made several pieces of it: `{name} ({code})`. */
+function textOf(node: ReactNode): string {
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(textOf).join('');
+    return isValidElement<{ children?: ReactNode }>(node) ? textOf(node.props.children) : '';
+}
+
+/** The options in the order they stand on the page, which is not the order they registered in. */
+function byPosition([a]: [string, OptionMeta], [b]: [string, OptionMeta]): number {
+    const first = document.getElementById(a);
+    const second = document.getElementById(b);
+    if (!first || !second) return 0;
+    return first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+}
 
 /**
  * Whether an option label matches the current query. `null` query means the
@@ -219,7 +235,7 @@ const Combobox = forwardRef<HTMLDivElement, ComboboxProps>(
         /** Ordered ids of options that match `q` and are enabled. */
         const visibleIds = useCallback((q: string | null): string[] => {
             const ids: string[] = [];
-            for (const [optionId, meta] of optionsRef.current) {
+            for (const [optionId, meta] of [...optionsRef.current].sort(byPosition)) {
                 if (!meta.disabled && matchesQuery(meta.label, q)) ids.push(optionId);
             }
             return ids;
@@ -346,8 +362,10 @@ const Combobox = forwardRef<HTMLDivElement, ComboboxProps>(
                         break;
                     }
                     case 'Enter': {
-                        if (!open || !activeId) return;
+                        if (!open) return;
+                        // With an open list Enter picks, and never sends the form around it.
                         event.preventDefault();
+                        if (!activeId) return;
                         const meta = optionsRef.current.get(activeId);
                         if (meta && !meta.disabled) selectOption(meta.value);
                         break;
@@ -463,7 +481,7 @@ export interface ComboboxInputProps
  * the root context. Forwards the ref to the `<input>`.
  */
 const ComboboxInput = forwardRef<HTMLInputElement, ComboboxInputProps>(
-    ({ className, onFocus, onClick, ...rest }, ref) => {
+    ({ className, onFocus, onClick, onKeyDown, ...rest }, ref) => {
         const ctx = useComboboxContext('ComboboxInput');
         const setRef = mergeRefs<HTMLInputElement>(ref, ctx.inputRef);
 
@@ -508,7 +526,10 @@ const ComboboxInput = forwardRef<HTMLInputElement, ComboboxInputProps>(
                     onChange={(event: ChangeEvent<HTMLInputElement>) =>
                         ctx.handleInputChange(event.target.value)
                     }
-                    onKeyDown={ctx.onInputKeyDown}
+                    onKeyDown={(event) => {
+                        onKeyDown?.(event);
+                        if (!event.defaultPrevented) ctx.onInputKeyDown(event);
+                    }}
                     onFocus={(event) => {
                         onFocus?.(event);
                         if (!event.defaultPrevented) ctx.openList();
@@ -621,12 +642,15 @@ export interface ComboboxOptionProps
  * carries `aria-selected` + `data-highlighted` (the active-descendant).
  */
 const ComboboxOption = forwardRef<HTMLLIElement, ComboboxOptionProps>(
-    ({ value, disabled = false, prefix, suffix, className, style, children, ...rest }, ref) => {
+    (
+        { value, disabled = false, prefix, suffix, className, style, children, onClick, onMouseEnter, ...rest },
+        ref,
+    ) => {
         const ctx = useComboboxContext('ComboboxOption');
         const reactId = useId();
         const optionId = `combobox-option-${reactId}`;
 
-        const label = typeof children === 'string' ? children : String(value);
+        const label = textOf(children) || value;
 
         const { register, unregister } = ctx;
         useEffect(() => {
@@ -652,10 +676,14 @@ const ComboboxOption = forwardRef<HTMLLIElement, ComboboxOptionProps>(
                 className={cn(styles.option, disabled && styles.optionDisabled, className)}
                 style={{ height: 36, ...style }}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                    if (!disabled) ctx.selectOption(value);
+                onClick={(event) => {
+                    onClick?.(event);
+                    if (!disabled && !event.defaultPrevented) ctx.selectOption(value);
+                    // Inside a <label> the browser would click the field next, which opens the list again.
+                    event.preventDefault();
                 }}
-                onMouseEnter={() => {
+                onMouseEnter={(event) => {
+                    onMouseEnter?.(event);
                     if (!disabled) ctx.setActiveId(optionId);
                 }}
             >

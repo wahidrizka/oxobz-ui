@@ -255,4 +255,53 @@ describe('Combobox', () => {
         expect(Combobox.List).toBe(ComboboxList);
         expect(Combobox.Option).toBe(ComboboxOption);
     });
+
+    describe('as part of a page', () => {
+        const Region = (props: { onPick?: () => void }) => (
+            <form>
+                <label>
+                    Region
+                    <Combobox>
+                        <ComboboxInput />
+                        <ComboboxList>
+                            <ComboboxOption onClick={props.onPick} value="sin1">
+                                {'Singapore'} ({'SG'})
+                            </ComboboxOption>
+                            <ComboboxOption value="fra1">
+                                <b>Frankfurt</b>
+                            </ComboboxOption>
+                        </ComboboxList>
+                    </Combobox>
+                </label>
+            </form>
+        );
+
+        it('finds and shows an option by its text, whatever it is made of', () => {
+            render(<Region />);
+            const field = screen.getByRole('searchbox');
+            fireEvent.click(field);
+            fireEvent.change(field, { target: { value: 'sing' } });
+            fireEvent.click(screen.getByRole('option', { name: /Singapore/ }));
+            expect(field).toHaveValue('Singapore (SG)');
+        });
+
+        it('stays closed after a pick inside a label, and calls the handler of the page', () => {
+            const onPick = vi.fn();
+            render(<Region onPick={onPick} />);
+            const field = screen.getByRole('searchbox');
+            fireEvent.click(field);
+            // Nobody hands the click on to the field of the label.
+            expect(fireEvent.click(screen.getByRole('option', { name: /Singapore/ }))).toBe(false);
+            expect(onPick).toHaveBeenCalledOnce();
+            expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false');
+        });
+
+        it('keeps Enter to itself while the list is open', () => {
+            render(<Region />);
+            const field = screen.getByRole('searchbox');
+            fireEvent.click(field);
+            fireEvent.change(field, { target: { value: 'nowhere' } });
+            expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+        });
+    });
 });
