@@ -392,6 +392,10 @@ class Toast extends Component<ToastProps, ToastState> {
 
 let hasSingleton = false;
 const mountedAreas: Toasts[] = [];
+
+/* Production's own key is the time alone, so that of several toasts sent by one
+   click only the first showed up. */
+let serial = 0;
 let resolveApi: (api: ToastsApi) => void = () => undefined;
 let apiReady = new Promise<ToastsApi>((resolve) => {
     resolveApi = resolve;
@@ -514,7 +518,7 @@ export class Toasts extends Component<ToastsProps, ToastsState> {
 
     message = (input: ToastInput) => {
         const options = asOptions(input);
-        const key = options.key || String(Date.now());
+        const key = options.key || `${Date.now()}-${serial++}`;
         this.setState((state) => {
             const { messages } = state;
             if (messages.findIndex((message) => message.key === key) !== -1) return null;

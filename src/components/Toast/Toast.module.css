@@ -101,6 +101,12 @@
     color: var(--ds-gray-1000);
 }
 
+/* In the dark theme gray-1000 is nearly white, which production leaves
+   unreadable on the yellow (1.8 to 1). */
+:global(.dark-theme) .warning {
+    color: var(--ds-gray-100);
+}
+
 /* !p-0 */
 .fullBleed {
     padding: 0 !important;
@@ -273,6 +279,10 @@
     color: var(--ds-gray-1000) !important;
 }
 
+:global(.dark-theme) .controls-warning button {
+    color: var(--ds-gray-100) !important;
+}
+
 /* text-inherit on the Undo button */
 .undo.undo {
     color: inherit;
@@ -302,6 +312,10 @@
 /* first-of-type:!text-[var(--ds-gray-1000)] */
 .cancel-warning:first-of-type {
     color: var(--ds-gray-1000) !important;
+}
+
+:global(.dark-theme) .cancel-warning:first-of-type {
+    color: var(--ds-gray-100) !important;
 }
 
 @media (forced-colors: active) {

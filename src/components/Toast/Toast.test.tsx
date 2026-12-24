@@ -91,7 +91,7 @@ describe('Toasts', () => {
         expect(card).toHaveAttribute('aria-atomic', 'true');
         expect(card).toHaveAttribute('aria-labelledby', '');
         expect(card).toHaveAttribute('data-version', 'v1');
-        expect(card).toHaveAttribute('data-testid', `oxobz-toast/${Date.now()}`);
+        expect(card.dataset.testid).toMatch(new RegExp(`^oxobz-toast/${Date.now()}-\\d+$`));
         expect(card.className).toBe('toastContainer');
         const message = card.querySelector('[id="toast-message"]');
         expect(message?.className).toBe('message');
@@ -128,7 +128,7 @@ describe('Toasts', () => {
         await send(() => toasts[type]());
         const [card] = cards();
         expect(card.className).toBe(`toastContainer ${type}`);
-        expect(card).toHaveAttribute('data-testid', `oxobz-toast-${type}/${Date.now()}`);
+        expect(card.dataset.testid).toMatch(new RegExp(`^oxobz-toast-${type}/${Date.now()}-\\d+$`));
         expect(card).toHaveTextContent(fallback);
         const prefix = card.querySelector('.oxobz-sr-only');
         if (announced) expect(prefix).toHaveTextContent(`${type}:`);
@@ -337,6 +337,20 @@ describe('Toasts', () => {
     });
 
     // ── The list ──
+
+    it('shows every message of one click, in their order', async () => {
+        render(<Toasts />);
+        await send(() => {
+            toasts.success('Saved');
+            toasts.warning('Not verified yet');
+            toasts.message('Done');
+        });
+        expect(cards().map((card) => card.textContent)).toEqual([
+            expect.stringContaining('Saved'),
+            expect.stringContaining('Not verified yet'),
+            expect.stringContaining('Done'),
+        ]);
+    });
 
     it('ignores a second message with the same key', async () => {
         render(<Toasts />);
