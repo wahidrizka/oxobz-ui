@@ -219,15 +219,17 @@ function V0Button({ action, code }: { action: 'ask' | 'build'; code: string }) {
 
     return (
         <SplitButton
+            Component={ButtonLink}
             buttonProps={{
-                /* A link in production. Our SplitButton only takes a button there. */
-                onClick: () => window.open(v0Url('build-minimal', code), '_blank', 'noopener,noreferrer'),
+                href: v0Url('build-minimal', code),
+                rel: 'noopener noreferrer',
                 size: 'small',
-                typeName: 'button',
+                target: '_blank',
                 variant: 'secondary',
             }}
             menuAlignment="bottom-end"
             menuButtonLabel="open in v0"
+            /* Each item is a link. In production the link is around the item, right inside the <ul>. */
             menuItems={
                 <>
                     <SplitButtonMenuItem
@@ -397,8 +399,10 @@ const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(
         if (pure) return code;
 
         const text = textToCopy || children;
-        /* A filename containing "tailwind" wins over the language. */
-        const agentLanguage = filename?.includes('tailwind') ? 'tailwind' : language;
+        /* A filename containing "tailwind" wins over the language, its extension stands in for an empty one. */
+        const agentLanguage = filename?.includes('tailwind')
+            ? 'tailwind'
+            : language || filename?.split('.').pop();
 
         const showTabs = !!tabs && tabs.options.length <= Math.min(maxItems, 5);
         const hasBar = !!(filename || headerActions);
@@ -455,7 +459,7 @@ const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(
                         {filename && (
                             <div className={styles.fileName}>
                                 <div aria-hidden="true" className={styles.iconWrapper}>
-                                    {filenameIcon ?? <LanguageIcon language={agentLanguage} />}
+                                    {filenameIcon ?? <LanguageIcon language={agentLanguage ?? ''} />}
                                 </div>
                                 <span className={styles.filenameP}>{filename}</span>
                             </div>

@@ -117,6 +117,8 @@ describe('CodeBlock', () => {
             </CodeBlock>,
         );
         expect(getRoot(container)).toHaveAttribute('data-agent-language', 'tailwind');
+        rerender(<CodeBlock filename="Table.tsx" language="">{'x'}</CodeBlock>);
+        expect(getRoot(container)).toHaveAttribute('data-agent-language', 'tsx');
     });
 
     it('draws the border around the code unless borderless is set', () => {
@@ -258,6 +260,7 @@ describe('CodeBlock', () => {
         expect(drawing('tsx', 'a.tsx')).toBe('0 0 512 512');
         expect(drawing('js', 'tailwind.config.js')).toBe('0 0 54 33');
         expect(drawing('sql', 'a.sql')).toBe('0 0 16 16');
+        expect(drawing('', 'a.tsx')).toBe('0 0 512 512');
     });
 
     // ── Line numbers ──
@@ -615,15 +618,15 @@ describe('CodeBlock', () => {
         expect(getContent(container)?.className).not.toContain('contentBottom');
     });
 
-    it('v0="build" opens a minimal example, or the full one from the menu', () => {
-        const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    it('v0="build" links to a minimal example, and to the full one from the menu', () => {
         render(<CodeBlock v0="build">{'a && b'}</CodeBlock>);
-        fireEvent.click(screen.getByRole('button', { name: 'Open in v0' }));
-        expect(String(open.mock.calls[0][0])).toContain(encodeURIComponent('this code: a && b'));
+        const link = screen.getByRole('link', { name: 'Open in v0' });
+        expect(link.getAttribute('href')).toContain(encodeURIComponent('this code: a && b'));
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
         fireEvent.click(screen.getByRole('button', { name: 'open in v0' }));
         expect(screen.getByRole('menuitem', { name: /MVP Example/ })).toHaveAttribute('target', '_blank');
         expect(screen.getByRole('menuitem', { name: /Full Example/ }).getAttribute('href')).toContain('Next.js');
-        open.mockRestore();
     });
 
     // ── Frame ──
