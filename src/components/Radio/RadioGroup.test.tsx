@@ -1,3 +1,4 @@
+import { createRef } from 'react';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { DisabledContext } from '../../utils/disabled-context';
@@ -37,22 +38,13 @@ describe('RadioGroup', () => {
         );
     });
 
-    it('has data-version="v1" by default', () => {
+    it('has data-version="v1"', () => {
         render(
             <RadioGroup>
                 <RadioGroup.Item value="a">A</RadioGroup.Item>
             </RadioGroup>,
         );
         expect(screen.getByRole('radiogroup')).toHaveAttribute('data-version', 'v1');
-    });
-
-    it('allows custom data-version', () => {
-        render(
-            <RadioGroup data-version="v2">
-                <RadioGroup.Item value="a">A</RadioGroup.Item>
-            </RadioGroup>,
-        );
-        expect(screen.getByRole('radiogroup')).toHaveAttribute('data-version', 'v2');
     });
 
     it('passes className to the root div', () => {
@@ -147,6 +139,15 @@ describe('RadioGroup', () => {
         const text = screen.getByText('Option A');
         expect(text.className).toContain('text');
         expect(container.querySelector('[data-oxobz-radio-item]')).toContainElement(text);
+    });
+
+    it('Item shows the number 0 as well, which Geist leaves out', () => {
+        render(
+            <RadioGroup label="Days">
+                <RadioGroup.Item value="0">{0}</RadioGroup.Item>
+            </RadioGroup>,
+        );
+        expect(screen.getByRole('radio', { name: /0/ })).toBeInTheDocument();
     });
 
     it('Item without children does not render a text span', () => {
@@ -392,6 +393,12 @@ describe('RadioGroup', () => {
     });
 
     // ── Ref forwarding ──
+
+    it('forwards ref to the group', () => {
+        const ref = createRef<HTMLDivElement>();
+        render(<RadioGroup ref={ref} />);
+        expect(ref.current).toBe(screen.getByRole('radiogroup'));
+    });
 
     it('Item forwards ref to its input element', () => {
         const ref = vi.fn();

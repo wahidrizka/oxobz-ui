@@ -95,6 +95,7 @@ const RadioGroupItem = forwardRef<HTMLInputElement, RadioGroupItemProps>(
     ) => {
         const { selectedValue, setSelected, ...group } = useContext(RadioGroupContext);
         const isDisabled = group.disabled || disabled;
+        const hasText = Boolean(children) || children === 0;
         const Tag = label ? 'label' : 'span';
 
         return (
@@ -110,14 +111,14 @@ const RadioGroupItem = forwardRef<HTMLInputElement, RadioGroupItemProps>(
                 <Radio
                     {...rest}
                     {...group}
-                    alignRadioToText={Boolean(children)}
+                    alignRadioToText={hasText}
                     checked={value === selectedValue}
                     disabled={isDisabled}
                     onChange={() => setSelected?.(value)}
                     ref={ref}
                     value={value}
                 />
-                {children ? (
+                {hasText ? (
                     <span
                         className={cn(
                             styles.text,
@@ -191,7 +192,7 @@ function useRadio({ value, disabled }: UseRadioOptions): UseRadioReturn {
  * uncontrolled mode — without `value` + `onChange`, selection will not update.
  */
 export interface RadioGroupProps
-    extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> {
+    extends Omit<HTMLAttributes<HTMLDivElement>, 'defaultChecked' | 'defaultValue' | 'onChange'> {
     /** Accessible label for the radio group (rendered as sr-only text) */
     label?: string;
 
@@ -212,9 +213,6 @@ export interface RadioGroupProps
 
     /** Children — should contain RadioGroup.Item or custom layout */
     children?: ReactNode;
-
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -242,55 +240,60 @@ function onlyFromOutside(handler?: (event: FocusEvent<HTMLDivElement>) => void) 
  * </div>
  * ```
  */
-function RadioGroupRoot({
-    children,
-    className,
-    disabled,
-    label,
-    name,
-    onBlur,
-    onChange,
-    onFocus,
-    required,
-    value,
-    'data-version': dataVersion = 'v1',
-    ...rest
-}: RadioGroupProps) {
-    const inherited = useDisabled();
-    const autoId = useId();
-    const labelId = label ? `radio-${autoId}` : undefined;
+const RadioGroupRoot = forwardRef<HTMLDivElement, RadioGroupProps>(
+    (
+        {
+            children,
+            className,
+            disabled,
+            label,
+            name,
+            onBlur,
+            onChange,
+            onFocus,
+            required,
+            value,
+            ...rest
+        },
+        ref,
+    ) => {
+        const inherited = useDisabled();
+        const autoId = useId();
+        const labelId = label ? `radio-${autoId}` : undefined;
 
-    return (
-        <RadioGroupContext.Provider
-            value={{
-                name: name ?? `radio-name-${autoId}`,
-                disabled: disabled || inherited,
-                required,
-                selectedValue: value,
-                setSelected: onChange,
-            }}
-        >
-            <div
-                aria-labelledby={labelId}
-                aria-required={required || undefined}
-                {...rest}
-                className={className}
-                data-oxobz-radio-group=""
-                data-version={dataVersion}
-                onBlur={onlyFromOutside(onBlur)}
-                onFocus={onlyFromOutside(onFocus)}
-                role="radiogroup"
+        return (
+            <RadioGroupContext.Provider
+                value={{
+                    name: name ?? `radio-name-${autoId}`,
+                    disabled: disabled || inherited,
+                    required,
+                    selectedValue: value,
+                    setSelected: onChange,
+                }}
             >
-                {label && (
-                    <span className="oxobz-sr-only" id={labelId}>
-                        {label}
-                    </span>
-                )}
-                {children}
-            </div>
-        </RadioGroupContext.Provider>
-    );
-}
+                <div
+                    aria-labelledby={labelId}
+                    aria-required={required || undefined}
+                    {...rest}
+                    className={className}
+                    data-oxobz-radio-group=""
+                    data-version="v1"
+                    onBlur={onlyFromOutside(onBlur)}
+                    onFocus={onlyFromOutside(onFocus)}
+                    ref={ref}
+                    role="radiogroup"
+                >
+                    {label && (
+                        <span className="oxobz-sr-only" id={labelId}>
+                            {label}
+                        </span>
+                    )}
+                    {children}
+                </div>
+            </RadioGroupContext.Provider>
+        );
+    },
+);
 
 RadioGroupRoot.displayName = 'RadioGroup';
 

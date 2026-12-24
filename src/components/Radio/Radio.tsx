@@ -1,8 +1,8 @@
 'use client';
 
 import { forwardRef, type InputHTMLAttributes } from 'react';
-import { cn } from '../../utils/cn';
 import { useObjectRef } from 'react-aria';
+import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
 import { useResetValue } from '../../utils/use-reset-value';
 import styles from './Radio.module.css';
@@ -67,7 +67,16 @@ const Radio = forwardRef<HTMLInputElement, RadioProps>(
                     ref={inputRef}
                     type="radio"
                 />
-                <span aria-hidden="true" className={cn(styles.icon, iconClassName)} />
+                <span
+                    aria-hidden="true"
+                    className={cn(styles.icon, iconClassName)}
+                    // The input is hidden, so without a <label> around it a click would do nothing, as on Geist.
+                    onClick={({ currentTarget }) => {
+                        if (currentTarget.closest('label')) return;
+                        inputRef.current?.focus();
+                        inputRef.current?.click();
+                    }}
+                />
             </span>
         );
     },

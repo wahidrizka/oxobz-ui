@@ -16,6 +16,12 @@
     display: flex;
 }
 
+/* In a box that scrolls the hidden input stays behind, and the browser scrolls the whole page to it once
+   it gets the focus, as on Geist. This keeps the two together for that moment. */
+.check:focus-within {
+    position: relative;
+}
+
 .disabled {
     cursor: not-allowed;
     color: var(--ds-gray-500);

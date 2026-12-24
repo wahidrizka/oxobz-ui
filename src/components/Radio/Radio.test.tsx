@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { DisabledContext } from '../../utils/disabled-context';
@@ -59,6 +60,38 @@ describe('Radio', () => {
         render(<Radio onChange={onChange} />);
         fireEvent.click(screen.getByRole('radio'));
         expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('is picked by a click on its circle without a label too, where Geist does nothing', () => {
+        const onChange = vi.fn();
+        const { container } = render(<Radio aria-label="Pro" onChange={onChange} />);
+        fireEvent.click(container.querySelector('.icon')!);
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('radio')).toBeChecked();
+        expect(screen.getByRole('radio')).toHaveFocus();
+    });
+
+    it('leaves a click on its circle to the label around it', () => {
+        const onClick = vi.fn();
+        const { container } = render(
+            <label>
+                Pro <Radio onClick={onClick} />
+            </label>,
+        );
+        fireEvent.click(container.querySelector('.icon')!);
+        expect(onClick).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('radio')).toBeChecked();
+    });
+
+    it('ignores a click on its circle while disabled', () => {
+        const { container } = render(<Radio aria-label="Pro" disabled />);
+        fireEvent.click(container.querySelector('.icon')!);
+        expect(screen.getByRole('radio')).not.toBeChecked();
+    });
+
+    it('keeps the hidden input beside its circle while focused, or the page jumps from inside a scrolled box', () => {
+        const css = readFileSync('src/components/Radio/Radio.module.css', 'utf8');
+        expect(css).toMatch(/\.check:focus-within \{\s+position: relative/);
     });
 
     // ── Disabled state ──
@@ -132,6 +165,21 @@ describe('Radio', () => {
         const input = screen.getByRole('radio');
         expect(input).toHaveAttribute('name', 'plan');
         expect(input).toHaveAttribute('value', 'pro');
+    });
+
+    it('sends what it shows after a form was reset, as React 19 does after every action', () => {
+        const page = (plan: string) => (
+            <form data-testid="form">
+                {['hobby', 'pro'].map((value) => (
+                    <Radio checked={plan === value} key={value} name="plan" onChange={() => {}} value={value} />
+                ))}
+            </form>
+        );
+        const { rerender } = render(page('hobby'));
+        rerender(page('pro'));
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        form.reset();
+        expect(new FormData(form).get('plan')).toBe('pro');
     });
 
     // ── Display name ──
