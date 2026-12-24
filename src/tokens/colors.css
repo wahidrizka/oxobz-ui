@@ -302,12 +302,12 @@
 
 /**
  * Production ships a second, CIE-Lab copy of the palette behind
- * `@supports (color: lab(0% 0 0))`. For every scale token that copy is dead
- * code — a later rule re-declares the colour as `hsla(var(--ds-<name>-value), 1)`
- * and wins the cascade (verified by reading the effective values off the live
- * page: `--ds-amber-500` resolves to `hsla(38, 100%, 71%, 1)`, not lab()).
- * Only black and white are never re-declared, so only they actually end up in
- * lab() form. Same colour either way; reproduced for exactness.
+ * `@supports (color: lab(0% 0 0))`. Nearly everywhere a later rule re-declares
+ * the scale colours as `hsla(var(--ds-<name>-value), 1)` and wins (read off the
+ * live page: `--ds-amber-500` resolves to `hsla(38, 100%, 71%, 1)`, not lab()).
+ * Two things do end up in lab() form: black and white, never re-declared, and
+ * the light palette of an inverted box in a dark page, whose selector is the more
+ * specific one there. The colours differ by a step or two at most.
  */
 @supports (color: lab(0% 0 0)) {
   :root,
@@ -316,6 +316,80 @@
   .dark-theme .invert-theme {
     --ds-black: lab(0% 0 0);
     --ds-white: lab(100% 0 0);
+  }
+
+  .dark .invert-theme,
+  .dark-theme .invert-theme {
+    --ds-blue-100: lab(96.8732% -1.39889 -5.07131);
+    --ds-blue-200: lab(95.6744% -2.00856 -6.9569);
+    --ds-blue-300: lab(93.6801% -3.04809 -10.3604);
+    --ds-blue-400: lab(90.2207% -5.88808 -16.0541);
+    --ds-blue-500: lab(79.7793% -8.30209 -33.3699);
+    --ds-blue-600: lab(68.1823% -8.44929 -52.7934);
+    --ds-blue-700: lab(47.9229% 22.3147 -86.8328);
+    --ds-blue-800: lab(40.8106% 23.698 -82.9445);
+    --ds-blue-900: lab(42.9093% 21.1896 -82.6493);
+    --ds-blue-1000: lab(13.8687% 6.36795 -37.4197);
+    --ds-red-100: lab(95.6935% 7.32443 2.00332);
+    --ds-red-200: lab(94.3497% 9.77078 2.91723);
+    --ds-red-300: lab(93.0242% 12.0165 3.78883);
+    --ds-red-400: lab(89.6749% 14.9771 6.30434);
+    --ds-red-500: lab(80.9124% 32.7639 12.5167);
+    --ds-red-600: lab(64.5512% 60.0041 29.3131);
+    --ds-red-700: lab(53.9255% 80.6033 48.0845);
+    --ds-red-800: lab(48.9343% 78.946 55.0086);
+    --ds-red-900: lab(45.3957% 73.7444 51.3924);
+    --ds-red-1000: lab(11.6345% 33.5137 13.8317);
+    --ds-amber-100: lab(97.2024% 1.01992 12.7992);
+    --ds-amber-200: lab(96.5222% .44781 19.38);
+    --ds-amber-300: lab(95.5532% .730604 25.1573);
+    --ds-amber-400: lab(89.9281% 6.02812 56.553);
+    --ds-amber-500: lab(84.4286% 16.6827 71.0758);
+    --ds-amber-600: lab(76.726% 29.5673 105.476);
+    --ds-amber-700: lab(78.7256% 26.6905 107.161);
+    --ds-amber-800: lab(72.7954% 39.7122 103.301);
+    --ds-amber-900: lab(44.3662% 36.3127 70.4646);
+    --ds-amber-1000: lab(19.0178% 27.3692 31.8945);
+    --ds-green-100: lab(97.5853% -8.11777 6.20661);
+    --ds-green-200: lab(96.9166% -10.612 7.60013);
+    --ds-green-300: lab(94.6031% -18.6422 15.0889);
+    --ds-green-400: lab(91.3796% -27.7496 20.9385);
+    --ds-green-500: lab(85.1416% -46.4903 35.8939);
+    --ds-green-600: lab(79.6441% -60.3529 50.7117);
+    --ds-green-700: lab(61.0339% -50.9714 38.8312);
+    --ds-green-800: lab(52.9002% -44.1062 33.0987);
+    --ds-green-900: lab(45.7946% -42.7208 32.0975);
+    --ds-green-1000: lab(19.2017% -35.6785 27.2939);
+    --ds-teal-100: lab(97.7805% -12.1079 -1.6973);
+    --ds-teal-200: lab(97.0232% -11.8163 -.259781);
+    --ds-teal-300: lab(94.6978% -16.2983 -.800061);
+    --ds-teal-400: lab(92.4757% -24.5274 -1.99826);
+    --ds-teal-500: lab(86.4355% -46.7053 -2.48644);
+    --ds-teal-600: lab(80.5746% -56.8254 .696123);
+    --ds-teal-700: lab(61.2492% -55.7738 -2.36303);
+    --ds-teal-800: lab(52.4585% -49.4257 -1.83064);
+    --ds-teal-900: lab(45.9452% -44.2291 -2.67519);
+    --ds-teal-1000: lab(22.2372% -28.1244 -.0907302);
+    --ds-purple-100: lab(95.8064% 5.66289 -6.77673);
+    --ds-purple-200: lab(95.9251% 5.05617 -6.57121);
+    --ds-purple-300: lab(93.5693% 8.17552 -10.3939);
+    --ds-purple-400: lab(89.6505% 14.5975 -16.7056);
+    --ds-purple-500: lab(76.2735% 33.6932 -38.7706);
+    --ds-purple-600: lab(64.3635% 50.5605 -58.6804);
+    --ds-purple-700: lab(42.3587% 81.2683 -86.4789);
+    --ds-purple-800: lab(35.0556% 71.1896 -76.2188);
+    --ds-purple-900: lab(33.4854% 69.2003 -76.1092);
+    --ds-purple-1000: lab(9.18347% 35.0629 -37.5931);
+    --ds-pink-100: lab(94.5133% 11.6709 -3.49871);
+    --ds-pink-200: lab(94.6026% 10.7321 -1.35195);
+    --ds-pink-300: lab(92.2617% 15.1106 -.957537);
+    --ds-pink-400: lab(88.9731% 19.1876 -.249231);
+    --ds-pink-500: lab(80.5902% 30.3695 -1.5003);
+    --ds-pink-600: lab(68.2806% 50.7706 .897086);
+    --ds-pink-700: lab(54.7091% 76.7064 2.85504);
+    --ds-pink-800: lab(50.1788% 75.5319 8.12644);
+    --ds-pink-900: lab(43.5237% 66.4129 5.12512);
+    --ds-pink-1000: lab(12.9204% 31.3916 -.183001);
   }
 }
 
