@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { DisabledContext } from '../../utils/disabled-context';
 import { Button, ButtonLink, CustomButton } from './Button';
 
 describe('Button', () => {
@@ -169,6 +171,26 @@ describe('Button', () => {
         expect(el?.className).toContain('shadow');
     });
 
+    it('shadow changes nothing but the ring of the secondary variant', () => {
+        const sheet = document.createElement('style');
+        sheet.textContent = readFileSync('src/components/Button/Button.module.css', 'utf8');
+        document.head.append(sheet);
+        const look = (button: React.ReactElement) => {
+            const { container, unmount } = render(button);
+            const { background, color, borderRadius, boxShadow } = getComputedStyle(container.firstElementChild!);
+            unmount();
+            return { background, color, borderRadius, boxShadow };
+        };
+        for (const variant of ['default', 'error', 'warning', 'tertiary'] as const) {
+            expect(look(<Button shadow variant={variant} />)).toEqual(look(<Button variant={variant} />));
+        }
+        expect(look(<Button shadow variant="secondary" />)).toEqual({
+            ...look(<Button variant="secondary" />),
+            boxShadow: 'var(--ds-shadow-border-small)',
+        });
+        sheet.remove();
+    });
+
     it('does not apply shadow class by default', () => {
         render(<Button>no shadow</Button>);
         const el = screen.getByText('no shadow').closest('[data-oxobz-button]');
@@ -241,6 +263,11 @@ describe('Button', () => {
         expect(el).toHaveAttribute('tabindex', '0');
     });
 
+    it('stays focusable when tabIndex is passed as undefined', () => {
+        render(<Button tabIndex={undefined}>undefined tab</Button>);
+        expect(screen.getByRole('button')).toHaveAttribute('tabindex', '0');
+    });
+
     it('does not add data-hover when disabled and hovered', () => {
         render(<Button disabled>disabled hover</Button>);
         const el = screen.getByText('disabled hover').closest('[data-oxobz-button]') as HTMLElement;
@@ -281,9 +308,6 @@ describe('Button', () => {
         expect(el).not.toHaveAttribute('data-hover');
     });
 
-    // geistcn generation: production emits NO data-active attribute — the
-    // only runtime state attributes are data-hover / data-focus (proven by
-    // custom-module's selectors) plus the static data-react-aria-pressable.
     it('marks the button as a React Aria pressable', () => {
         render(<Button>pressable</Button>);
         const el = screen.getByText('pressable').closest('[data-oxobz-button]');
@@ -425,6 +449,22 @@ describe('ButtonLink', () => {
         expect(el).not.toHaveAttribute('href');
         expect(el.className).toContain('secondary');
         expect(ref.current).toBe(el);
+    });
+
+    it('stays a link in a disabled fieldset, but one that does nothing', () => {
+        const onClick = vi.fn();
+        render(
+            <DisabledContext.Provider value={true}>
+                <ButtonLink href="#there" onClick={onClick}>go</ButtonLink>
+            </DisabledContext.Provider>,
+        );
+        const el = screen.getByRole('link');
+        expect(el).toHaveAttribute('aria-disabled', 'true');
+        fireEvent.pointerEnter(el);
+        expect(el).not.toHaveAttribute('data-hover');
+        // fireEvent returns false when the navigation was prevented
+        expect(fireEvent.click(el)).toBe(false);
+        expect(onClick).not.toHaveBeenCalled();
     });
 
     it('opens a new tab with `tab`, unless rel or target say otherwise', () => {

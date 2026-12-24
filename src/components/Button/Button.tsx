@@ -22,7 +22,7 @@ import styles from './Button.module.css';
 
 /**
  * Varian visual. `unstyled` ada di produksi juga (Geist menerima
- * `type="unstyled"`): tombol tanpa latar, tanpa cincin, dan tanpa tinggi
+ * `type="unstyled"`): tombol tanpa kelas bawaan sama sekali, tanpa tinggi
  * bawaan, dipakai untuk tombol ikon seperti panah bulan pada Calendar.
  */
 export type ButtonVariant = 'default' | 'secondary' | 'tertiary' | 'error' | 'warning' | 'unstyled';
@@ -68,7 +68,7 @@ interface ButtonLook {
  * turns it into the class, inline style, data attributes and content that a
  * button and a link have in common.
  */
-function splitLook<P extends ButtonLook & { className?: string; style?: CSSProperties }>(props: P) {
+function splitLook<P extends ButtonLook & { className?: string; style?: CSSProperties; tabIndex?: number }>(props: P) {
     const {
         variant = 'default',
         size = 'medium',
@@ -83,27 +83,32 @@ function splitLook<P extends ButtonLook & { className?: string; style?: CSSPrope
         loading,
         className,
         style,
+        tabIndex = 0,
         children,
         ...rest
     } = props;
 
     const look = {
-        className: cn(
-            styles.button,
-            // Every size class carries its own --height/--x-padding vars now
-            // (geistcn generation), medium included.
-            styles[size],
-            variant !== 'default' && styles[variant],
-            // .shape (icon-only, width=height) only for square/circle, NOT rounded.
-            shape && shape !== 'rounded' && styles.shape,
-            shape && shape !== 'square' && styles[shape],
-            shadow && styles.shadow,
-            loading && styles.loading,
-            weight === 'normal' && styles.weightNormal,
-            className,
-        ),
+        className:
+            variant === 'unstyled'
+                ? cn(styles.unstyled, className)
+                : cn(
+                      styles.button,
+                      // Every size class carries its own --height/--x-padding vars now
+                      // (geistcn generation), medium included.
+                      styles[size],
+                      variant !== 'default' && styles[variant],
+                      // .shape (icon-only, width=height) only for square/circle, NOT rounded.
+                      shape && shape !== 'rounded' && styles.shape,
+                      shape && shape !== 'square' && styles[shape],
+                      shadow && styles.shadow,
+                      loading && styles.loading,
+                      weight === 'normal' && styles.weightNormal,
+                      className,
+                  ),
         // min-width and max-width, NOT width: that is what production writes.
         style: { minWidth: width, maxWidth: width, ...style, '--oxobz-icon-size': '16px' } as CSSProperties,
+        tabIndex,
         'data-oxobz-button': '',
         'data-prefix': String(Boolean(loading || prefix)),
         'data-suffix': String(Boolean(suffix)),
@@ -114,7 +119,7 @@ function splitLook<P extends ButtonLook & { className?: string; style?: CSSPrope
                 {loading || prefix ? (
                     <span aria-hidden={loading || undefined} className={styles.prefix}>
                         {/* No color: the spinner takes the button's text color, as in production. */}
-                        {loading ? <Spinner size={size === 'large' ? 20 : size === 'medium' ? 16 : 12} /> : prefix}
+                        {loading ? <Spinner size={size === 'large' ? 'lg' : size === 'medium' ? 'md' : 'sm'} /> : prefix}
                     </span>
                 ) : null}
                 <span className={cn(styles.content, svgOnly && styles.flex, align && styles[`align-${align}`])}>
@@ -191,7 +196,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         return (
             <button
                 ref={ref}
-                tabIndex={0}
                 {...look}
                 disabled={isDisabled}
                 {...mergeProps(states, rest)}
@@ -240,7 +244,9 @@ export const ButtonLink = forwardRef<HTMLElement, ButtonLinkProps>(
         ref,
     ) => {
         const { children, loading } = props;
-        const states = useButtonStates({});
+        // A disabled Fieldset leaves it a link, one that ignores clicks.
+        const isDisabled = useDisabled();
+        const states = useButtonStates({ isDisabled });
 
         if (disabled || loading) {
             return <Button ref={ref as Ref<HTMLButtonElement>} {...props} disabled={disabled} typeName={typeName} />;
@@ -249,13 +255,14 @@ export const ButtonLink = forwardRef<HTMLElement, ButtonLinkProps>(
         const leaves = href !== undefined && (tab || download || !href.startsWith('/'));
         const { look, rest } = splitLook({
             ...props,
+            onClick: isDisabled ? undefined : props.onClick,
             children: icon && leaves ? <>{children}<ExternalSmall /></> : children,
         });
         return (
             <a
                 ref={ref as Ref<HTMLAnchorElement>}
                 role="link"
-                tabIndex={0}
+                aria-disabled={isDisabled || undefined}
                 href={href}
                 download={download}
                 rel={rel}

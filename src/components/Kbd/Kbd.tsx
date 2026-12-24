@@ -38,9 +38,6 @@ export interface KbdProps extends HTMLAttributes<HTMLElement> {
      * after any modifiers. Keep it to one key — don't pack a sentence in.
      */
     children?: ReactNode;
-
-    /** data-version attribute matching Geist production output. */
-    'data-version'?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -100,7 +97,6 @@ const Kbd = forwardRef<HTMLElement, KbdProps>(
             meta = false,
             shift = false,
             small = false,
-            'data-version': dataVersion = 'v1',
             ...rest
         },
         ref,
@@ -143,7 +139,7 @@ const Kbd = forwardRef<HTMLElement, KbdProps>(
                 {...rest}
                 className={cn(styles.kbd, small && styles.small, className)}
                 data-oxobz-kbd=""
-                data-version={dataVersion}
+                data-version="v1"
                 ref={ref}
             >
                 {parts}

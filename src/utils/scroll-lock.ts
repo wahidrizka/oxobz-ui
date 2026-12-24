@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
 
 /*
- * Page scroll lock, taken as is from the production bundle (chunk
- * 2h38obwtw-sfa.js). It is reference counted, so several surfaces on one page
+ * Page scroll lock, taken as is from the production bundle (module 692958, read
+ * 24 Dec 2026). It is reference counted, so several surfaces on one page
  * do not undo each other. While locked it writes inline styles on <html>:
  * `overflow: clip`, `border-right: <scrollbar width>px solid transparent` and
  * `scrollbar-width: none` (which drops the reserved scrollbar gutter, so the
  * page gets the full viewport width), and `overflow: clip` on <body>. The
- * inline values that were there before are restored on unlock.
+ * inline values that were there before are restored on unlock, and so is the
+ * scroll position: a field that gets the focus can still move a locked page.
  *
  * Production runs it for the Calendar's mobile drawer and for the command
  * menu. For the command menu this was measured on the live page on
@@ -21,6 +22,7 @@ let savedBodyOverflow = '';
 let savedHtmlOverflow = '';
 let savedHtmlBorderRight = '';
 let savedHtmlScrollbarWidth = '';
+let savedScroll = { left: 0, top: 0 };
 
 export function useScrollLock(active: boolean): void {
     useEffect(() => {
@@ -32,6 +34,7 @@ export function useScrollLock(active: boolean): void {
             savedHtmlOverflow = html.style.overflow;
             savedHtmlBorderRight = html.style.borderRight;
             savedHtmlScrollbarWidth = html.style.getPropertyValue('scrollbar-width');
+            savedScroll = { left: window.scrollX, top: window.scrollY };
             const scrollbarWidth = window.innerWidth - html.clientWidth;
             body.style.overflow = 'clip';
             html.style.overflow = 'clip';
@@ -49,6 +52,7 @@ export function useScrollLock(active: boolean): void {
                 html.style.overflow = savedHtmlOverflow;
                 html.style.borderRight = savedHtmlBorderRight;
                 html.style.setProperty('scrollbar-width', savedHtmlScrollbarWidth);
+                window.scrollTo({ ...savedScroll, behavior: 'instant' });
             }
         };
     }, [active]);

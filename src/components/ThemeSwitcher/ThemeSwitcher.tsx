@@ -13,137 +13,69 @@ import { cn } from '../../utils/cn';
 import { useTheme, type Theme } from '../../ThemeProvider';
 import styles from './ThemeSwitcher.module.css';
 
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
-
 export interface ThemeSwitcherProps extends HTMLAttributes<HTMLFieldSetElement> {
-    /**
-     * Renders the dense 24px control (theme-switcher.html "Small" example).
-     * Use in footers/dropdowns; keep the default size on a settings page.
-     */
+    /** The dense 24px control, for footers and dropdowns. */
     small?: boolean;
-
-    /**
-     * Disables every option. Geist production auto-disables when
-     * `forcedTheme` is set on the `next-themes` provider — oxobz's
-     * `ThemeProvider` has no `forcedTheme` equivalent, so this is a manual
-     * override only, for read-only previews of the control itself.
-     */
+    /** Every option at once, for a read-only preview of the control. */
     disabled?: boolean;
-
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
+    /** Called with the theme that was just picked. */
+    onThemeSwitch?: (theme: Theme) => void;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Options                                                             */
-/* ------------------------------------------------------------------ */
-
 /** Production draws a separate set of glyphs for the small control. */
-const OPTIONS: ReadonlyArray<{
-    value: Theme;
-    label: string;
-    Icon: typeof Sun;
-    SmallIcon: typeof Sun;
-}> = [
-    { value: 'system', label: 'system', Icon: DeviceAlternate, SmallIcon: DeviceAlternateSmall },
-    { value: 'light', label: 'light', Icon: Sun, SmallIcon: SunSmall },
-    { value: 'dark', label: 'dark', Icon: Moon, SmallIcon: MoonSmall },
+const OPTIONS: ReadonlyArray<{ value: Theme; Icon: typeof Sun; SmallIcon: typeof Sun }> = [
+    { value: 'system', Icon: DeviceAlternate, SmallIcon: DeviceAlternateSmall },
+    { value: 'light', Icon: Sun, SmallIcon: SunSmall },
+    { value: 'dark', Icon: Moon, SmallIcon: MoonSmall },
 ];
 
-/* ------------------------------------------------------------------ */
-/*  Component                                                          */
-/* ------------------------------------------------------------------ */
-
 /**
- * Segmented System / Light / Dark control. Reads from and writes to
- * oxobz's `ThemeProvider` (`useTheme`) — mirrors the Geist production
- * component, which is wired to `next-themes` the same way.
+ * Segmented System / Light / Dark control. It reads from and writes to
+ * `ThemeProvider`, the way production's is wired to `next-themes`.
  *
- * Rendered DOM (geistcn Tailwind, resolved from theme-switcher.html):
- * ```html
- * <fieldset class="fieldset" data-oxobz-theme-switcher="" data-version="v1">
- *   <legend class="oxobz-sr-only">Select a display theme:</legend>
- *   <span class="itemWrapper">
- *     <input class="input" type="radio" value="system" aria-label="system" />
- *     <label class="label" for="...">
- *       <span class="oxobz-sr-only">system</span>
- *       <span class="iconWrapper"><svg .../></span>
- *     </label>
- *   </span>
- *   <!-- repeated for "light" (default checked) and "dark" -->
- * </fieldset>
- * ```
- *
- * Note: the disabled example in the snapshot renders every label with a
- * single flat gray-500 + cursor-not-allowed style — no hover, checked, or
- * focus-visible distinction survives — so `.disabled` here intentionally
- * neutralizes those states via `:not(.disabled)` guards rather than
- * relying on the browser's native `:disabled` cascade.
+ * As there, the root carries no component marker and the radios share no
+ * `name`: each one is its own Tab stop, and Space picks it.
  */
 const ThemeSwitcher = forwardRef<HTMLFieldSetElement, ThemeSwitcherProps>(
-    (
-        {
-            small = false,
-            disabled = false,
-            className,
-            'data-version': dataVersion = 'v1',
-            ...rest
-        },
-        ref,
-    ) => {
+    ({ small, disabled, onThemeSwitch, className, ...rest }, ref) => {
         const { theme, setTheme } = useTheme();
-        const groupId = useId();
-        const name = `theme-switch-${groupId}`;
+        const id = useId();
 
         return (
             <fieldset
                 {...rest}
                 className={cn(styles.fieldset, className)}
-                data-oxobz-theme-switcher=""
                 data-small={small ? '' : undefined}
-                data-version={dataVersion}
                 ref={ref}
             >
                 <legend className="oxobz-sr-only">Select a display theme:</legend>
-                {OPTIONS.map(({ value, label, Icon, SmallIcon }) => {
+                {OPTIONS.map(({ value, Icon, SmallIcon }) => {
                     const Glyph = small ? SmallIcon : Icon;
-                    const optionId = `theme-switch-${value}-${groupId}`;
-                    const checked = theme === value;
+                    const optionId = `theme-switch-${value}-${id}`;
 
                     return (
-                        <span className={styles.itemWrapper} key={value}>
-                            {/*
-                              Production hides this input via bare
-                              `appearance-none absolute` (no explicit size),
-                              relying on the unstyled radio collapsing to an
-                              invisible hit target. We additionally apply the
-                              codebase's `oxobz-sr-only` utility (same
-                              convention as Radio/ChoiceboxGroup) for a more
-                              robust, consistent hide — functionally
-                              equivalent: the sibling <label for=".."> stays
-                              the sole visible/clickable surface either way.
-                            */}
+                        <span className={styles.item} key={value}>
                             <input
-                                aria-label={label}
-                                checked={checked}
-                                className={cn(styles.input, 'oxobz-sr-only')}
+                                aria-label={value}
+                                checked={theme === value}
+                                className={styles.input}
                                 disabled={disabled}
                                 id={optionId}
-                                name={name}
-                                onChange={() => setTheme(value)}
+                                onChange={() => {
+                                    setTheme(value);
+                                    onThemeSwitch?.(value);
+                                }}
                                 type="radio"
                                 value={value}
                             />
                             <label
-                                className={cn(styles.label, disabled && styles.disabled)}
+                                className={cn(styles.label, disabled ? styles.disabled : styles.enabled)}
                                 data-small={small ? '' : undefined}
                                 htmlFor={optionId}
                             >
-                                <span className="oxobz-sr-only">{label}</span>
-                                <span className={styles.iconWrapper}>
-                                    <Glyph size={16} />
+                                <span className="oxobz-sr-only">{value}</span>
+                                <span className={styles.icon}>
+                                    <Glyph />
                                 </span>
                             </label>
                         </span>

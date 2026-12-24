@@ -15,10 +15,15 @@ export type BadgeVariant =
 export type BadgeSize = 'sm' | 'md' | 'lg';
 export type BadgeContrast = 'high' | 'low';
 
+/** The variants `contrast="low"` can tone down; the others have a single look. */
+const COLORS: ReadonlySet<BadgeVariant> = new Set([
+    'gray', 'blue', 'red', 'amber', 'green', 'teal', 'purple', 'pink',
+]);
+
 export interface BadgeVariantsOptions {
     variant?: BadgeVariant;
     size?: BadgeSize;
-    /** `low` tones the color variant down for dense surfaces (the "-subtle" style) */
+    /** `low` tones a color variant down for dense surfaces (the "-subtle" style) */
     contrast?: BadgeContrast;
     /** Keeps short numbers at least as wide as a medium badge is tall */
     numerical?: boolean;
@@ -31,7 +36,7 @@ export function badgeVariants({
     contrast,
     numerical,
 }: BadgeVariantsOptions = {}): string {
-    const subtle = contrast === 'low';
+    const subtle = contrast === 'low' && COLORS.has(variant);
     return cn(
         styles.badge,
         styles.capitalize,
@@ -51,22 +56,20 @@ export interface BadgeProps extends HTMLAttributes<HTMLDivElement>, BadgeVariant
      * `data-glyph="circular"` itself and forward the props it is given.
      */
     icon?: ReactNode;
-    /** Render as a link (pill variant) */
-    href?: string;
 }
 
 export const Badge = forwardRef<HTMLDivElement, BadgeProps>(
     (
-        { asChild, variant, size, contrast, numerical, icon, href, className, children, ...props },
+        { asChild, variant, size, contrast, numerical, icon, className, children, ...props },
         ref,
     ) => {
-        const Tag = (asChild ? Slot : href ? 'a' : 'div') as 'div';
+        const Tag = (asChild ? Slot : 'div') as 'div';
 
         // The badge's styles target data-slot="icon", which replaces the icon's own slot name.
         const iconElement = isValidElement<{ 'data-slot'?: string; className?: string }>(icon)
             ? cloneElement(icon, {
                   'data-slot': 'icon',
-                  className: cn('relative', icon.props.className),
+                  className: cn(styles.icon, icon.props.className),
               })
             : null;
 
@@ -77,11 +80,10 @@ export const Badge = forwardRef<HTMLDivElement, BadgeProps>(
                 ref={ref}
                 className={cn(
                     badgeVariants({ variant, size, contrast, numerical }),
-                    !href && !hasLabel && styles.iconOnly,
+                    !hasLabel && styles.iconOnly,
                     className,
                 )}
                 // No component marker: production badges carry none.
-                {...(href ? { href } : {})}
                 {...props}
             >
                 {asChild ? (
@@ -90,14 +92,11 @@ export const Badge = forwardRef<HTMLDivElement, BadgeProps>(
                     <>
                         {/* Icon and label are siblings; the gap between them is the badge's own. */}
                         {iconElement}
-                        {/* The pill link holds its text directly, without the label span. */}
-                        {href
-                            ? children
-                            : hasLabel && (
-                                  <span className={styles.contentContainer} data-slot="badge-label">
-                                      {children}
-                                  </span>
-                              )}
+                        {hasLabel && (
+                            <span className={styles.contentContainer} data-slot="badge-label">
+                                {children}
+                            </span>
+                        )}
                     </>
                 )}
             </Tag>

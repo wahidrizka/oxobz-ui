@@ -1,46 +1,17 @@
-/**
- * CopyButton — CSS Module
- *
- * Production sources:
- * - _nextstatic/chunks/b4b9d0dd5348b0c3.css
- *   Module: copy-button-module__8qN89q — .copyButtonIcon, .initial, .icon,
- *   .visible, .hidden, @keyframes fadeIn/fadeOut. This is the single source
- *   of truth for the icon cross-fade timing/easing (0.15s ease-out,
- *   opacity 0/1 + scale .5/1, `animation-fill-mode: forwards`).
- * - _nextstatic/chunks/9be0a455333005ab.css
- *   Module: button-module__QyrFCa (+ reset-module__ylizOa) — the root button
- *   is styled as a `secondary`, `shape="square"`, `size="medium"` Button
- *   (verified token-for-token against Button.module.css in this package):
- *   bordered background-100 button, box-shadow border, gray-100/200 hover.
- * - _nextstatic/component-inspect-element/copy-button.html
- *   Snapshot: `data-geist-button` on the root confirms the Button-based
- *   composition; `data-testid="copy/button"` demo page renders the stack as
- *   a "relative size-4" (16px) wrapper around two absolutely-positioned
- *   16px icon layers — reproduced here as `.iconStack` (not a hashed
- *   production class; the module only styles the layers themselves).
- *
- * Var mapping: --geist-form-height → --oxobz-form-height, --geist-focus-ring
- * → --ds-focus-ring-outline (already the token name in this package).
+/*
+ * CopyButton: the two icons on top of each other. The rest is the Button's.
+ * Source: the utility classes in the live bundle (module 700680), flattened.
  */
 
-/* ---- Icon stack wrapper (snapshot: "relative size-4") ---- */
 .iconStack {
     position: relative;
     width: 16px;
     height: 16px;
 }
 
-/* ---- Icon cross-fade (current geistcn generation, live SSR 2026-07-21:
-   both layers stay mounted with `transition-[opacity,scale] duration-200
-   ease-in-out`
-   and toggle `opacity-0 scale-50` / `opacity-100 scale-100`; the old
-   classic copy-button-module__8qN89q used 150ms keyframes — replaced). ---- */
+/* Both icons stay mounted and swap by opacity and scale. */
 .icon {
     position: absolute;
-    /* NO display here: the live layer is a plain <div> and computes to
-       `block`. Production leans on its own preflight `svg { display: block }`
-       to keep the icon off the text baseline, and so does the docs site
-       (measured: our icons already compute to `display: block` there). */
     transition-property: opacity, scale;
     transition-duration: 0.2s;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
@@ -54,4 +25,9 @@
 .iconHidden {
     opacity: 0;
     scale: 0.5;
+}
+
+/* Off the text baseline, which Tailwind's reset does in production. */
+.icon svg {
+    display: block;
 }

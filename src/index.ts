@@ -128,8 +128,15 @@ export type { StatusDotProps, StatusDotState } from './components/StatusDot';
 export { Gauge } from './components/Gauge';
 export type { GaugeProps, GaugeSize, GaugeArcPriority, GaugeColors } from './components/Gauge';
 
-export { CommandMenu } from './components/CommandMenu';
-export type { CommandMenuProps, CommandMenuGroup, CommandMenuItem } from './components/CommandMenu';
+export {
+    CommandMenu, CommandMenuInput, CommandMenuList, CommandMenuGroup, CommandMenuItem, CommandMenuDivider,
+} from './components/CommandMenu';
+export type {
+    CommandMenuProps, CommandMenuInputProps, CommandMenuGroupProps, CommandMenuItemProps,
+} from './components/CommandMenu';
+
+export { Drawer } from './components/Drawer';
+export type { DrawerProps } from './components/Drawer';
 export { Combobox, ComboboxInput, ComboboxList, ComboboxOption } from './components/Combobox';
 export type { ComboboxProps, ComboboxInputProps, ComboboxListProps, ComboboxOptionProps, ComboboxSize } from './components/Combobox';
 

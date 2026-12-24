@@ -104,6 +104,12 @@ html {
     padding: 0;
 }
 
+/* A hand over everything that can be pressed, as on Geist. Without any
+   specificity, so that every other rule wins. */
+:where(button:not(:disabled), [role='button']:not(:disabled)) {
+    cursor: pointer;
+}
+
 body {
     font-family: var(--font-sans, var(--font-sans-fallback));
     -webkit-font-smoothing: antialiased;

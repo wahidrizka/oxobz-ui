@@ -345,6 +345,11 @@ describe('Feedback', () => {
             expect(trigger).toHaveAttribute('aria-expanded', 'false');
         });
 
+        it('takes its own text and look for the trigger', () => {
+            render(<Feedback buttonText="Report a Bug" buttonVariant="tertiary" />);
+            expect(screen.getByRole('button', { name: 'Report a Bug' })).toHaveClass('tertiary');
+        });
+
         it('renders prefix and suffix icons inside the trigger', () => {
             render(
                 <Feedback

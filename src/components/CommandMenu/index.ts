@@ -1,2 +1,14 @@
-export { CommandMenu } from './CommandMenu';
-export type { CommandMenuProps, CommandMenuGroup, CommandMenuItem } from './CommandMenu';
+export {
+    CommandMenu,
+    CommandMenuDivider,
+    CommandMenuGroup,
+    CommandMenuInput,
+    CommandMenuItem,
+    CommandMenuList,
+} from './CommandMenu';
+export type {
+    CommandMenuProps,
+    CommandMenuGroupProps,
+    CommandMenuInputProps,
+    CommandMenuItemProps,
+} from './CommandMenu';

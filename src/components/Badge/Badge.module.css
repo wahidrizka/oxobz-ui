@@ -21,6 +21,10 @@
     --badge-color: #fff;
     --badge-bg-color: #000;
 
+    /* On a button or link (asChild) the browser would add a border, its own font and an underline. */
+    border: 0 solid var(--ds-gray-200);
+    font-family: inherit;
+    text-decoration-line: none;
     white-space: nowrap;
     /*
      * TANPA font-feature-settings sendiri.
@@ -318,8 +322,8 @@ button.pill:hover {
     transform: translate(0px, 0px);
 }
 
-/* Stays above the subtle overlay; brand images are left static, as in production */
-.badge > [data-slot='icon']:not(img) {
+/* The icon given as a prop stays above the subtle overlay */
+.icon {
     position: relative;
 }
 

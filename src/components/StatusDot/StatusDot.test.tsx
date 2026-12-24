@@ -69,6 +69,11 @@ describe('StatusDot', () => {
         }
     });
 
+    it('is queued when no state is given', () => {
+        const { container } = render(<StatusDot />);
+        expect(getRoot(container)).toHaveAttribute('aria-label', 'Queued');
+    });
+
     // ── titlePrefix ──
 
     it('composes the title from a custom titlePrefix', () => {

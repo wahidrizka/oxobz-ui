@@ -99,11 +99,6 @@
     box-shadow: none !important;
 }
 
-/* Kbd gives the key itself 14px, in production the key follows its <kbd>. */
-.tooltip > kbd > span {
-    font-size: inherit;
-}
-
 /* ---- Side ----
    Each side carries `<side>-full` on the box plus an invisible 10px bridge
    across the gap to the trigger. `top-full` and `left-full` are overridden by

@@ -2,6 +2,10 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest';
 import { Drawer } from './Drawer';
 
+/** jsdom has no scrollTo; the page lock calls it on release. */
+const scrollTo = vi.fn();
+window.scrollTo = scrollTo;
+
 /** Lets Base UI's animation frames and timers run. */
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
 
@@ -75,11 +79,16 @@ describe('Drawer', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('locks the page while shown and releases it afterwards', async () => {
+    it('locks the page while shown and puts it back where it was afterwards', async () => {
+        const position = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(300);
         const { rerender } = render(<Drawer onDismiss={() => {}} show />);
         expect(document.documentElement.style.overflow).toBe('clip');
+        position.mockReturnValue(480);
+        scrollTo.mockClear();
         rerender(<Drawer onDismiss={() => {}} />);
         await waitFor(() => expect(document.documentElement.style.overflow).toBe(''));
+        expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, top: 300, behavior: 'instant' });
+        position.mockRestore();
     });
 
     it('scrolls back to the top when resetScroll changes', () => {

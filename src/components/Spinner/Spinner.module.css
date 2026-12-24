@@ -1,26 +1,7 @@
-/* ================================================================
- *  Spinner — CSS Module, geistcn generation (rebuilt 19 Jul 2026)
- *
- *  The March spinner-module generation is gone from production. Fresh
- *  capture (spinner-jul2026.html): root is a single element
- *  `role="status" aria-label="Loading"` with
- *  `text-gray-700 relative inline-block aspect-square transform-gpu size-N`
- *  and NO inner wrapper; bars are absolutely centered children placed by
- *  inline `rotate(Ndeg) translate(146%)` with --animation-delay/-duration.
- *
- *  Keyframes: @keyframes spinner-opacity { 0% {opacity:1} to {opacity:.15} }
- *  (verbatim in 20v_289ahbeyd.css + 3qv8jvk0udmxc.css). The applying rule
- *  is not present in any captured chunk (only the keyframes + per-bar
- *  vars are) — applying it on .line below is the documented inference;
- *  the animation demonstrably runs in production with these exact
- *  keyframes, delays and durations.
- * ================================================================ */
-
-/* ---- Root ----
- * text-gray-700 relative inline-block aspect-square transform-gpu;
- * sized via inline width/height (size-N). Color overridable via the
- * `color` prop → --spinner-color.
+/*
+ * Spinner: the utility classes in the live bundle (module 150928), flattened.
  */
+
 .spinner {
     position: relative;
     display: inline-block;
@@ -29,58 +10,64 @@
 }
 
 /*
- * Default color in @layer components so a Tailwind text-color utility passed
- * through className (docs: `<Spinner className="text-red-700" />`) overrides
- * it — utilities live in a later layer and win. This mirrors live geistcn,
- * whose spinner uses a `text-gray-700` utility that twMerge drops when a color
- * className is passed. Standalone (no Tailwind) the layered rule still applies
- * with nothing above it, and the `color` prop sets an inline color that beats
- * both. Bars read this via `background: currentColor`.
+ * In a layer, so that a Tailwind text color passed as className wins: utilities
+ * come in a later layer. Without Tailwind there is nothing above it.
  */
 @layer components {
     .spinner {
-        color: var(--spinner-color, var(--ds-gray-700));
+        color: var(--ds-gray-700);
     }
 }
 
-/* ---- Individual bar ----
- * absolute top-1/2 left-1/2 origin-center -translate-x/y-1/2 (folded into
- * the inline transform's base position via top/left + margin), rounded-full,
- * bg-current, will-change-transform; dimensions + rotate/translate inline.
- */
-/* Note: production's class list carries -translate-x/y-1/2 utilities, but
-   the inline `transform: rotate(...) translate(146%)` overrides them — the
-   effective geometry is exactly top/left 50% + the inline transform, which
-   is what this rule reproduces. */
+.size-sm {
+    width: 12px;
+    height: 12px;
+}
+
+.size-md {
+    width: 16px;
+    height: 16px;
+}
+
+.size-lg {
+    width: 20px;
+    height: 20px;
+}
+
+.size-xl {
+    width: 24px;
+    height: 24px;
+}
+
+.size-2xl {
+    width: 32px;
+    height: 32px;
+}
+
+.size-3xl {
+    width: 40px;
+    height: 40px;
+}
+
+.size-4xl {
+    width: 56px;
+    height: 56px;
+}
+
+/* Centered with `translate`: the inline `transform` turns the bar and moves it outward. */
 .line {
     position: absolute;
     top: 50%;
     left: 50%;
     transform-origin: center;
-    /*
-     * Pemusatan lewat properti `translate`, BUKAN ikut ditumpuk ke transform.
-     * Produksi memakai utility `-translate-x-1/2 -translate-y-1/2` yang
-     * menghasilkan `translate: -50% -50%`, sementara `transform` dipakai
-     * khusus untuk rotate + translate(146%) lewat gaya inline. Tanpa ini
-     * setiap batang meleset setengah ukurannya sendiri: terukur 1,5px pada
-     * sumbu x dan 0,75px pada sumbu y (halaman Button live, 30 Agu 2026).
-     */
     translate: -50% -50%;
-    /*
-     * Angka produksi APA ADANYA. Utility `rounded-full` Tailwind v4
-     * berbunyi `border-radius: 2147483647px`, dan peramban memangkasnya
-     * ke 33554432px. Menulis 9999px menghasilkan angka terhitung yang
-     * berbeda meski bentuk bulatnya sama.
-     */
     border-radius: 2147483647px;
     background: currentColor;
     will-change: transform;
-
-    animation: spinner-opacity var(--animation-duration, 1s) linear infinite;
-    animation-delay: var(--animation-delay, 0s);
+    animation: spinner-opacity var(--animation-duration) linear infinite;
+    animation-delay: var(--animation-delay);
 }
 
-/* ---- Keyframes (verbatim from the geistcn chunks) ---- */
 @keyframes spinner-opacity {
     0% {
         opacity: 1;
@@ -89,49 +76,6 @@
     to {
         opacity: 0.15;
     }
-}
-
-/*
- * Ukuran baku sebagai KELAS, bukan gaya inline.
- *
- * Produksi memakai utility `size-3`, `size-4`, dan seterusnya, sehingga
- * elemen spinner-nya tidak membawa atribut style sama sekali. Ukuran
- * bebas (angka px yang bukan salah satu di bawah) tetap lewat gaya
- * inline, dan produksi memang tidak punya kasus seperti itu.
- */
-.s12 {
-    width: 12px;
-    height: 12px;
-}
-
-.s16 {
-    width: 16px;
-    height: 16px;
-}
-
-.s20 {
-    width: 20px;
-    height: 20px;
-}
-
-.s24 {
-    width: 24px;
-    height: 24px;
-}
-
-.s32 {
-    width: 32px;
-    height: 32px;
-}
-
-.s40 {
-    width: 40px;
-    height: 40px;
-}
-
-.s56 {
-    width: 56px;
-    height: 56px;
 }
 
 @media (forced-colors: active) {

@@ -53,7 +53,7 @@ function renderSwitcher(
 }
 
 function getRoot(container: HTMLElement) {
-    return container.querySelector('[data-oxobz-theme-switcher]');
+    return container.querySelector('fieldset');
 }
 
 describe('ThemeSwitcher', () => {
@@ -68,18 +68,11 @@ describe('ThemeSwitcher', () => {
 
     // ── Rendering ──
 
-    it('renders a fieldset root with data-oxobz-theme-switcher and data-version="v1"', () => {
+    it('renders a fieldset root without a component marker, like production', () => {
         const { container } = renderSwitcher();
         const root = getRoot(container);
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('FIELDSET');
-        expect(root).toHaveAttribute('data-version', 'v1');
         expect(root?.className).toContain('fieldset');
-    });
-
-    it('allows a custom data-version', () => {
-        const { container } = renderSwitcher({ 'data-version': 'v2' });
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
+        expect(root?.getAttributeNames()).toEqual(['class']);
     });
 
     it('renders a hidden legend describing the control', () => {
@@ -124,6 +117,18 @@ describe('ThemeSwitcher', () => {
         fireEvent.click(darkRadio);
         expect(darkRadio).toBeChecked();
         expect(screen.getByRole('radio', { name: 'light' })).not.toBeChecked();
+    });
+
+    it('keeps every radio a Tab stop of its own, like production', () => {
+        renderSwitcher();
+        screen.getAllByRole('radio').forEach((radio) => expect(radio).not.toHaveAttribute('name'));
+    });
+
+    it('reports the picked theme', () => {
+        const onThemeSwitch = vi.fn();
+        renderSwitcher({ onThemeSwitch });
+        fireEvent.click(screen.getByRole('radio', { name: 'dark' }));
+        expect(onThemeSwitch).toHaveBeenCalledExactlyOnceWith('dark');
     });
 
     it('persists the new theme to localStorage', () => {
@@ -188,7 +193,6 @@ describe('ThemeSwitcher', () => {
             </ThemeProvider>,
         );
         expect(ref.current).toBeInstanceOf(HTMLFieldSetElement);
-        expect(ref.current).toHaveAttribute('data-oxobz-theme-switcher');
     });
 
     // ── Prop forwarding ──

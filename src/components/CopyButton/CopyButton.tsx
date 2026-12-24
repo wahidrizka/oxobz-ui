@@ -143,6 +143,9 @@ const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(
                         }, 1000);
                     })
                     .catch((error: unknown) => {
+                        // This click stopped the timer of an earlier copy. On Geist its
+                        // check mark then stays for good.
+                        setCopiedText(null);
                         if (onCopyError) onCopyError(error);
                         else toasts.error('Failed to copy to clipboard');
                     })

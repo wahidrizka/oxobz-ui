@@ -127,6 +127,7 @@
 /* ---- Tombol Esc ---- */
 .esc {
     display: none;
+    align-items: center;
     margin-left: auto;
     height: 20px;
     padding: 0 4px;
@@ -146,7 +147,6 @@
 @media (hover: hover) and (pointer: fine) {
     .esc {
         display: flex;
-        align-items: center;
     }
 
     .esc:hover {
@@ -222,7 +222,7 @@
     background: var(--ds-gray-alpha-100);
 }
 
-.itemIcon {
+.itemPrefix {
     display: flex;
     width: 20px;
     height: 20px;
@@ -230,6 +230,21 @@
     align-items: center;
     justify-content: center;
     color: var(--ds-gray-900);
+}
+
+.itemSuffix {
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+    margin-left: auto;
+}
+
+/* ---- Divider: across the padding of the list ---- */
+.divider {
+    width: calc(100% + 16px);
+    height: 1px;
+    margin: 8px 0 8px -8px;
+    background: var(--ds-gray-alpha-400);
 }
 
 /* ---- Empty ---- */
@@ -271,6 +286,10 @@
     .item[aria-selected='true'] {
         outline: 2px solid CanvasText;
         outline-offset: -2px;
+    }
+
+    .divider {
+        background: CanvasText;
     }
 }
 

@@ -25,7 +25,7 @@ import {
 } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import { Phase } from '../../utils/phase';
-import { Button } from '../Button';
+import { Button, type ButtonVariant } from '../Button';
 import { Input } from '../Input';
 import { Select } from '../Select';
 import { Textarea } from '../Textarea';
@@ -108,6 +108,12 @@ export interface FeedbackProps
 
     /** Replaces the built-in topic list, which is Vercel's own. An oxobz addition. */
     topics?: FeedbackTopic[];
+
+    /** Text of the trigger button (Default variant only). */
+    buttonText?: ReactNode;
+
+    /** Look of the trigger button (Default variant only). */
+    buttonVariant?: ButtonVariant;
 
     /** Icon before the trigger button label (Default variant only). */
     prefix?: ReactNode;
@@ -306,6 +312,8 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
             upwards = false,
             fullWidth = false,
             topics = DEFAULT_TOPICS,
+            buttonText = 'Feedback',
+            buttonVariant = 'secondary',
             prefix,
             suffix,
             metadata,
@@ -494,7 +502,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                             ) : null}
                             <Textarea
                                 className={styles.messageField}
-                                id={`${id}-message`}
+                                id={`feedback-textarea-${id}`}
                                 onChange={(event) => setMessage(event.target.value)}
                                 // Reached with Tab while the inline card is still closed.
                                 onFocus={() => setOpen(true)}
@@ -598,9 +606,9 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                         ref={setRootRef}
                         size="small"
                         suffix={suffix}
-                        variant="secondary"
+                        variant={buttonVariant}
                     >
-                        Feedback
+                        {buttonText}
                     </Button>
                 </Popover.Trigger>
                 {/* No portal: production renders the popover next to its trigger. */}

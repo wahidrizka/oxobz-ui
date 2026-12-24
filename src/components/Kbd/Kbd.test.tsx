@@ -31,12 +31,6 @@ describe('Kbd', () => {
         expect(root?.className).toContain('kbd');
     });
 
-    it('allows a custom data-version', () => {
-        const { container } = render(<Kbd data-version="v2">K</Kbd>);
-        const root = container.querySelector('[data-oxobz-kbd]');
-        expect(root).toHaveAttribute('data-version', 'v2');
-    });
-
     it('renders a single child key inside a span', () => {
         const { container } = render(<Kbd>/</Kbd>);
         const root = container.querySelector('[data-oxobz-kbd]');

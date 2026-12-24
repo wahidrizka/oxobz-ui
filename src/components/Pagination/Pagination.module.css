@@ -1,21 +1,7 @@
 /**
- * Pagination — CSS Module
+ * Pagination: CSS Module
  *
- * Production sources:
- * - _nextstatic/chunks/b4b9d0dd5348b0c3.css
- *   Module: pagination-module__CyLyHG — .pagination, .item, .align-right,
- *   .icon, .label, .title, .children + the max-width:1200px breakpoint that
- *   hides the centered slot.
- * - _nextstatic/component-inspect-element/pagination.html
- *   Snapshot (geistcn/Tailwind) confirming the DOM and folded typography:
- *   label = text-copy-13 (13px/18px/400), title span = 16px/24px/500.
- *
- * Var mapping: --geist-foreground -> --oxobz-foreground (hover color of the
- * label + icon). --ds-gray-900 and --ds-focus-ring kept as-is.
- *
- * Snapshot divergence: the geistcn build hides .children below the Tailwind
- * `xl` breakpoint (1279px) via max-xl:hidden; the production component-module
- * (source of truth for behaviour) uses max-width:1200px — kept here.
+ * Source: the utility classes in the live bundle (module 774592), flattened.
  */
 
 /* ---- Root (pagination-module __pagination) ---- */
@@ -29,6 +15,8 @@
 }
 
 .pagination a {
+    /* Tailwind's reset does this in production; without it the title is link blue. */
+    color: inherit;
     text-decoration: none;
 }
 
@@ -106,6 +94,10 @@
 .title .icon {
     position: absolute;
     margin-top: 2px;
+}
+
+.icon svg {
+    display: block;
 }
 
 /* hover: label + chevron rise to full foreground.

@@ -629,7 +629,8 @@ describe('Tooltip', () => {
         );
         const kbd = screen.getByRole('tooltip').querySelector('kbd')!;
         expect(getComputedStyle(kbd).lineHeight).toBe('1.7em');
-        expect(getComputedStyle(kbd.firstElementChild!).fontSize).toBe('inherit');
+        // No size of its own: jsdom leaves an inherited one empty.
+        expect(getComputedStyle(kbd.firstElementChild!).fontSize).toBe('');
         sheet.remove();
     });
 

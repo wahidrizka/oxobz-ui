@@ -80,7 +80,7 @@ describe('Badge', () => {
     });
 
     it('applies variant class — pill', () => {
-        render(<Badge variant="pill" href="#">pill</Badge>);
+        render(<Badge variant="pill">pill</Badge>);
         const el = screen.getByText('pill').closest('[class*="badge"]');
         expect(el?.className).toContain('pill');
     });
@@ -107,6 +107,12 @@ describe('Badge', () => {
             expect(el?.className).toContain(`${color}-subtle`);
             unmount();
         });
+    });
+
+    it('leaves the variants without a low contrast look as they are', () => {
+        for (const variant of ['inverted', 'trial', 'turbo', 'pill'] as const) {
+            expect(badgeVariants({ variant, contrast: 'low' })).toBe(badgeVariants({ variant }));
+        }
     });
 
     it('does NOT apply the subtle class without contrast', () => {
@@ -139,12 +145,6 @@ describe('Badge', () => {
         render(<Badge>span badge</Badge>);
         const el = screen.getByText('span badge').closest('[class*="badge"]');
         expect(el?.tagName).toBe('DIV');
-    });
-
-    it('renders as anchor when href is provided', () => {
-        render(<Badge href="https://example.com">link badge</Badge>);
-        const el = screen.getByText('link badge').closest('[class*="badge"]');
-        expect(el?.tagName).toBe('A');
     });
 
     /*

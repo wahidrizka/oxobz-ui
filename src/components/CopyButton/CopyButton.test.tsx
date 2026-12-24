@@ -142,6 +142,16 @@ describe('CopyButton', () => {
         expect(layers(button)).toEqual(['hidden', 'shown']);
     });
 
+    it('takes the check mark back when the next copy fails', async () => {
+        render(<CopyButton label="copy" textToCopy="lipsum" />);
+        const button = screen.getByRole('button');
+        await click(button);
+        expect(layers(button)).toEqual(['shown', 'hidden']);
+        writeText.mockRejectedValue(new Error('denied'));
+        await click(button);
+        expect(layers(button)).toEqual(['hidden', 'shown']);
+    });
+
     it('calls onCopyError instead of the toast when given', async () => {
         const error = new Error('denied');
         writeText.mockRejectedValue(error);

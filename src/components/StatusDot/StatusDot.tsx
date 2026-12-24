@@ -21,8 +21,8 @@ export type StatusDotState =
     | 'DELETED';
 
 export interface StatusDotProps extends HTMLAttributes<HTMLSpanElement> {
-    /** Deployment lifecycle state driving color, title, and aria-label. */
-    state: StatusDotState;
+    /** Deployment lifecycle state driving color, title, and aria-label. Default `QUEUED`. */
+    state?: StatusDotState;
 
     /**
      * Render the sentence-cased state name next to the dot. Use only when
@@ -109,7 +109,7 @@ const STATE_CONFIG: Record<
 const StatusDot = forwardRef<HTMLSpanElement, StatusDotProps>(
     (
         {
-            state,
+            state = 'QUEUED',
             label = false,
             titlePrefix = 'This deployment',
             className,

@@ -22,3 +22,6 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
 if (typeof Element !== 'undefined' && !Element.prototype.scrollIntoView) {
     Element.prototype.scrollIntoView = function scrollIntoView() {};
 }
+
+/** window.scrollTo di jsdom hanya mencetak galat; pengunci gulir memanggilnya saat dilepas. */
+window.scrollTo = () => {};

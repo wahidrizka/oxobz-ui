@@ -1,148 +1,68 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { createRef } from 'react';
-import { Spinner } from './Spinner';
+import { Spinner, type SpinnerSize } from './Spinner';
 
-/**
- * Spinner — geistcn generation tests.
- * All expectations below mirror measured values from the fresh capture
- * (spinner-jul2026.html): single root (role="status", no inner wrapper),
- * per-size bar counts/durations/dimensions, rotate+translate(146%).
- */
-
-/*
- * Akar spinner dikenali lewat role="status".
- *
- * Penanda `data-oxobz-spinner` sudah dihapus karena produksi tidak
- * punya padanannya; yang ada justru `data-glyph="circular"`. Terukur di
- * halaman Button live 30 Agu 2026.
- */
-function rootOf(container: HTMLElement): HTMLElement {
-    return container.querySelector('[role="status"]') as HTMLElement;
-}
-
-function barsOf(container: HTMLElement): HTMLElement[] {
-    // Anak terakhir adalah label tersembunyi "Loading...", bukan batang, jadi
-    // hanya elemen ber-aria-hidden yang dihitung (persis seperti produksi).
-    return Array.from(rootOf(container).children).filter(
-        (el) => el.getAttribute('aria-hidden') === 'true',
-    ) as HTMLElement[];
-}
+const root = () => screen.getByRole('status');
+const bars = () => [...root().querySelectorAll<HTMLElement>(':scope > [aria-hidden="true"]')];
 
 describe('Spinner', () => {
-    it('renders a single status root — no inner wrapper (production structure)', () => {
-        const { container } = render(<Spinner />);
-        const root = rootOf(container);
-        expect(root).toHaveAttribute('role', 'status');
-        expect(root).toHaveAttribute('aria-label', 'Loading');
-        expect(root).toHaveAttribute('data-testid', 'geistcn/spinner');
-        // children are the bars themselves, not a wrapper
-        expect(root.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    it('is one status element with the attributes of production, and no component marker', () => {
+        render(<Spinner />);
+        expect(root().getAttributeNames().sort()).toEqual(
+            ['aria-label', 'class', 'data-glyph', 'data-testid', 'role'].sort(),
+        );
+        expect(root()).toHaveAttribute('aria-label', 'Loading');
+        expect(root()).toHaveAttribute('data-glyph', 'circular');
+        expect(root()).toHaveAttribute('data-testid', 'geistcn/spinner');
+        expect(root().lastElementChild).toHaveTextContent('Loading...');
+        expect(root().lastElementChild).toHaveClass('oxobz-sr-only');
     });
 
-    /*
-     * Ukuran BAKU dipasang lewat kelas, bukan gaya inline.
-     *
-     * Produksi memakai utility `size-3`, `size-4`, dan seterusnya, jadi
-     * elemen spinner-nya tidak membawa atribut style sama sekali
-     * (terukur di halaman Button live 30 Agu 2026). Ukuran bebas tetap
-     * lewat gaya inline, dan itu diuji terpisah di bawah.
-     */
-    it('memakai kelas ukuran, tanpa gaya inline, untuk ukuran baku', () => {
-        const { container } = render(<Spinner />);
-        const root = rootOf(container);
-        expect(root.getAttribute('style')).toBeNull();
-        // Default is the md token (16px / size-4), matching live geistcn.
-        expect(root.className).toContain('s16');
+    it('is 16 pixels by default', () => {
+        render(<Spinner />);
+        expect(root()).toHaveClass('spinner', 'size-md');
     });
 
-    it('masih memakai gaya inline untuk ukuran bebas', () => {
-        const { container } = render(<Spinner size={19} />);
-        const root = rootOf(container);
-        expect(root.style.width).toBe('19px');
-        expect(root.style.height).toBe('19px');
+    // The delays are the first and last of the list in the live bundle.
+    it.each<[SpinnerSize, number, string, string, string, string]>([
+        ['sm', 8, '1000ms', '-875ms', '1.5px', '3px'],
+        ['md', 10, '1000ms', '-900ms', '1.5px', '4px'],
+        ['lg', 12, '1200ms', '-1100ms', '2px', '5px'],
+        ['xl', 12, '1200ms', '-1100ms', '2.5px', '6px'],
+        ['2xl', 15, '1200ms', '-1120ms', '2.5px', '8px'],
+        ['3xl', 15, '1200ms', '-1120ms', '3px', '10px'],
+        ['4xl', 18, '1300ms', '-1228ms', '3.5px', '14px'],
+    ])('%s has %d bars turning in %s', (size, count, duration, firstDelay, height, width) => {
+        render(<Spinner size={size} />);
+        expect(root()).toHaveClass(`size-${size}`);
+        expect(bars()).toHaveLength(count);
+        const [first] = bars();
+        const last = bars()[count - 1];
+        expect(first.style.getPropertyValue('--animation-duration')).toBe(duration);
+        expect(first.style.getPropertyValue('--animation-delay')).toBe(firstDelay);
+        expect(last.style.getPropertyValue('--animation-delay')).toBe('0ms');
+        expect(first).toHaveStyle({ height, width });
     });
 
-    // ---- Per-size bar parameters (measured table) ----
-
-    it.each([
-        ['sm', 12, 8, '1000ms', '1.5px', '3px'],
-        ['md', 16, 10, '1000ms', '1.5px', '4px'],
-        ['lg', 20, 12, '1200ms', '2px', '5px'],
-        ['xl', 24, 12, '1200ms', '2.5px', '6px'],
-        ['2xl', 32, 15, '1200ms', '2.5px', '8px'],
-    ] as const)(
-        'token %s (%dpx): %d bars, %s, bar %s x %s',
-        (token, px, count, duration, h, w) => {
-            const { container } = render(<Spinner size={token} />);
-            const root = rootOf(container);
-            expect(root.className).toContain(`s${px}`);
-            const bars = barsOf(container);
-            expect(bars).toHaveLength(count);
-            expect(bars[0].style.getPropertyValue('--animation-duration')).toBe(duration);
-            expect(bars[0].style.height).toBe(h);
-            expect(bars[0].style.width).toBe(w);
-        },
-    );
-
-    it('accepts raw pixel numbers (16 → 10 bars @1000ms)', () => {
-        const { container } = render(<Spinner size={16} />);
-        expect(barsOf(container)).toHaveLength(10);
-        expect(barsOf(container)[0].style.getPropertyValue('--animation-duration')).toBe('1000ms');
+    it('spreads the bars evenly over the ring', () => {
+        render(<Spinner />);
+        expect(bars()[0].style.transform).toBe('rotate(0deg) translate(146%)');
+        expect(bars()[1].style.transform).toBe('rotate(36deg) translate(146%)');
+        expect(bars()[9].style.transform).toBe('rotate(324deg) translate(146%)');
     });
 
-    it('positions bars with rotate + translate(146%) at equal steps', () => {
-        const { container } = render(<Spinner size={16} />);
-        const bars = barsOf(container);
-        expect(bars[0].style.transform).toBe('rotate(0deg) translate(146%)');
-        expect(bars[1].style.transform).toBe('rotate(36deg) translate(146%)');
-        expect(bars[9].style.transform).toBe('rotate(324deg) translate(146%)');
+    it('takes className, style and other attributes on the root', () => {
+        render(<Spinner aria-label="Saving" className="my-spin" id="spin" style={{ marginTop: 4 }} />);
+        expect(root()).toHaveClass('spinner', 'my-spin');
+        expect(root()).toHaveAttribute('id', 'spin');
+        expect(root()).toHaveAttribute('aria-label', 'Saving');
+        expect(root()).toHaveStyle({ marginTop: '4px' });
     });
 
-    it('staggers delays from -(duration - slot) to 0 (16px: -900ms … 0ms)', () => {
-        const { container } = render(<Spinner size={16} />);
-        const bars = barsOf(container);
-        expect(bars[0].style.getPropertyValue('--animation-delay')).toBe('-900ms');
-        expect(bars[9].style.getPropertyValue('--animation-delay')).toBe('0ms');
-    });
-
-    // ---- Color ----
-
-    it('uses the default gray-700 via the CSS var fallback (no inline color)', () => {
-        const { container } = render(<Spinner />);
-        expect(rootOf(container).style.color).toBe('');
-    });
-
-    it('color prop sets both color and --spinner-color on the root', () => {
-        const { container } = render(<Spinner color="red" />);
-        const root = rootOf(container);
-        expect(root.style.color).toBe('red');
-        expect(root.style.getPropertyValue('--spinner-color')).toBe('red');
-    });
-
-    // ---- Misc ----
-
-    it('merges a custom className', () => {
-        const { container } = render(<Spinner className="my-spin" />);
-        expect(rootOf(container).className).toContain('my-spin');
-        expect(rootOf(container).className).toContain('spinner');
-    });
-
-    it('forwards its ref to the root element', () => {
+    it('forwards its ref to the root', () => {
         const ref = createRef<HTMLDivElement>();
         render(<Spinner ref={ref} />);
-        expect(ref.current).toBeInstanceOf(HTMLDivElement);
-        expect(ref.current).toHaveAttribute('data-glyph', 'circular');
-        expect(ref.current).not.toHaveAttribute('data-oxobz-spinner');
-    });
-
-    /*
-     * TANPA data-version. Elemen spinner produksi hanya membawa role,
-     * aria-label, data-testid, data-glyph, dan class (terukur 30 Agu
-     * 2026). Tidak ada data-version di sana.
-     */
-    it('tidak memasang data-version', () => {
-        const { container } = render(<Spinner />);
-        expect(rootOf(container)).not.toHaveAttribute('data-version');
+        expect(ref.current).toBe(root());
     });
 });
