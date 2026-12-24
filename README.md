@@ -5,7 +5,7 @@ React design system components, styled after [Geist](https://vercel.com/geist).
 
 > **Pre-1.0.** The public API still changes between minor versions while
 > components are verified against the Geist reference. Pin an exact version if
-> that matters to you.
+> that matters to you, and see [CHANGELOG.md](./CHANGELOG.md) before you move up.
 
 ## Install
 
@@ -39,10 +39,38 @@ function App() {
 }
 ```
 
+### With Tailwind CSS v4
+
+Import it from your CSS instead, in Tailwind's base layer. Utilities in a
+`className` then win over the styles of the components, too:
+
+```css
+@import 'tailwindcss';
+@import '@oxobz/ui/styles' layer(base);
+```
+
+### What it changes in your page
+
+- Every element: `box-sizing: border-box`, no margin and no padding.
+- `<body>`: Geist Sans with its font features, a line height of 1.5, and the
+  text and background color of the theme.
+- Buttons and form fields: the font around them, and a hand over buttons.
+- `--font-sans` and `--font-mono`, two names that Tailwind uses as well, stand
+  for the Geist fonts.
+
+Rules of your own win over the first three, and so do Tailwind's utilities. If
+your CSS puts cascade layers in an order itself, name `base` among the first
+(`@layer reset, base, components;`) and import this stylesheet after that line:
+its reset is in that layer.
+
+A new Vite project has styles in `src/index.css` that stretch and enlarge the
+components. Empty that file.
+
 ## Theming
 
-Light is the default (`:root`); dark is a class on a wrapping element.
-`ThemeProvider` handles the switch and persistence:
+Light is what the stylesheet starts with; dark is the class `dark-theme` on
+`<html>`. `ThemeProvider` sets it after the visitor's system, and remembers what
+the visitor chooses:
 
 ```tsx
 import { ThemeProvider } from '@oxobz/ui';
@@ -50,7 +78,13 @@ import { ThemeProvider } from '@oxobz/ui';
 <ThemeProvider>{children}</ThemeProvider>;
 ```
 
-To do it yourself, put `.dark-theme` on `<html>` or any ancestor.
+A server does not know the theme, so write text that depends on `useTheme()`
+after mounting.
+
+The class also works on a part of the page. Give that part its colors as well,
+`background: var(--ds-background-100); color: var(--ds-gray-1000)`. Menus and
+dialogs that open from it stay light, because they are drawn at the end of
+`<body>`.
 
 ## Fonts
 
@@ -64,6 +98,14 @@ ships in `dist/tokens/fonts/GEIST-FONT-LICENSE.txt`.
 Interactive components carry the `"use client"` directive, so they work in the
 Next.js App Router without `transpilePackages`. Purely presentational ones stay
 server-renderable.
+
+Next.js with webpack (the default up to version 15) sends the whole package along
+with one component, unless you list it. Turbopack needs nothing:
+
+```ts
+// next.config.ts
+experimental: { optimizePackageImports: ['@oxobz/ui'] }
+```
 
 ## License
 
