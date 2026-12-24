@@ -1,0 +1,140 @@
+/**
+ * ContextCard. Rules read off module 152790 of Geist's live bundle (24 Dec 2026),
+ * each with the utilities production writes beside it.
+ */
+
+/* inset-0 pointer-events-none fixed z-[100000] h-full w-full */
+.layer {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+/* min-w-max transition-opacity duration-150 ease-[cubic-bezier(0.3,0.57,0.07,0.95)] */
+.visibility {
+    min-width: max-content;
+    transition: opacity 0.15s cubic-bezier(0.3, 0.57, 0.07, 0.95);
+}
+
+/* bg-background-100 pointer-events-none absolute z-[1000000] w-fit overflow-visible
+   rounded-[6px] bg-clip-padding shadow-[var(--ds-shadow-tooltip),0_0_0_1px_var(--ds-background-100)] */
+.card {
+    --context-card-tip-stroke: #dbdbdb;
+
+    position: absolute;
+    /* It is moved from this corner. On a page that runs from right to left it would start in the other one. */
+    top: 0;
+    left: 0;
+    z-index: 1000000;
+    overflow: visible;
+    border-radius: 6px;
+    background-color: var(--ds-background-100);
+    background-clip: padding-box;
+    box-shadow:
+        var(--ds-shadow-tooltip),
+        0 0 0 1px var(--ds-background-100);
+    pointer-events: none;
+}
+
+:global(.dark-theme) .card {
+    --context-card-tip-stroke: #252525;
+}
+
+/* absolute z-[999999999] grid h-[7px] w-[14px] origin-center place-content-center */
+.tip {
+    position: absolute;
+    z-index: 999999999;
+    display: grid;
+    place-content: center;
+    width: 14px;
+    height: 7px;
+    transform-origin: center;
+}
+
+.tip svg {
+    display: block;
+}
+
+/* top-full -translate-x-1/2 rotate-0 */
+.top {
+    top: 100%;
+    translate: -50% 0;
+    rotate: 0deg;
+}
+
+/* right-full -mr-[3.5px] -translate-y-1/2 rotate-90 */
+.right {
+    right: 100%;
+    margin-right: -3.5px;
+    translate: 0 -50%;
+    rotate: 90deg;
+}
+
+/* bottom-full -translate-x-1/2 rotate-180 */
+.bottom {
+    bottom: 100%;
+    translate: -50% 0;
+    rotate: 180deg;
+}
+
+/* left-full -ml-[3.5px] -translate-y-1/2 rotate-[270deg] */
+.left {
+    left: 100%;
+    margin-left: -3.5px;
+    translate: 0 -50%;
+    rotate: 270deg;
+}
+
+.card,
+.tip {
+    transition-property: none;
+}
+
+/* transition-transform duration-250 ease-[cubic-bezier(0.29,0.31,0.05,0.96)] */
+.moves {
+    transition-property: transform, translate, scale, rotate;
+    transition-duration: 0.25s;
+    transition-timing-function: cubic-bezier(0.29, 0.31, 0.05, 0.96);
+}
+
+/* top-0 left-0 p-3 absolute max-w-max */
+.content {
+    position: absolute;
+    top: 0;
+    left: 0;
+    max-width: max-content;
+    padding: 12px;
+}
+
+.unpadded {
+    padding: 0;
+}
+
+/* min-w-max */
+.measured {
+    min-width: max-content;
+}
+
+/* inline-flex flex-[0_1_auto] cursor-pointer overflow-hidden */
+.trigger {
+    display: inline-flex;
+    flex: 0 1 auto;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .visibility,
+    .moves {
+        transition-property: none;
+    }
+}
+
+@media (forced-colors: active) {
+    .card {
+        outline: 1px solid canvastext;
+    }
+}
