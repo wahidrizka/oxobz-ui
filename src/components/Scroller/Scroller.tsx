@@ -221,27 +221,27 @@ export const Scroller = forwardRef<HTMLDivElement, ScrollerProps>(
 
         const buttons = isHorizontalOnly ? (
             <div className={styles.buttons} data-oxobz-scroller-buttons="">
-                <Button aria-label="scroll left" onClick={() => scrollToEdge('left')} shape="circle" size="small" svgOnly>
+                <Button aria-label="scroll left" onClick={() => scrollToEdge('left')} shape="circle" size="small" svgOnly typeName="button">
                     <ChevronLeft size={16} />
                 </Button>
-                <Button aria-label="scroll right" onClick={() => scrollToEdge('right')} shape="circle" size="small" svgOnly>
+                <Button aria-label="scroll right" onClick={() => scrollToEdge('right')} shape="circle" size="small" svgOnly typeName="button">
                     <ChevronRight size={16} />
                 </Button>
             </div>
         ) : (
             <div className={styles.buttons} data-oxobz-scroller-buttons="">
-                <Button aria-label="scroll top" onClick={() => scrollToEdge('top')} shape="circle" size="small" svgOnly>
+                <Button aria-label="scroll top" onClick={() => scrollToEdge('top')} shape="circle" size="small" svgOnly typeName="button">
                     <ChevronUp size={16} />
                 </Button>
-                <Button aria-label="scroll bottom" onClick={() => scrollToEdge('bottom')} shape="circle" size="small" svgOnly>
+                <Button aria-label="scroll bottom" onClick={() => scrollToEdge('bottom')} shape="circle" size="small" svgOnly typeName="button">
                     <ChevronDown size={16} />
                 </Button>
                 {overflow === 'both' && (
                     <>
-                        <Button aria-label="scroll left" onClick={() => scrollToEdge('left')} shape="circle" size="small" svgOnly>
+                        <Button aria-label="scroll left" onClick={() => scrollToEdge('left')} shape="circle" size="small" svgOnly typeName="button">
                             <ChevronLeft size={16} />
                         </Button>
-                        <Button aria-label="scroll right" onClick={() => scrollToEdge('right')} shape="circle" size="small" svgOnly>
+                        <Button aria-label="scroll right" onClick={() => scrollToEdge('right')} shape="circle" size="small" svgOnly typeName="button">
                             <ChevronRight size={16} />
                         </Button>
                     </>

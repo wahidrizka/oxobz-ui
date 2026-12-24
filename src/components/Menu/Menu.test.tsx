@@ -562,4 +562,32 @@ describe('Menu', () => {
         expect(MenuSection.displayName).toBe('MenuSection');
         expect(MenuDivider.displayName).toBe('MenuDivider');
     });
+
+    it('reaches a MenuLink, and what comes after it, with the arrow keys', async () => {
+        const onClick = vi.fn((event: React.MouseEvent) => event.preventDefault());
+        render(
+            <MenuContainer>
+                <MenuButton>Go</MenuButton>
+                <Menu>
+                    <MenuItem>One</MenuItem>
+                    <MenuLink href="/docs" onClick={onClick}>
+                        Docs
+                    </MenuLink>
+                    <MenuItem>Last</MenuItem>
+                </Menu>
+            </MenuContainer>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Go' }));
+        const menu = await screen.findByRole('menu');
+        const active = () => document.getElementById(menu.getAttribute('aria-activedescendant') ?? '')?.textContent;
+        fireEvent.keyDown(menu, { key: 'Home' });
+        expect(active()).toBe('One');
+        fireEvent.keyDown(menu, { key: 'ArrowDown' });
+        expect(active()).toBe('Docs');
+        fireEvent.keyDown(menu, { key: 'ArrowDown' });
+        expect(active()).toBe('Last');
+        fireEvent.keyDown(menu, { key: 'ArrowUp' });
+        fireEvent.keyDown(menu, { key: 'Enter' });
+        expect(onClick).toHaveBeenCalledOnce();
+    });
 });

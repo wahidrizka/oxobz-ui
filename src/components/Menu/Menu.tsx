@@ -114,6 +114,11 @@ function computePosition(
         top = trigger.bottom + POPOVER_GAP;
     }
 
+    // With no room on either side it covers the trigger rather than leave the window.
+    if (vh > 0) {
+        top = Math.max(POPOVER_GAP, Math.min(top, vh - menu.height - POPOVER_GAP));
+    }
+
     // Keep the popover within the horizontal viewport bounds.
     if (vw > 0) {
         left = Math.max(POPOVER_GAP, Math.min(left, vw - menu.width - POPOVER_GAP));
@@ -275,7 +280,8 @@ const MenuButton = forwardRef<HTMLButtonElement, MenuButtonProps>(
             shadow,
             svgOnly,
             loading,
-            typeName,
+            // Not the Button's own `submit`: opening a menu must not send the form around it.
+            typeName = 'button',
             prefix,
             suffix,
             className,
@@ -732,7 +738,9 @@ const MenuLink = forwardRef<HTMLAnchorElement, MenuLinkProps>(
 
         return (
             <li role="none" data-oxobz-menu-item="" data-oxobz-menu-link="" className={styles.linkItem}>
+                {/* The arrow keys and Enter find the highlighted row by its id. */}
                 <a
+                    id={`menu-item-el-${rid}`}
                     {...rest}
                     ref={ref}
                     href={disabled ? undefined : href}

@@ -52,6 +52,7 @@
     list-style-type: none;
     overflow: hidden auto;
     min-width: max-content;
+    max-height: calc(100vh - 16px);
 }
 
 @media (max-width: 600px) {
@@ -196,6 +197,11 @@
     color: inherit;
     display: inline-flex;
     align-items: center;
+}
+
+.unstyled:focus-visible {
+    outline: 2px solid var(--ds-focus-color);
+    outline-offset: 2px;
 }
 
 /* Chevron suffix (MenuButton showChevron). */

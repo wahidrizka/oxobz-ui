@@ -71,8 +71,13 @@
 .toggle {
     position: relative;
     z-index: 1;
-    box-shadow: none !important;
     border: 1px solid var(--ds-gray-400) !important;
+}
+
+/* Not the focus ring, which is a shadow as well. */
+.primary:not([data-focus]),
+.toggle:not([data-focus]) {
+    box-shadow: none !important;
 }
 
 .primary:focus-visible,
