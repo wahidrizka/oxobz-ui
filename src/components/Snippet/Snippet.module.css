@@ -45,6 +45,8 @@
    [&_pre]:leading-[20px] [&_pre]:no-scrollbar
    [&_pre]:selection:bg-[var(--geist-selection)] */
 .snippet pre {
+    /* A command reads left to right on a right-to-left page too. */
+    direction: ltr;
     margin: 0;
     text-align: left;
     font-family: var(--font-mono);
@@ -118,7 +120,7 @@
 }
 
 .copy .copyButton {
-    background: transparent !important;
+    background-color: transparent !important;
 }
 
 /* In production this takes the focus ring away as well. Not copied. */
@@ -127,7 +129,7 @@
 }
 
 @media (hover: hover) {
-    .copy .copyButton:hover {
+    .copy .copyButton:not([data-focus]):hover {
         box-shadow: 0 0 0 1px var(--themed-border) !important;
     }
 }
