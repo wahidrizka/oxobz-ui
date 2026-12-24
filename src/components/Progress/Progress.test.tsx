@@ -3,300 +3,167 @@ import { describe, it, expect } from 'vitest';
 import { createRef } from 'react';
 import { Progress, type ProgressType } from './Progress';
 
+const bar = () => screen.getByRole<HTMLProgressElement>('progressbar');
+/** The box around the bar, which also holds the stops. */
+const box = () => bar().parentElement as HTMLElement;
+const fill = () => bar().style.getPropertyValue('--fg');
+
 describe('Progress', () => {
-    // ── Rendering ──
-
-    it('renders a native <progress> with data-oxobz-progress and data-version="v1"', () => {
-        const { container } = render(<Progress value={30} />);
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('PROGRESS');
-        expect(root).toHaveAttribute('data-version', 'v1');
-        expect(root?.className).toContain('progress');
+    it('renders a native <progress> in a box, with production\'s version marker only', () => {
+        render(<Progress value={30} />);
+        expect(bar().tagName).toBe('PROGRESS');
+        expect(bar()).toHaveAttribute('data-version', 'v1');
+        expect(bar()).not.toHaveAttribute('data-oxobz-progress');
+        expect(box().className).toContain('root');
     });
 
-    it('allows a custom data-version', () => {
-        const { container } = render(<Progress data-version="v2" value={10} />);
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root).toHaveAttribute('data-version', 'v2');
-    });
-
-    it('exposes the progressbar role', () => {
+    it('is named by aria-label', () => {
         render(<Progress value={40} aria-label="Upload" />);
-        const bar = screen.getByRole('progressbar', { name: 'Upload' });
-        expect(bar.tagName).toBe('PROGRESS');
+        expect(screen.getByRole('progressbar', { name: 'Upload' })).toBeInTheDocument();
     });
 
-    // ── value / max + native attributes ──
+    // ── value / max ──
 
-    it('defaults value to 0', () => {
-        const { container } = render(<Progress />);
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root).toHaveAttribute('value', '0');
-        expect(root).toHaveAttribute('aria-valuenow', '0');
+    it('is empty and out of 100 by default', () => {
+        render(<Progress />);
+        expect(bar()).toHaveAttribute('value', '0');
+        expect(bar()).toHaveAttribute('max', '100');
     });
 
-    it('reflects value on the native value attribute and aria-valuenow', () => {
-        const { container } = render(<Progress value={30} />);
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root).toHaveAttribute('value', '30');
-        expect(root).toHaveAttribute('aria-valuenow', '30');
+    it('leaves what the element says by itself to the element', () => {
+        render(<Progress max={40} value={30} />);
+        expect(bar()).toHaveAttribute('value', '30');
+        expect(bar()).toHaveAttribute('max', '40');
+        for (const name of ['role', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow']) {
+            expect(bar()).not.toHaveAttribute(name);
+        }
     });
 
-    it('defaults max to 100 (aria-valuemax + native max)', () => {
-        const { container } = render(<Progress value={30} />);
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root).toHaveAttribute('max', '100');
-        expect(root).toHaveAttribute('aria-valuemax', '100');
+    it('takes an aria-valuenow of its own, for announcements at a slower pace', () => {
+        render(<Progress aria-valuenow={25} value={30} />);
+        expect(bar()).toHaveAttribute('aria-valuenow', '25');
     });
 
-    it('supports a custom max', () => {
-        const { container } = render(<Progress max={40} value={30} />);
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root).toHaveAttribute('max', '40');
-        expect(root).toHaveAttribute('aria-valuemax', '40');
-        expect(root).toHaveAttribute('aria-valuenow', '30');
-    });
-
-    it('always sets aria-valuemin to 0', () => {
-        const { container } = render(<Progress max={40} value={30} />);
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root).toHaveAttribute('aria-valuemin', '0');
-    });
-
-    it('clamps value above max down to max', () => {
-        const { container } = render(<Progress max={100} value={150} />);
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root).toHaveAttribute('value', '100');
-        expect(root).toHaveAttribute('aria-valuenow', '100');
-    });
-
-    it('clamps a negative value up to 0', () => {
-        const { container } = render(<Progress value={-20} />);
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root).toHaveAttribute('value', '0');
-        expect(root).toHaveAttribute('aria-valuenow', '0');
-    });
-
-    // ── Fill color: default / type ──
-
-    it('uses the foreground token as the default fill (--fg)', () => {
-        const { container } = render(<Progress value={30} />);
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.getPropertyValue('--fg')).toBe(
-            'var(--oxobz-foreground)',
-        );
-    });
+    // ── Color ──
 
     const typeCases: Array<[ProgressType, string]> = [
-        ['secondary', 'var(--oxobz-secondary)'],
-        ['success', 'var(--oxobz-success)'],
-        ['error', 'var(--oxobz-error)'],
-        ['warning', 'var(--oxobz-warning)'],
+        ['default', 'var(--ds-gray-1000)'],
+        ['secondary', 'var(--ds-gray-700)'],
+        ['success', 'var(--ds-blue-700)'],
+        ['error', 'var(--ds-red-700)'],
+        ['warning', 'var(--ds-amber-700)'],
     ];
 
-    it.each(typeCases)('maps type="%s" to the %s fill token', (type, token) => {
-        const { container } = render(<Progress type={type} value={50} />);
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.getPropertyValue('--fg')).toBe(token);
+    it.each(typeCases)('fills type="%s" with %s', (type, color) => {
+        render(<Progress type={type} value={50} />);
+        expect(fill()).toBe(color);
     });
 
-    // ── Fill color: dynamic colors ──
-
-    const dynamicColors = {
-        0: 'var(--oxobz-foreground)',
-        25: 'var(--oxobz-error)',
-        50: 'var(--oxobz-warning)',
-        75: 'var(--oxobz-highlight-pink)',
-        100: 'var(--oxobz-success)',
-    };
-
-    it('picks the threshold-0 color for a low value', () => {
-        const { container } = render(
-            <Progress colors={dynamicColors} value={10} />,
-        );
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.getPropertyValue('--fg')).toBe(
-            'var(--oxobz-foreground)',
-        );
+    it('has the default type when there is none', () => {
+        render(<Progress value={50} />);
+        expect(fill()).toBe('var(--ds-gray-1000)');
     });
 
-    it('picks the highest threshold <= the current percentage', () => {
-        const { container } = render(
-            <Progress colors={dynamicColors} value={30} />,
-        );
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.getPropertyValue('--fg')).toBe('var(--oxobz-error)');
+    const colors = { 0: 'black', 25: 'red', 50: 'orange', 100: 'blue' };
+
+    it.each([
+        [0, 'black'],
+        [24, 'black'],
+        [25, 'red'],
+        [99, 'orange'],
+        [100, 'blue'],
+    ])('colors by the highest threshold reached: %i is %s', (value, color) => {
+        render(<Progress colors={colors} type="success" value={value} />);
+        expect(fill()).toBe(color);
     });
 
-    it('reaches the top threshold color at 100%', () => {
-        const { container } = render(
-            <Progress colors={dynamicColors} value={100} />,
-        );
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.getPropertyValue('--fg')).toBe(
-            'var(--oxobz-success)',
-        );
+    it('compares the thresholds with the value itself, not with its share of max', () => {
+        render(<Progress colors={colors} max={40} value={20} />);
+        expect(fill()).toBe('black');
     });
 
-    it('computes the threshold against max, not the raw value', () => {
-        // value 20 of max 40 → 50% → warning threshold
-        const { container } = render(
-            <Progress colors={dynamicColors} max={40} value={20} />,
-        );
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.getPropertyValue('--fg')).toBe(
-            'var(--oxobz-warning)',
-        );
+    it('has the color of text below the lowest threshold', () => {
+        render(<Progress colors={{ 10: 'red' }} value={5} />);
+        expect(fill()).toBe('var(--oxobz-foreground)');
     });
 
-    it('lets colors override type', () => {
-        const { container } = render(
-            <Progress colors={dynamicColors} type="success" value={30} />,
-        );
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.getPropertyValue('--fg')).toBe('var(--oxobz-error)');
+    it('finds the highest threshold among fractions too', () => {
+        render(<Progress colors={{ 0: 'red', 50: 'green', 12.5: 'orange' }} value={60} />);
+        expect(fill()).toBe('green');
     });
 
-    // ── Width / height ──
+    // ── Size ──
 
-    it('applies a numeric width as pixels', () => {
-        const { container } = render(<Progress value={60} width={200} />);
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.width).toBe('200px');
+    it('fills its container and is 10px high by default', () => {
+        render(<Progress value={60} />);
+        expect(box()).toHaveStyle({ width: '100%', height: '10px' });
+        expect(bar()).toHaveStyle({ width: '100%', height: '10px' });
     });
 
-    it('applies a string width verbatim', () => {
-        const { container } = render(<Progress value={60} width="50%" />);
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.width).toBe('50%');
+    it('takes a width in pixels or as written, and a height in pixels', () => {
+        const { rerender } = render(<Progress height={50} value={60} width={200} />);
+        expect(box()).toHaveStyle({ width: '200px', height: '50px' });
+        expect(bar()).toHaveStyle({ width: '100%', height: '50px' });
+        rerender(<Progress value={60} width="50%" />);
+        expect(box()).toHaveStyle({ width: '50%' });
     });
 
-    it('applies a numeric height as pixels', () => {
-        const { container } = render(<Progress value={60} height={50} />);
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.height).toBe('50px');
-    });
+    // ── className, style, ref, attributes ──
 
-    it('sets no inline width or height by default', () => {
-        const { container } = render(<Progress value={60} />);
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root.style.width).toBe('');
-        expect(root.style.height).toBe('');
-    });
-
-    // ── Custom className ──
-
-    it('appends a custom className after the module class', () => {
-        const { container } = render(
-            <Progress className="custom-bar" value={30} />,
-        );
-        const root = container.querySelector('[data-oxobz-progress]');
-        expect(root?.className).toContain('progress');
-        expect(root?.className).toContain('custom-bar');
-        expect(root?.className.endsWith('custom-bar')).toBe(true);
-    });
-
-    // ── Ref forwarding ──
-
-    it('forwards ref to the native progress element', () => {
+    it('hands them all to the <progress>', () => {
         const ref = createRef<HTMLProgressElement>();
-        render(<Progress ref={ref} value={30} />);
-        expect(ref.current).toBeInstanceOf(HTMLProgressElement);
-        expect(ref.current).toHaveAttribute('data-oxobz-progress');
+        render(<Progress ref={ref} className="mine" id="upload" style={{ opacity: 0.5 }} value={30} />);
+        expect(ref.current).toBe(bar());
+        expect(bar().className).toMatch(/progress.* mine$/);
+        expect(bar()).toHaveAttribute('id', 'upload');
+        expect(bar().style.opacity).toBe('0.5');
+        expect(fill()).toBe('var(--ds-gray-1000)');
     });
 
-    // ── Prop forwarding ──
+    // ── Stops ──
 
-    it('forwards extra HTML attributes and merges inline style', () => {
-        const { container } = render(
-            <Progress
-                id="upload-bar"
-                style={{ opacity: 0.5 }}
-                value={30}
-            />,
-        );
-        const root = container.querySelector(
-            '[data-oxobz-progress]',
-        ) as HTMLProgressElement;
-        expect(root).toHaveAttribute('id', 'upload-bar');
-        expect(root.style.opacity).toBe('0.5');
-        // component-managed custom property is preserved alongside user style
-        expect(root.style.getPropertyValue('--fg')).toBe(
-            'var(--oxobz-foreground)',
-        );
+    it('has no marks and round ends without stops', () => {
+        const { container } = render(<Progress stops={[]} value={30} />);
+        expect(container.querySelectorAll('.stop')).toHaveLength(0);
+        expect(bar().className).not.toContain('hasStops');
     });
 
-    // ── Stops variant ──
-
-    it('renders no stop markers and no hasStops class by default', () => {
-        const { container } = render(<Progress value={30} />);
-        expect(container.querySelectorAll('.stop').length).toBe(0);
-        expect(screen.getByRole('progressbar').className).not.toContain(
-            'hasStops',
-        );
+    it('puts a mark at each stop, by percent of the bar whatever max is', () => {
+        const { container } = render(<Progress max={200} stops={[{ value: 25 }, { value: 50 }]} value={30} />);
+        const marks = [...container.querySelectorAll<HTMLElement>('.stop')];
+        expect(marks.map((mark) => mark.style.insetInlineStart)).toEqual(['calc(25% - 7px)', 'calc(50% - 7px)']);
+        expect(bar().className).toContain('hasStops');
+        expect(marks[0].parentElement).toBe(box());
     });
 
-    it('applies hasStops and renders one marker per stop', () => {
-        const { container } = render(
-            <Progress
-                max={100}
-                stops={[
-                    { value: 10, tooltip: '10%' },
-                    { value: 20, tooltip: '20%' },
-                    { value: 50, tooltip: '50%' },
-                ]}
-                value={30}
-            />,
-        );
-        expect(screen.getByRole('progressbar').className).toContain('hasStops');
-        expect(container.querySelectorAll('.stop').length).toBe(3);
-        expect(container.querySelectorAll('.stopHit').length).toBe(3);
+    it('makes the marks fit the height of the bar', () => {
+        const { container } = render(<Progress height={50} stops={[{ value: 25, tooltip: 'x' }]} value={30} />);
+        expect(container.querySelector<HTMLElement>('.stop')?.style.insetInlineStart).toBe('calc(25% - 27px)');
+        expect(container.querySelector('.stopTarget')).toHaveStyle({ width: '54px', height: '50px' });
     });
 
-    it('positions a marker at calc(pos% - 7px) relative to max', () => {
-        const { container } = render(
-            <Progress max={200} stops={[{ value: 50 }]} value={30} />,
-        );
-        const marker = container.querySelector('.stop') as HTMLElement;
-        // 50 / 200 * 100 = 25%
-        expect(marker.style.left).toBe('calc(25% - 7px)');
+    it('has a target for the pointer only where there is a tooltip', () => {
+        const { container } = render(<Progress stops={[{ value: 10, tooltip: 'ten' }, { value: 20 }]} value={30} />);
+        expect(container.querySelectorAll('.tick')).toHaveLength(2);
+        expect(container.querySelectorAll('.stopTarget')).toHaveLength(1);
     });
 
-    it('shows a stop tooltip on hover', async () => {
-        const { container } = render(
-            <Progress stops={[{ value: 10, tooltip: 'ten' }]} value={30} />,
-        );
-        // hidden until the trigger is hovered/focused
+    it('names a stop for screen readers, which take a name only together with a role', () => {
+        const stops = [{ value: 10, ariaLabel: 'Build' }, { value: 20, ariaLabel: 'Tests', tooltip: '20%' }, { value: 30 }];
+        const { container } = render(<Progress stops={stops} value={30} />);
+        const marks = [...container.querySelectorAll('.stop')];
+        expect(screen.getByRole('img', { name: 'Build' })).toBe(marks[0]);
+        expect(screen.getByRole('group', { name: 'Tests' })).toBe(marks[1]);
+        expect(marks[2]).not.toHaveAttribute('role');
+    });
+
+    it('shows the tooltip of a stop under the pointer', async () => {
+        const { container } = render(<Progress stops={[{ value: 10, tooltip: 'ten' }]} value={30} />);
         expect(screen.queryByText('ten')).not.toBeInTheDocument();
-        const trigger = container.querySelector('.stopTrigger') as HTMLElement;
+        const trigger = container.querySelector('.stopTarget')?.parentElement as HTMLElement;
         fireEvent.pointerEnter(trigger);
         expect(await screen.findByText('ten')).toBeInTheDocument();
     });
-
-    // ── displayName ──
 
     it('has the correct displayName', () => {
         expect(Progress.displayName).toBe('Progress');

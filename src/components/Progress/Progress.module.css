@@ -1,68 +1,41 @@
 /**
- * Progress — CSS Module
- *
- * Production sources:
- * - _nextstatic/chunks/b4b9d0dd5348b0c3.css (progress-module__0dqxSW)
- * - _nextstatic/component-inspect-element/progress-additional.html (re-captured
- *   with "Show code" + the "With Stops" example rendered).
- *
- * The component is a native <progress> element. Fill color comes from `--fg`
- * (theme token / dynamic threshold / default foreground), supplied inline.
- *
- * RADIUS (corrected against the fresh snapshot — snapshot wins over the old
- * chunk): a plain bar rounds its value pseudo-element to `--geist-radius`
- * (`[&::-webkit-progress-value]:rounded-[var(--geist-radius)]`). ONLY the stops
- * variant squares it (`[&::-webkit-progress-value]:!rounded-none`). The old
- * chunk had a global `border-radius:0!important` that squared every bar — that
- * was wrong; corrected here.
- *
- * STOPS (`.hasStops` + markers): each stop is an absolutely-positioned marker
- * at `left: calc(<pos>% - 7px)` (7px = half the 14px hit area) containing a
- * 2px vertical tick (a `--ds-gray-alpha-600` line + a `--ds-background-100`
- * line) and a tooltip-triggering hit area whose ::after enlarges the hover
- * zone. DOM lifted verbatim from progress-additional.html.
- *
- * Var mapping: --geist-radius → var(--geist-radius, 6px) (Geist production
- * value; undefined in oxobz tokens — same convention as Skeleton). --ds-gray-200
- * / --ds-gray-alpha-600 / --ds-background-100 flip with the theme, so no
- * .dark-theme block is needed.
+ * Progress. Rules read off the utilities of the functions `ie`, `id` and `ic`
+ * in module 57215 of Geist's live bundle and what they compile to there
+ * (24 Dec 2026). The color of the bar comes from the component as `--fg`.
  */
 
-/* ---- Root native <progress> (progress-module __progress) ---- */
+.root {
+    position: relative;
+}
+
 .progress {
-    appearance: none;
-    border-radius: var(--geist-radius, 6px);
-    background: var(--ds-gray-200);
-    border: none;
-    height: 10px;
     display: block;
     overflow: hidden;
+    appearance: none;
+    border-width: 0;
+    border-style: solid;
+    border-radius: var(--oxobz-radius);
+    background-color: var(--ds-gray-200);
 }
 
-/* ---- WebKit / Blink track + fill ---- */
 .progress::-webkit-progress-bar {
-    background: var(--ds-gray-200);
-    border-radius: var(--geist-radius, 6px);
+    border-radius: var(--oxobz-radius);
+    background-color: var(--ds-gray-200);
 }
 
+/* Chrome and Safari, then Firefox. In one list the unknown name would void both. */
 .progress::-webkit-progress-value {
-    background: var(--fg);
-    border-radius: var(--geist-radius, 6px);
-    transition:
-        width 0.1s ease-in,
-        background-color 0.1s ease-in;
+    border-radius: var(--oxobz-radius);
+    background-color: var(--fg);
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ---- Firefox fill ---- */
 .progress::-moz-progress-bar {
-    background: var(--fg);
-    border-radius: var(--geist-radius, 6px);
-    transition:
-        width 0.1s ease-in,
-        background-color 0.1s ease-in;
+    border-radius: var(--oxobz-radius);
+    background-color: var(--fg);
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ---- Stops variant: square the fill (has-progress-bar-stops) ---- */
 .hasStops::-webkit-progress-value {
     border-radius: 0 !important;
 }
@@ -71,13 +44,6 @@
     border-radius: 0 !important;
 }
 
-/* ---- Stops container (relative anchor; shrinks to the bar width) ---- */
-.stopsContainer {
-    position: relative;
-    display: inline-block;
-}
-
-/* ---- One stop marker (positioned inline via left: calc(pos% - 7px)) ---- */
 .stop {
     position: absolute;
     top: 0;
@@ -87,58 +53,51 @@
     pointer-events: auto;
 }
 
-/* Tooltip trigger / hit area — overlaps the tick in the same grid cell */
-.stopTrigger {
-    grid-area: 1 / 1;
-    display: inline-flex;
-    align-items: center;
-    height: fit-content;
-}
-
-.stopHit {
+.stopTarget {
     position: relative;
-    isolation: isolate;
     z-index: 20;
-    width: 14px;
-    height: 100%;
+    isolation: isolate;
 }
 
-/* Enlarge the hover zone (Geist: after:-inset-y-2 after:-inset-x-[--x-offset]) */
-.stopHit::after {
+/* Meant to widen the target, but production's horizontal inset is not valid CSS: it has no width. */
+.stopTarget::after {
     content: '';
     position: absolute;
     inset-block: -8px;
-    inset-inline: calc(-1 * var(--stop-x-offset, 16px));
 }
 
-/* Visible 2px tick: a gray-alpha line + a background line */
-.stopTick {
-    grid-area: 1 / 1;
+.tick {
     z-index: 10;
     display: flex;
     align-items: center;
     justify-content: center;
-    pointer-events: none;
+    pointer-events: auto;
 }
 
-.stopTickLine {
+.tickLine,
+.tickGap {
     width: 1px;
     height: 100%;
-    background: var(--ds-gray-alpha-600);
 }
 
-.stopTickLineBg {
-    width: 1px;
-    height: 100%;
-    background: var(--ds-background-100);
+.tickLine {
+    background-color: var(--ds-gray-alpha-600);
+}
+
+.tickGap {
+    background-color: var(--ds-background-100);
 }
 
 @media (forced-colors: active) {
     .progress {
+        appearance: none;
         outline: 1px solid CanvasText;
         outline-offset: 0;
-        appearance: none;
         background-color: Canvas;
+    }
+
+    .progress:is([aria-disabled='true'], [data-disabled='']) {
+        outline-color: GrayText;
     }
 
     .progress::-webkit-progress-bar {
@@ -153,11 +112,11 @@
         background-color: CanvasText !important;
     }
 
-    .stopTickLine {
+    .tickLine {
         background-color: CanvasText;
     }
 
-    .stopTickLineBg {
+    .tickGap {
         background-color: Canvas;
     }
 }
