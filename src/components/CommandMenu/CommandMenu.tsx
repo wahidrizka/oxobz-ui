@@ -17,6 +17,7 @@ import {
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command, defaultFilter, useCommandState } from 'cmdk';
 import { cn } from '../../utils/cn';
+import { openerOf } from '../../utils/opener';
 import { useIsMobile } from '../../utils/use-is-mobile';
 import { useScrollLock } from '../../utils/scroll-lock';
 import { Drawer } from '../Drawer';
@@ -54,14 +55,18 @@ const matches = (value: string, query: string, keywords?: string[]) =>
  * cmdk's own `Command.Dialog` is not used because it puts the title and
  * description inside the cmdk root, while production has them next to it.
  *
- * Opening it from a keyboard shortcut is up to the caller. On close the focus
- * goes to the page and not back to where it was: there is no trigger to return
- * it to, in production either.
+ * Opening it from a keyboard shortcut is up to the caller.
  */
 function CommandMenuRoot({ open, setOpen, description, children }: CommandMenuProps) {
     const isMobile = useIsMobile();
     const [query, setQuery] = useState('');
     const context = useMemo(() => ({ setOpen, setQuery }), [setOpen]);
+
+    // While rendering: a field with `autoFocus` has the focus before any effect runs.
+    const openerRef = useRef<Element | null>(null);
+    const wasOpen = useRef(false);
+    if (open && !wasOpen.current && typeof document !== 'undefined') openerRef.current = openerOf(document.activeElement);
+    wasOpen.current = open;
 
     // Production's own lock, on top of Radix's. The drawer brings it along.
     useScrollLock(open && !isMobile);
@@ -97,7 +102,17 @@ function CommandMenuRoot({ open, setOpen, description, children }: CommandMenuPr
         >
             <Dialog.Portal>
                 <Dialog.Overlay className={styles.overlay} cmdk-overlay="" oxobz-overlay="" />
-                <Dialog.Content className={styles.dialog} cmdk-dialog="" oxobz-dialog="">
+                <Dialog.Content
+                    className={styles.dialog}
+                    cmdk-dialog=""
+                    onCloseAutoFocus={(event) => {
+                        event.preventDefault();
+                        // Production leaves it nowhere, and Tab starts over at the top of the page.
+                        const opener = document.activeElement === document.body ? openerRef.current : null;
+                        if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
+                    }}
+                    oxobz-dialog=""
+                >
                     <Dialog.Title className="oxobz-sr-only">Command Menu</Dialog.Title>
                     <Dialog.Description className="oxobz-sr-only">{description}</Dialog.Description>
                     {menu}
@@ -176,7 +191,7 @@ export function CommandMenuList({ children }: { children?: ReactNode }) {
                 ),
             );
         const groups = [...new Set([...writtenRef.current, ...box.children])].filter(
-            (child) => child.parentElement === box && child.hasAttribute('cmdk-group'),
+            (child) => child.parentElement === box && child.hasAttribute('cmdk-group') && best(child) > 0,
         );
         box.append(...groups.sort((a, b) => best(b) - best(a)));
     }, [query]);

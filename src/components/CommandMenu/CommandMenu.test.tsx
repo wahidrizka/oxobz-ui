@@ -53,6 +53,37 @@ function onPhone() {
 describe('CommandMenu', () => {
     afterEach(() => vi.unstubAllGlobals());
 
+    it('gives the focus back to what opened it, unless a callback has put it somewhere', async () => {
+        const page = (open: boolean, callback = () => {}) => (
+            <>
+                <button>Opener</button>
+                <input aria-label="Elsewhere" />
+                <CommandMenu open={open} setOpen={setOpen}>
+                    <CommandMenuInput autoFocus placeholder="Search..." />
+                    <CommandMenuList>
+                        <CommandMenuItem callback={callback}>Go</CommandMenuItem>
+                    </CommandMenuList>
+                </CommandMenu>
+            </>
+        );
+        const setOpen = vi.fn();
+        const { rerender } = render(page(false));
+        screen.getByText('Opener').focus();
+        rerender(page(true));
+        expect(field()).toHaveFocus();
+        fireEvent.keyDown(field(), { key: 'Escape' });
+        expect(setOpen).toHaveBeenLastCalledWith(false);
+        rerender(page(false));
+        await waitFor(() => expect(screen.getByText('Opener')).toHaveFocus());
+
+        rerender(page(true, () => screen.getByLabelText('Elsewhere').focus()));
+        fireEvent.click(screen.getByRole('option'));
+        rerender(page(false));
+        await gone();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(screen.getByLabelText('Elsewhere')).toHaveFocus();
+    });
+
     it('is a named and described dialog with the cmdk markers', () => {
         render(<Harness />);
         const dialog = screen.getByRole('dialog', { name: 'Command Menu' });
@@ -95,16 +126,20 @@ describe('CommandMenu', () => {
             <CommandMenu open setOpen={() => {}}>
                 <CommandMenuInput placeholder="Search..." />
                 <CommandMenuList>
+                    <CommandMenuGroup heading="Icons">{items('Eye')}</CommandMenuGroup>
                     <CommandMenuGroup heading="Brands">{items('Turbo')}</CommandMenuGroup>
                     <CommandMenuGroup heading="Components">{items('Checkbox', 'Code Block', 'Badge')}</CommandMenuGroup>
                 </CommandMenuList>
             </CommandMenu>,
         );
+        const headings = () => [...document.querySelectorAll('[cmdk-group-heading]')].map((heading) => heading.textContent);
         type('b');
         expect(labels()).toEqual(['Checkbox', 'Code Block', 'Badge', 'Turbo']);
+        // The one without a match stays where it is, out of sight.
+        expect(headings()).toEqual(['Icons', 'Components', 'Brands']);
         expect(screen.getByRole('option', { selected: true })).toHaveTextContent('Checkbox');
         type('');
-        expect(labels()).toEqual(['Turbo', 'Checkbox', 'Code Block', 'Badge']);
+        expect(labels()).toEqual(['Eye', 'Turbo', 'Checkbox', 'Code Block', 'Badge']);
     });
 
     it('puts everything back as it was written once the field is empty again', () => {
@@ -237,7 +272,7 @@ describe('CommandMenu', () => {
         onPhone();
         const onPick = vi.fn();
         render(<Harness onPick={onPick} />);
-        const drawer = screen.getByRole('dialog');
+        const drawer = screen.getByRole('dialog', { name: 'Command Menu' });
         expect(drawer).toHaveAttribute('data-drawer-content');
         expect(drawer).not.toHaveAttribute('cmdk-dialog');
         expect(drawer.style.height).toBe('80vh');
