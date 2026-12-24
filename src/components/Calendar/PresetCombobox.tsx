@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Command } from 'cmdk';
 import { useFocusRing } from 'react-aria';
@@ -151,7 +151,10 @@ export function usePresetBox({
     const [isOpen, setOpen] = useState(false);
     const [hasError, setError] = useState(false);
     const [lastRange, setLastRange] = useState<RangeValue<Date> | null>(null);
-    const { focusProps, isFocused } = useFocusRing({ isTextInput: true });
+    const ring = useFocusRing({ isTextInput: true });
+    // Written out, so that our declarations do not name a package of react-aria's own.
+    const focusProps: HTMLAttributes<HTMLInputElement> = ring.focusProps;
+    const { isFocused } = ring;
 
     // Production writes the label of the default preset back whenever it gets a
     // new object for it. With `presetIndex` that is on every render, so the box

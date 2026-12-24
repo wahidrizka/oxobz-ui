@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDateFormatter } from 'react-aria';
-import { announce } from 'react-aria/private/live-announcer/LiveAnnouncer';
-import { add, endOf, isSameDay, makeRange, startOf, type RangeValue } from './calendar-dates';
+import { announce } from '@react-aria/live-announcer';
+import { add, endOf, isSameDay, makeRange, now, startOf, type RangeValue } from './calendar-dates';
 
 const LONG_DATE = { month: 'long', day: 'numeric', year: 'numeric' } as const;
 export const FULL_DATE = { weekday: 'long', ...LONG_DATE } as const;
@@ -36,7 +36,7 @@ export function useRangeCalendar({
     maxLength,
 }: RangeCalendarOptions) {
     const [anchorDate, setAnchorDate] = useState<Date | null>(null);
-    const [currentMonth, setCurrentMonth] = useState(() => value?.start ?? new Date());
+    const [currentMonth, setCurrentMonth] = useState(() => value?.start ?? now());
     const [focusedDate, setFocusedDate] = useState(currentMonth);
     const [isFocused, setFocused] = useState(true);
     const monthFormatter = useDateFormatter({ month: 'long', year: 'numeric' });
@@ -59,7 +59,7 @@ export function useRangeCalendar({
     };
 
     // Production never highlights a range past today, not even one that ends later.
-    const lastDay = isSingle ? Infinity : Date.now();
+    const lastDay = isSingle ? Infinity : +now();
     const highlightedRange = anchorDate
         ? makeRange(anchorDate, focusedDate)
         : value && makeRange(value.start, new Date(Math.min(+value.end, lastDay)));

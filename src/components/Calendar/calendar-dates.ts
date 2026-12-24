@@ -1,4 +1,4 @@
-import { DateTime, type DateTimeUnit, type DurationLike } from 'luxon';
+import { DateTime } from 'luxon';
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -18,6 +18,9 @@ export type CalendarDuration = Partial<
     Record<'years' | 'months' | 'weeks' | 'days' | 'hours' | 'minutes' | 'seconds', number>
 >;
 
+/** Not luxon's own type: its types are not installed along with this package. */
+type Unit = 'year' | 'quarter' | 'month' | 'week' | 'day' | 'minute' | 'second';
+
 /** 0 = Sunday … 6 = Saturday. */
 export type WeekDayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -25,16 +28,22 @@ export type WeekDayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 /*  Date maths                                                         */
 /* ------------------------------------------------------------------ */
 
-export const startOf = (date: Date, unit: DateTimeUnit): Date =>
+export const startOf = (date: Date, unit: Unit): Date =>
     DateTime.fromJSDate(date).startOf(unit).toJSDate();
 
-export const endOf = (date: Date, unit: DateTimeUnit): Date =>
+export const endOf = (date: Date, unit: Unit): Date =>
     DateTime.fromJSDate(date).endOf(unit).toJSDate();
 
-export const add = (date: Date, amount: DurationLike): Date =>
+export const add = (date: Date, amount: CalendarDuration): Date =>
     DateTime.fromJSDate(date).plus(amount).toJSDate();
 
 export const isSameDay = (a: Date, b: Date): boolean => a.toDateString() === b.toDateString();
+
+/**
+ * The clock, for what only an open calendar shows. The server never draws that, so there it stands
+ * still: Next.js stops the build of a page that looks at the time.
+ */
+export const now = (): Date => new Date(typeof window === 'undefined' ? 0 : Date.now());
 
 /**
  * Whole days between two dates, in either order. An end that falls on the day
@@ -151,7 +160,7 @@ export function formatRangeLabel({ start, end }: RangeValue<Date>, zone?: string
     const b = DateTime.fromJSDate(end, { zone });
     const today = DateTime.now().setZone(zone);
 
-    const covers = (unit: DateTimeUnit) =>
+    const covers = (unit: Unit) =>
         a.hasSame(a.startOf(unit), 'minute') && b.hasSame(b.endOf(unit), 'minute');
     if (covers('year')) return a.toFormat('yyyy');
     if (covers('quarter') && a.quarter === b.quarter) return a.toFormat("'Q'q yyyy");
@@ -161,10 +170,12 @@ export function formatRangeLabel({ start, end }: RangeValue<Date>, zone?: string
             : `${a.toFormat('LLL')} - ${b.toFormat('LLL yyyy')}`;
     }
 
-    const locale = typeof window === 'undefined' ? 'en-US' : navigator.language;
     const time = (date: DateTime) => {
         const text = date
-            .toLocaleString({ hour: '2-digit', minute: '2-digit' }, { locale })
+            .toLocaleString(
+                { hour: '2-digit', minute: '2-digit' },
+                { locale: navigator.language },
+            )
             .replace(/\sAM/g, 'am')
             .replace(/\sPM/g, 'pm');
         return (text.includes('m') ? text.replace(/:00/g, '') : text).replace(/^0/, '');

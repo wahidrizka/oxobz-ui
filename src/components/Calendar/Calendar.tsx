@@ -13,6 +13,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { useLocale } from 'react-aria';
 import { Calendar as CalendarIcon, Cross } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { useHydrating } from '../../utils/use-hydrating';
 import { useIsMobile } from '../../utils/use-is-mobile';
 import { Button, type ButtonProps } from '../Button';
 import { Skeleton } from '../Skeleton';
@@ -32,6 +33,7 @@ import {
     isSameDay,
     lengthOf,
     limitRange,
+    now,
     shiftRange,
     startOf,
     weekStartOf,
@@ -110,6 +112,7 @@ export interface CalendarProps
     onClick?: MouseEventHandler<HTMLButtonElement>;
     buttonClassName?: string;
     buttonSuffix?: ButtonProps['suffix'];
+    /** Default `button`. On Geist the trigger sends the form it stands in. */
     buttonTypeName?: ButtonProps['typeName'];
     /** Leave out the trigger, so that only the presets can be picked. */
     hideDateButton?: boolean;
@@ -177,7 +180,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
             onClick,
             buttonClassName,
             buttonSuffix,
-            buttonTypeName,
+            buttonTypeName = 'button',
             hideDateButton = false,
             showTimeInput = true,
             pinnedTimezone,
@@ -194,6 +197,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
         ref,
     ) => {
         const isMobile = useIsMobile();
+        const isHydrating = useHydrating();
         const weekStart = weekStartOf(useLocale().locale);
         const small = size === 'small';
         const isSingle = selectionMode === 'single';
@@ -210,7 +214,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
         const [activeKey, setActiveKey] = useState(defaultPreset?.key ?? null);
         const preset = allPresets.find(({ key }) => key === activeKey);
         const presetRange = preset
-            ? { start: preset.start, end: preset.end ?? endOf(new Date(), 'day') }
+            ? { start: preset.start, end: preset.end ?? endOf(now(), 'day') }
             : null;
         const range = value ?? presetRange;
 
@@ -288,7 +292,8 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
 
         const prompt = isSingle ? 'Select Date' : 'Select Date Range';
         let label = prompt;
-        if (range) {
+        // How a range reads hangs on the visitor's time zone, language and today's date.
+        if (range && !isHydrating) {
             label = isSingle
                 ? new Intl.DateTimeFormat(undefined, {
                       year: 'numeric',
@@ -342,7 +347,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
                 {isSingle ? null : (
                     <div className={styles.inputs}>
                         <CalendarInputs
-                            endValue={range?.end ?? endOf(new Date(), 'day')}
+                            endValue={range?.end ?? endOf(now(), 'day')}
                             horizontal={horizontalLayout && !isMobile}
                             maxValue={maxValue}
                             minValue={minValue}
@@ -353,7 +358,7 @@ const Calendar = forwardRef<HTMLDivElement, CalendarProps>(
                             pinnedTimezone={pinnedTimezone}
                             showTimeInput={showTimeInput}
                             startValue={
-                                range?.start ?? calendar.anchorDate ?? startOf(new Date(), 'day')
+                                range?.start ?? calendar.anchorDate ?? startOf(now(), 'day')
                             }
                         />
                     </div>

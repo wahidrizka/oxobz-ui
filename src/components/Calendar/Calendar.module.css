@@ -678,8 +678,10 @@
 /*  Date popover                                                       */
 /* ------------------------------------------------------------------ */
 
+/* Above a Modal, or a dialog of somebody else, that the Calendar stands in. On Geist it
+   is 30 and opens behind it. */
 .popover {
-    z-index: 30;
+    z-index: var(--ds-z-menu);
     max-height: var(--radix-popover-content-available-height, calc(100vh - 32px));
     overflow-x: hidden;
     overflow-y: auto;
