@@ -152,7 +152,7 @@ describe('CommandMenu', () => {
                 <CommandMenuList>
                     {names.map((name) => (
                         <CommandMenuItem callback={() => {}} key={name}>
-                            {name}
+                            <b>{name}</b>
                         </CommandMenuItem>
                     ))}
                 </CommandMenuList>

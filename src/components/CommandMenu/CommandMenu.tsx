@@ -4,6 +4,7 @@ import {
     createContext,
     forwardRef,
     Fragment,
+    isValidElement,
     useContext,
     useEffect,
     useLayoutEffect,
@@ -223,14 +224,23 @@ export interface CommandMenuItemProps
     prefix?: ReactNode;
     /** Pushed to the end of the row. */
     suffix?: ReactNode;
-    /** What the search looks at. Default: all the text in the item. */
+    /**
+     * What the search looks at. Default: all the text in the item. An item with a component in it
+     * that comes in while something is typed is not found without one.
+     */
     value?: string | string[];
 }
 
-/** What an item reads that holds nothing but text. */
-const plainText = (...parts: ReactNode[]) => {
-    const texts = parts.flat(2).filter((part) => part != null && typeof part !== 'boolean');
-    return texts.every((part) => typeof part === 'string' || typeof part === 'number') ? texts.join('') : undefined;
+/** What an item reads, or `undefined` when a component in it decides that. */
+const textOf = (node: ReactNode): string | undefined => {
+    if (node == null || typeof node === 'boolean') return '';
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) {
+        const texts = node.map(textOf);
+        return texts.includes(undefined) ? undefined : texts.join('');
+    }
+    if (!isValidElement<{ children?: ReactNode }>(node)) return undefined;
+    return typeof node.type === 'string' || node.type === Fragment ? textOf(node.props.children) : undefined;
 };
 
 export function CommandMenuItem({
@@ -254,7 +264,7 @@ export function CommandMenuItem({
             }}
             // Without a value cmdk reads the text off the page, where an item that comes in while
             // something else is typed has never been: it would not be found.
-            value={Array.isArray(value) ? value.join(' ') : (value ?? plainText(children, suffix))}
+            value={Array.isArray(value) ? value.join(' ') : (value ?? textOf([children, suffix]))}
         >
             {prefix ? <div className={styles.itemPrefix}>{prefix}</div> : null}
             {children}
