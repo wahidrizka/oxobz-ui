@@ -1,0 +1,79 @@
+/**
+ * Drawer: CSS Module
+ *
+ * Source: the live bundle (modules 936270 and 586485) and the DOM it renders on
+ * a phone, read on 24 Dec 2026. This is Geist's plain Drawer. The Calendar's
+ * phone panel is the drawer form of the Modal, a different surface (12px
+ * corners, light backdrop, modal layer), so the two are not shared.
+ */
+
+/* bg-black/40 fixed inset-0 transition-opacity duration-300 */
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--ds-z-drawer);
+    background-color: color-mix(in oklab, var(--ds-black) 40%, transparent);
+    transition-property: opacity;
+    transition-duration: 0.3s;
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+    opacity: 0;
+}
+
+.viewport {
+    position: fixed;
+    inset: 0;
+    z-index: var(--ds-z-drawer);
+    display: flex;
+    align-items: flex-end;
+    pointer-events: none;
+}
+
+.nested {
+    z-index: calc(var(--ds-z-modal) + 1);
+}
+
+/*
+ * Live also puts utility classes on this element (rounded-t-[10px], border-t,
+ * max-h-[90dvh], duration-[400ms]), but its global `div.geist-dialog` rule is
+ * unlayered and wins. These are the values that reach the screen, measured.
+ */
+.popup {
+    box-sizing: border-box;
+    position: fixed;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    min-height: 5dvh;
+    max-height: 80dvh;
+    overflow-y: hidden;
+    overscroll-behavior: none;
+    border: none;
+    border-radius: 8px 8px 0 0;
+    background: var(--ds-background-100);
+    box-shadow: var(--ds-shadow-menu);
+    color: var(--ds-gray-1000);
+    outline-style: none;
+    pointer-events: auto;
+    transform: translateY(var(--drawer-swipe-movement-y, 0px));
+    transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+    transform: translateY(100%);
+}
+
+.scroll {
+    overflow-y: auto;
+}
+
+@media (forced-colors: active) {
+    .popup {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+}

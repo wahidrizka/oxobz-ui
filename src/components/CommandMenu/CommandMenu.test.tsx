@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { CommandMenu, type CommandMenuGroup } from './CommandMenu';
 
 const GROUPS: CommandMenuGroup[] = [
@@ -34,13 +34,23 @@ function Harness({ onSelect }: { onSelect?: (label: string) => void } = {}) {
     );
 }
 
+/** Makes `(max-width: 600px)` match, the way a phone does. */
+function onPhone() {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(max-width: 600px)',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+    }));
+}
+
 describe('CommandMenu', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
     it('renders the dialog with cmdk markers', () => {
         render(<Harness />);
         const dialog = screen.getByRole('dialog');
         expect(dialog).toHaveAttribute('cmdk-dialog');
-        expect(dialog).toHaveAttribute('data-oxobz-command-menu');
-        expect(dialog).toHaveAttribute('data-version', 'v1');
+        expect(dialog).toHaveAttribute('oxobz-dialog');
     });
 
     it('renders every group heading and item', () => {
@@ -75,6 +85,14 @@ describe('CommandMenu', () => {
         });
     });
 
+    it('has its own empty message, with the query set apart', async () => {
+        render(<CommandMenu open onOpenChange={() => {}} groups={GROUPS} />);
+        fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'zzzq' } });
+        const query = await screen.findByText('"zzzq"');
+        expect(query.className).toContain('emptyQuery');
+        expect(query.closest('p')).toHaveTextContent('No results found for "zzzq".');
+    });
+
     it('fires onSelect when an item is picked', async () => {
         const onSelect = vi.fn();
         render(<Harness onSelect={onSelect} />);
@@ -84,6 +102,22 @@ describe('CommandMenu', () => {
 
     it('closes when the Esc button is clicked', async () => {
         render(<Harness />);
+        fireEvent.click(screen.getByRole('button', { name: 'Esc' }));
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        });
+    });
+
+    it('is a bottom drawer on a phone, with the same items', async () => {
+        onPhone();
+        const onSelect = vi.fn();
+        render(<Harness onSelect={onSelect} />);
+        const drawer = screen.getByRole('dialog');
+        expect(drawer).toHaveAttribute('data-drawer-content');
+        expect(drawer).not.toHaveAttribute('cmdk-dialog');
+        expect(drawer.style.height).toBe('80vh');
+        fireEvent.click(screen.getByText('Colors'));
+        expect(onSelect).toHaveBeenCalledWith('Colors');
         fireEvent.click(screen.getByRole('button', { name: 'Esc' }));
         await waitFor(() => {
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
