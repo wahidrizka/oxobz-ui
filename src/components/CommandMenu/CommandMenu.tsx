@@ -73,7 +73,13 @@ function CommandMenuRoot({ open, setOpen, description, children }: CommandMenuPr
 
     if (isMobile) {
         return (
-            <Drawer height="80vh" onDismiss={() => setOpen(false)} resetScroll={query} show={open}>
+            <Drawer
+                aria-label="Command Menu"
+                height="80vh"
+                onDismiss={() => setOpen(false)}
+                resetScroll={query}
+                show={open}
+            >
                 {menu}
             </Drawer>
         );
@@ -221,6 +227,12 @@ export interface CommandMenuItemProps
     value?: string | string[];
 }
 
+/** What an item reads that holds nothing but text. */
+const plainText = (...parts: ReactNode[]) => {
+    const texts = parts.flat(2).filter((part) => part != null && typeof part !== 'boolean');
+    return texts.every((part) => typeof part === 'string' || typeof part === 'number') ? texts.join('') : undefined;
+};
+
 export function CommandMenuItem({
     callback,
     closeOnCallback = true,
@@ -240,7 +252,9 @@ export function CommandMenuItem({
                 callback(picked);
                 if (closeOnCallback) setOpen(false);
             }}
-            value={Array.isArray(value) ? value.join(' ') : value}
+            // Without a value cmdk reads the text off the page, where an item that comes in while
+            // something else is typed has never been: it would not be found.
+            value={Array.isArray(value) ? value.join(' ') : (value ?? plainText(children, suffix))}
         >
             {prefix ? <div className={styles.itemPrefix}>{prefix}</div> : null}
             {children}

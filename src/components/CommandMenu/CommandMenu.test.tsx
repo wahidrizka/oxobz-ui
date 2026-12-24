@@ -145,6 +145,26 @@ describe('CommandMenu', () => {
         }
     });
 
+    it('finds items that come in while something is typed', () => {
+        const menu = (names: string[]) => (
+            <CommandMenu open setOpen={() => {}}>
+                <CommandMenuInput placeholder="Search..." />
+                <CommandMenuList>
+                    {names.map((name) => (
+                        <CommandMenuItem callback={() => {}} key={name}>
+                            {name}
+                        </CommandMenuItem>
+                    ))}
+                </CommandMenuList>
+            </CommandMenu>
+        );
+        const { rerender } = render(menu(['Alpha']));
+        type('bet');
+        expect(screen.queryByRole('option')).not.toBeInTheDocument();
+        rerender(menu(['Alpha', 'Beta']));
+        expect(screen.getByRole('option')).toHaveTextContent('Beta');
+    });
+
     it('quotes the query when nothing matches', async () => {
         render(<Harness />);
         type('zzzq');

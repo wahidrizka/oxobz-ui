@@ -6,6 +6,7 @@ import {
     useEffect,
     useRef,
     useState,
+    type AriaAttributes,
     type CSSProperties,
     type ReactNode,
 } from 'react';
@@ -18,7 +19,7 @@ import styles from './Drawer.module.css';
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
 
-export interface DrawerProps {
+export interface DrawerProps extends Pick<AriaAttributes, 'aria-label' | 'aria-labelledby'> {
     /** Whether the drawer is open. */
     show?: boolean;
     /** Called when the user dismisses it: tap outside, swipe down or Escape. */
@@ -69,6 +70,8 @@ function Drawer({
     container,
     className,
     children,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
 }: DrawerProps) {
     const popupRef = useRef<HTMLDivElement>(null);
     const opening = useRef(false);
@@ -122,6 +125,8 @@ function Drawer({
                     style={{ paddingBottom: keyboard || undefined }}
                 >
                     <BaseDrawer.Popup
+                        aria-label={ariaLabel}
+                        aria-labelledby={ariaLabelledBy}
                         ref={popupRef}
                         className={cn(styles.popup, verticalScroll && styles.scroll, className)}
                         onScroll={() => {
