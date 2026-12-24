@@ -351,4 +351,27 @@ describe('Switch', () => {
         expect(control?.className).not.toContain('small');
         expect(control?.className).not.toContain('large');
     });
+
+    it('sends what it shows after a form was reset, as React 19 does after every action', () => {
+        const page = (picked: string) => (
+            <form data-testid="form">
+                <Switch name="view">
+                    {['source', 'output'].map((value) => (
+                        <Switch.Control
+                            checked={picked === value}
+                            key={value}
+                            label={value}
+                            onChange={() => {}}
+                            value={value}
+                        />
+                    ))}
+                </Switch>
+            </form>
+        );
+        const { rerender } = render(page('source'));
+        rerender(page('output'));
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        form.reset();
+        expect(new FormData(form).get('view')).toBe('output');
+    });
 });

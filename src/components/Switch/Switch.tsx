@@ -8,7 +8,9 @@ import {
     type InputHTMLAttributes,
     type ReactNode,
 } from 'react';
+import { useObjectRef } from 'react-aria';
 import { cn } from '../../utils/cn';
+import { useResetValue } from '../../utils/use-reset-value';
 import styles from './Switch.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -82,6 +84,8 @@ const SwitchControl = forwardRef<HTMLInputElement, SwitchControlProps>(
         const size = sizeProp ?? ctx?.size ?? 'medium';
         const name = nameProp ?? ctx?.name;
         const isIconOnly = icon != null;
+        const inputRef = useObjectRef(ref);
+        useResetValue(inputRef, rest.checked);
 
         return (
             <label
@@ -93,7 +97,7 @@ const SwitchControl = forwardRef<HTMLInputElement, SwitchControlProps>(
                     className={cn('oxobz-sr-only', styles.input)}
                     disabled={disabled}
                     name={name}
-                    ref={ref}
+                    ref={inputRef}
                     type="radio"
                 />
                 <div
