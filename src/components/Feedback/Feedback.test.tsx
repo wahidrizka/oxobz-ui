@@ -1,24 +1,19 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
 import { Feedback } from './Feedback';
 
-/**
- * Selects the root wrapper div. The two variants are marked differently on
- * purpose, because production marks them differently: the inline card's
- * wrapper carries `data-feedback-inline` and nothing else, while the popover
- * variant keeps the component marker.
- */
-function getRoot(container: HTMLElement) {
-    return container.querySelector('[data-feedback-inline],[data-oxobz-feedback]');
-}
+const card = () => document.querySelector<HTMLElement>('[data-feedback-inline] > div');
+/** The open card is 336px wide; closed it is 274px. */
+const isOpen = () => card()?.style.width === '336px';
+const emoji = (name: string) => screen.getByLabelText(`Select ${name} emoji`);
+const message = () => screen.getByPlaceholderText('Your feedback...');
+const write = (value: string) => fireEvent.change(message(), { target: { value } });
+const send = () => fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
-/** The inline card is "open" when a rating is picked — the same signal production exposes. */
-function isOpen() {
-    return screen
-        .getAllByRole('radio')
-        .some((tombol) => tombol.getAttribute('aria-checked') === 'true');
-}
+afterEach(() => {
+    vi.useRealTimers();
+});
 
 describe('Feedback', () => {
     // ── Root / displayName ──
@@ -31,7 +26,7 @@ describe('Feedback', () => {
        data-version, verified attribute-by-attribute on the live page. */
     it('marks the inline wrapper with data-feedback-inline and no data-version', () => {
         const { container } = render(<Feedback type="inline" />);
-        const root = getRoot(container);
+        const root = container.firstElementChild;
         expect(root).toBeInTheDocument();
         expect(root?.tagName).toBe('DIV');
         expect(root).toHaveAttribute('data-feedback-inline', '');
@@ -40,14 +35,9 @@ describe('Feedback', () => {
         expect(root?.className).toContain('inlineWrapper');
     });
 
-    it('allows a custom data-version (default variant)', () => {
-        const { container } = render(<Feedback data-version="v2" />);
-        expect(getRoot(container)).toHaveAttribute('data-version', 'v2');
-    });
-
     it('appends a custom className after the module class', () => {
         const { container } = render(<Feedback type="inline" className="custom-feedback" />);
-        const root = getRoot(container);
+        const root = container.firstElementChild;
         expect(root?.className).toContain('inlineWrapper');
         expect(root?.className).toContain('custom-feedback');
         expect(root?.className.endsWith('custom-feedback')).toBe(true);
@@ -62,7 +52,7 @@ describe('Feedback', () => {
 
     it('forwards extra HTML attributes (id, aria-label)', () => {
         const { container } = render(<Feedback type="inline" aria-label="Docs feedback" id="fb-1" />);
-        const root = getRoot(container);
+        const root = container.firstElementChild;
         expect(root).toHaveAttribute('id', 'fb-1');
         expect(root).toHaveAttribute('aria-label', 'Docs feedback');
     });
@@ -73,6 +63,12 @@ describe('Feedback', () => {
         it('renders the fixed prompt copy', () => {
             render(<Feedback type="inline" />);
             expect(screen.getByText('Was this helpful?')).toBeInTheDocument();
+        });
+
+        it('replaces the prompt with `copy`', () => {
+            render(<Feedback type="inline" copy="Give feedback" />);
+            expect(screen.getByText('Give feedback')).toBeInTheDocument();
+            expect(screen.queryByText('Was this helpful?')).not.toBeInTheDocument();
         });
 
         it('renders 4 radio-role emoji buttons with the production aria-labels', () => {
@@ -100,13 +96,7 @@ describe('Feedback', () => {
             expect(screen.getByLabelText('Select Hate it emoji')).toHaveAttribute('aria-checked', 'false');
         });
 
-        /*
-         * The card no longer carries `data-open`: production has no such
-         * attribute, and the open geometry is written as inline style that a
-         * CSS transition tweens. Open state is read off the emoji radios
-         * instead, which is the signal production itself exposes.
-         */
-        it('opens the card only after an emoji is picked', () => {
+        it('opens the card when an emoji is picked', () => {
             render(<Feedback type="inline" />);
             expect(isOpen()).toBe(false);
             fireEvent.click(screen.getByLabelText('Select Hate it emoji'));
@@ -162,59 +152,152 @@ describe('Feedback', () => {
             expect(textarea.value).toBe('Great component!');
         });
 
-        it('does not submit while no rating has been picked', () => {
+        it('closes when the picked emoji is clicked again, and keeps the text', () => {
+            render(<Feedback type="inline" />);
+            fireEvent.click(emoji('Hate it'));
+            write('half a thought');
+            fireEvent.click(emoji('Not great'));
+            expect(isOpen()).toBe(true);
+            fireEvent.click(emoji('Not great'));
+            expect(isOpen()).toBe(false);
+            expect(emoji('Not great')).toHaveAttribute('aria-checked', 'false');
+            expect(message()).toHaveValue('half a thought');
+        });
+
+        it('moves focus into the form once it has opened', () => {
+            vi.useFakeTimers();
+            render(<Feedback type="inline" />);
+            fireEvent.click(emoji('Hate it'));
+            expect(message()).not.toHaveFocus();
+            act(() => vi.advanceTimersByTime(150));
+            expect(message()).toHaveFocus();
+        });
+
+        it('opens without an emoji when the message field is reached with the keyboard', () => {
+            render(<Feedback type="inline" />);
+            act(() => message().focus());
+            expect(isOpen()).toBe(true);
+            expect(emoji('Hate it')).toHaveAttribute('aria-checked', 'false');
+        });
+
+        it('stays open when another inline card is clicked', () => {
+            const { container } = render(<Feedback type="inline" />);
+            fireEvent.click(emoji('Hate it'));
+            const other = document.createElement('div');
+            other.setAttribute('data-feedback-inline', '');
+            container.append(other);
+            fireEvent.pointerDown(other);
+            expect(isOpen()).toBe(true);
+        });
+
+        it('names the first missing field, top to bottom, and does not submit', () => {
             const onSubmit = vi.fn();
-            const { container } = render(<Feedback type="inline" onSubmit={onSubmit} />);
-            const form = container.querySelector('form');
-            expect(form).toBeInTheDocument();
-            if (form) fireEvent.submit(form);
+            render(<Feedback type="inline" showTopics showEmail onSubmit={onSubmit} />);
+            act(() => message().focus());
+            expect(card()?.style.height).toBe('341px');
+            send();
+            expect(screen.getByText('Please select a topic')).toBeInTheDocument();
+            expect(card()?.style.height).toBe('369px');
+            fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Billing' } });
+            send();
+            expect(screen.getByText('Please enter your email')).toBeInTheDocument();
+            fireEvent.change(screen.getByPlaceholderText('Email Address'), { target: { value: 'a@b.co' } });
+            send();
+            expect(screen.getByText('Please enter your feedback')).toBeInTheDocument();
+            write('Loved it');
+            send();
+            expect(screen.getByText('Please select an emoji')).toBeInTheDocument();
             expect(onSubmit).not.toHaveBeenCalled();
         });
 
-        it('calls onSubmit with rating + message and shows the success view', async () => {
+        it('an upwards card moves instead of growing when there is an error', () => {
+            render(<Feedback type="inline" upwards />);
+            fireEvent.click(emoji('Hate it'));
+            expect(card()?.style.transform).toBe('translateY(-200px)');
+            expect(card()?.style.height).toBe('245px');
+            send();
+            expect(card()?.style.transform).toBe('translateY(-100px)');
+            expect(card()?.style.height).toBe('245px');
+        });
+
+        it('hands everything to onSubmit, shows the thank-you panel and lets the form leave', async () => {
             const onSubmit = vi.fn();
-            const { container } = render(<Feedback type="inline" onSubmit={onSubmit} />);
-            fireEvent.click(screen.getByLabelText('Select Love it! emoji'));
-            const textarea = screen.getByPlaceholderText('Your feedback...');
-            fireEvent.change(textarea, { target: { value: 'Loved it' } });
-            const form = container.querySelector('form');
-            expect(form).toBeInTheDocument();
-            if (form) fireEvent.submit(form);
-            expect(onSubmit).toHaveBeenCalledWith({
+            const metadata = { userId: 'user_1', location: 'footer' };
+            render(<Feedback type="inline" metadata={metadata} onSubmit={onSubmit} showEmail showTopics />);
+            fireEvent.click(emoji('Love it!'));
+            fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Billing' } });
+            fireEvent.change(screen.getByPlaceholderText('Email Address'), { target: { value: 'a@b.co' } });
+            write('Loved it');
+            send();
+            expect(await screen.findByText('Your feedback has been received!')).toBeInTheDocument();
+            expect(screen.getByText('Thank you for your help.')).toBeInTheDocument();
+            expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
                 rating: 'love',
                 message: 'Loved it',
-                topic: undefined,
-                metadata: undefined,
+                topic: 'Billing',
+                email: 'a@b.co',
+                metadata,
             });
-            expect(screen.getByText('Your feedback has been received!')).toBeInTheDocument();
-            expect(screen.getByText('Thank you for your help.')).toBeInTheDocument();
-            /* The form does not vanish instantly: production fades it out
-               (`exit: {opacity:0, y:-4}`, 200ms) before AnimatePresence
-               unmounts it, so the Send button outlives the click by a frame. */
             await waitFor(() => {
                 expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
             });
         });
 
-        it('forwards metadata to onSubmit', () => {
+        it('submits with Meta+Enter, not with Control+Enter', async () => {
             const onSubmit = vi.fn();
-            const metadata = { userId: 'user_1', location: 'footer' };
-            const { container } = render(
-                <Feedback type="inline" metadata={metadata} onSubmit={onSubmit} />,
-            );
-            fireEvent.click(screen.getByLabelText("Select It's okay emoji"));
-            const form = container.querySelector('form');
-            if (form) fireEvent.submit(form);
-            expect(onSubmit).toHaveBeenCalledWith(
-                expect.objectContaining({ rating: 'okay', metadata }),
-            );
+            render(<Feedback type="inline" onSubmit={onSubmit} />);
+            fireEvent.click(emoji('Love it!'));
+            write('Loved it');
+            fireEvent.keyDown(message(), { key: 'Enter', ctrlKey: true });
+            expect(onSubmit).not.toHaveBeenCalled();
+            fireEvent.keyDown(message(), { key: 'Enter', metaKey: true });
+            expect(onSubmit).toHaveBeenCalledOnce();
+            await screen.findByText('Your feedback has been received!');
         });
 
-        it('accepts dryRun and label without throwing or changing the DOM footprint', () => {
-            const { container } = render(<Feedback type="inline" dryRun label="vercel" />);
-            expect(getRoot(container)).toBeInTheDocument();
-            // `label` is verified to have zero DOM footprint in production.
+        it('keeps Send loading while the promise is pending and shows its error', async () => {
+            let reject: (reason: Error) => void = () => undefined;
+            render(
+                <Feedback
+                    type="inline"
+                    onSubmit={() => new Promise<void>((_, fail) => { reject = fail; })}
+                />,
+            );
+            fireEvent.click(emoji('Love it!'));
+            write('Loved it');
+            send();
+            const button = screen.getByRole('button', { name: /Send/ });
+            await waitFor(() => expect(button).toBeDisabled());
+            await act(async () => reject(new Error('No connection')));
+            expect(screen.getByText('No connection')).toBeInTheDocument();
+            expect(button).toBeEnabled();
+            expect(message()).toHaveValue('Loved it');
+        });
+
+        it('closes four seconds after sending and starts over', () => {
+            vi.useFakeTimers();
+            render(<Feedback type="inline" dryRun />);
+            fireEvent.click(emoji('Love it!'));
+            send();
+            expect(screen.getByText('Your feedback has been received!')).toBeInTheDocument();
+            act(() => vi.advanceTimersByTime(3999));
+            expect(isOpen()).toBe(true);
+            act(() => vi.advanceTimersByTime(1));
+            expect(isOpen()).toBe(false);
+            expect(screen.getByText('Your feedback has been received!')).toBeInTheDocument();
+            act(() => vi.advanceTimersByTime(150));
+            expect(screen.queryByText('Your feedback has been received!')).toBeNull();
+            expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
+        });
+
+        it('dryRun checks nothing and never calls onSubmit', () => {
+            const onSubmit = vi.fn();
+            const { container } = render(<Feedback type="inline" dryRun label="vercel" onSubmit={onSubmit} />);
             expect(container.innerHTML).not.toContain('vercel');
+            act(() => message().focus());
+            send();
+            expect(screen.getByText('Your feedback has been received!')).toBeInTheDocument();
+            expect(onSubmit).not.toHaveBeenCalled();
         });
 
         // ── showTopics (inline) ──
@@ -249,18 +332,6 @@ describe('Feedback', () => {
             expect(within(select).queryByText('AI')).not.toBeInTheDocument();
         });
 
-        it('forwards the picked topic to onSubmit', () => {
-            const onSubmit = vi.fn();
-            const { container } = render(<Feedback type="inline" showTopics onSubmit={onSubmit} />);
-            const select = screen.getByRole('combobox');
-            fireEvent.change(select, { target: { value: 'Billing' } });
-            fireEvent.click(screen.getByLabelText('Select Hate it emoji'));
-            const form = container.querySelector('form');
-            if (form) fireEvent.submit(form);
-            expect(onSubmit).toHaveBeenCalledWith(
-                expect.objectContaining({ rating: 'hate', topic: 'Billing' }),
-            );
-        });
     });
 
     // ── Default variant (trigger Button + popover) ──
@@ -296,7 +367,19 @@ describe('Feedback', () => {
             expect(within(dialog).getAllByRole('radio')).toHaveLength(4);
             expect(within(dialog).getByRole('button', { name: 'Send' })).toBeInTheDocument();
 
-            expect(screen.getByRole('button', { name: 'Feedback' })).toHaveAttribute('aria-expanded', 'true');
+            const trigger = screen.getByRole('button', { name: 'Feedback' });
+            expect(trigger).toHaveAttribute('aria-expanded', 'true');
+            // No wrapper and no portal: the popover follows its trigger.
+            expect(trigger.nextElementSibling).toContainElement(dialog);
+        });
+
+        it('puts className, ref and HTML attributes on the trigger', () => {
+            const ref = createRef<HTMLElement>();
+            render(<Feedback className="mine" id="fb-2" ref={ref} />);
+            const trigger = screen.getByRole('button', { name: 'Feedback' });
+            expect(trigger).toHaveClass('mine');
+            expect(trigger).toHaveAttribute('id', 'fb-2');
+            expect(ref.current).toBe(trigger);
         });
 
         it('does not show the inline prompt copy in the popover', () => {
@@ -321,7 +404,11 @@ describe('Feedback', () => {
             );
             fireEvent.click(screen.getByRole('button', { name: 'Feedback' }));
             expect(screen.getByRole('dialog')).toBeInTheDocument();
+            // Radix starts listening for outside clicks one tick after opening.
+            await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+            // It closes on the click that follows, so both are fired, as a browser would.
             fireEvent.pointerDown(screen.getByRole('button', { name: 'outside' }));
+            fireEvent.click(screen.getByRole('button', { name: 'outside' }));
             await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         });
 
@@ -340,46 +427,31 @@ describe('Feedback', () => {
             fireEvent.click(trigger);
             expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open');
             fireEvent.click(trigger);
-            expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'closed');
+            expect(screen.queryByRole('dialog')).toBeNull();
+            expect(trigger).toHaveAttribute('data-state', 'closed');
         });
 
-        it('does not submit while no rating has been picked', () => {
-            const onSubmit = vi.fn();
-            render(<Feedback label="vercel" onSubmit={onSubmit} />);
+        it('clicking the picked emoji again only unpicks it', () => {
+            render(<Feedback />);
             fireEvent.click(screen.getByRole('button', { name: 'Feedback' }));
-            const form = screen.getByRole('dialog').querySelector('form');
-            expect(form).toBeInTheDocument();
-            if (form) fireEvent.submit(form);
-            expect(onSubmit).not.toHaveBeenCalled();
+            fireEvent.click(emoji('Love it!'));
+            fireEvent.click(emoji('Love it!'));
+            expect(emoji('Love it!')).toHaveAttribute('aria-checked', 'false');
+            expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open');
         });
 
-        it('calls onSubmit with rating + message (+ metadata) and shows the success view', () => {
-            const onSubmit = vi.fn();
-            const metadata = { userId: 'user_12345', location: 'post-checkout' };
-            render(<Feedback label="vercel" metadata={metadata} onSubmit={onSubmit} />);
+        it('waits for the pointer to leave before the thank-you panel closes', () => {
+            vi.useFakeTimers();
+            render(<Feedback dryRun />);
             fireEvent.click(screen.getByRole('button', { name: 'Feedback' }));
-
             const dialog = screen.getByRole('dialog');
-            fireEvent.click(within(dialog).getByLabelText('Select Love it! emoji'));
-            fireEvent.change(within(dialog).getByPlaceholderText('Your feedback...'), {
-                target: { value: 'Loved it' },
-            });
-            const form = dialog.querySelector('form');
-            expect(form).toBeInTheDocument();
-            if (form) fireEvent.submit(form);
-
-            expect(onSubmit).toHaveBeenCalledWith({
-                rating: 'love',
-                message: 'Loved it',
-                topic: undefined,
-                metadata,
-            });
-            expect(within(screen.getByRole('dialog')).getByText('Your feedback has been received!')).toBeInTheDocument();
-        });
-
-        it('accepts dryRun without throwing', () => {
-            render(<Feedback label="vercel" dryRun />);
-            expect(screen.getByRole('button', { name: 'Feedback' })).toBeInTheDocument();
+            fireEvent.mouseEnter(dialog);
+            send();
+            expect(dialog).toHaveClass('popoverSuccess');
+            act(() => vi.advanceTimersByTime(10_000));
+            expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open');
+            fireEvent.mouseLeave(dialog);
+            expect(screen.queryByRole('dialog')).toBeNull();
         });
     });
 });

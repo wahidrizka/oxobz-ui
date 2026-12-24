@@ -2,6 +2,7 @@
 
 import {
     forwardRef,
+    useCallback,
     useEffect,
     useId,
     useRef,
@@ -10,10 +11,10 @@ import {
     type CSSProperties,
     type FormEvent,
     type HTMLAttributes,
+    type KeyboardEvent as ReactKeyboardEvent,
     type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
-import { Phase } from '../../utils/phase';
+import * as Popover from '@radix-ui/react-popover';
 import {
     CheckCircleFill,
     FaceHappy,
@@ -23,48 +24,31 @@ import {
     type IconProps,
 } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
+import { Phase } from '../../utils/phase';
 import { Button } from '../Button';
+import { Input } from '../Input';
 import { Select } from '../Select';
 import { Textarea } from '../Textarea';
 import styles from './Feedback.module.css';
 
 /* ------------------------------------------------------------------ */
-/*  Motion / layout constants                                          */
+/*  Timing, read off the production bundle (24 Dec 2026)               */
 /* ------------------------------------------------------------------ */
 
 /**
- * Gap between the trigger button and the popover, in px. Not a verifiable
- * literal — the snapshot's `data-radix-popper-content-wrapper` translate is
- * a page-specific measured value, not an authored token. Reused from Menu's
- * identical POPOVER_GAP for consistency across this design system's popovers.
- */
-const POPOVER_GAP = 8;
-/** --animate-feedbackFadeIn duration (chunk 20v_289ahbeyd.css). */
-const POPOVER_ENTER_MS = 100;
-/** --animate-feedbackFadeOut duration (chunk 20v_289ahbeyd.css). */
-const POPOVER_EXIT_MS = 200;
-
-/**
- * Fallback for the form's exit transition, in ms. Production passes this to
- * its phase primitive as `exitDuration={400}`; the CSS transition itself runs
+ * Fallback for the form's and the error line's exit transition. The CSS runs
  * for 200ms, so this only matters if no transition event ever arrives.
  */
-const FORM_EXIT_MS = 400;
+const PHASE_EXIT_MS = 400;
+/** Focus moves into the form once the card or popover has had time to open. */
+const FOCUS_DELAY_MS = 150;
+/** How long the thank-you panel stays before it closes itself. */
+const SUCCESS_MS = 4000;
+/** The fields are cleared after the closing transition, not during it. */
+const RESET_DELAY_MS = 150;
 
-/** Inline success panel box — production writes these two values inline. */
+/** Inline success panel box, which production writes as inline style. */
 const SUCCESS_FIXED_BOX = { height: '75%', paddingTop: 48 } as const;
-
-/**
- * Open height of the inline card, exactly as the bundle computes it:
- * `showEmail && showTopics ? 341 : showEmail || showTopics ? 293 : 243`.
- *
- * `showEmail` is not implemented here yet (see tasks/todo.md), so the
- * two-field branch is unreachable for now and the formula collapses to the
- * two cases we can actually produce.
- */
-function inlineOpenHeight(showTopics: boolean): number {
-    return showTopics ? 293 : 243;
-}
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -84,59 +68,45 @@ export interface FeedbackTopic {
 export interface FeedbackSubmitData {
     rating: FeedbackRating;
     message: string;
-    /** Present only when `showTopics` is set and a topic was picked. */
+    /** Present only with `showTopics`. */
     topic?: string;
+    /** Present only with `showEmail`. */
+    email?: string;
     /** Echoes the `metadata` prop back, if provided. */
     metadata?: Record<string, string>;
 }
 
+/** Extra HTML attributes, `className` and `ref` go to the inline wrapper, or to the trigger Button. */
 export interface FeedbackProps
-    extends Omit<HTMLAttributes<HTMLDivElement>, 'onSubmit' | 'prefix'> {
+    extends Omit<HTMLAttributes<HTMLElement>, 'onSubmit' | 'prefix'> {
     /**
-     * Geist's routing/project identifier (e.g. "vercel" in every captured
-     * example). Verified against the fresh capture to have NO visible DOM
-     * footprint anywhere — the trigger button's text is always the fixed
-     * word "Feedback", never this value, and no attribute in the snapshot
-     * carries it either. Modelled here as an opaque identifier with no
-     * rendering effect (kept for API parity only). See doc comment below.
+     * Project the feedback belongs to. Production sends it with the request and
+     * renders it nowhere, so here it only exists for API parity.
      */
     label?: string;
 
-    /** Variant. Default renders a trigger Button + popover; 'inline' renders the embedded card. */
+    /** Default renders a trigger Button + popover; 'inline' renders the embedded card. */
     type?: FeedbackType;
 
-    /**
-     * Prompt text in the `inline` variant's header. Defaults to "Was this
-     * helpful?" — the string every captured inline example uses. Geist's own
-     * docs footer renders the same widget with "Give feedback" on desktop and
-     * "Was this helpful?" on mobile, so the copy is a consumer choice.
-     */
-    prompt?: ReactNode;
+    /** Prompt next to the emojis of the inline card. */
+    copy?: ReactNode;
 
-    /** Adds a topic `<Select>` above the message field. */
+    /** Asks for a topic above the message, and makes it required. */
     showTopics?: boolean;
+
+    /** Asks for an email address above the message, and makes it required. */
+    showEmail?: boolean;
 
     /**
      * Inline variant only. Pins the wrapper to 48px and lets the opened card
-     * grow UPWARDS out of it (`y: -200`) instead of pushing the page down.
-     * Production's own prop name and behaviour: it selects the
-     * `openFixedUpwards` variant and adds `h-12` to the wrapper.
+     * grow upwards out of it instead of pushing the page down.
      */
     upwards?: boolean;
 
-    /**
-     * Inline variant only. Stretches the card to its container's width; the
-     * closed variant then drops its fixed 274px width. Production's `fullWidth`.
-     */
+    /** Inline variant only. Stretches the closed card to its container's width. */
     fullWidth?: boolean;
 
-    /**
-     * Override the built-in topic list (used only with `showTopics`). NOT a
-     * verified Geist prop — no captured example passed `topics=`, so the
-     * component must ship *some* default list to render `showTopics` at
-     * all. Added so consumers are not stuck with Vercel's own dashboard
-     * categories (the literal captured list is kept as the default).
-     */
+    /** Replaces the built-in topic list, which is Vercel's own. An oxobz addition. */
     topics?: FeedbackTopic[];
 
     /** Icon before the trigger button label (Default variant only). */
@@ -148,20 +118,14 @@ export interface FeedbackProps
     /** Arbitrary key/value data echoed back to `onSubmit`. */
     metadata?: Record<string, string>;
 
-    /**
-     * Demo / no-submit mode. Accepted for API parity — oxobz's Feedback has
-     * no built-in network call to suppress (`onSubmit` is a pure callback,
-     * same pattern as every other oxobz form component), so this currently
-     * has no runtime effect. Forwarded verbatim so a consumer wiring their
-     * own submission logic can read it off the closure.
-     */
+    /** Send goes straight to the thank-you panel: nothing is checked, `onSubmit` is not called. */
     dryRun?: boolean;
 
-    /** Fired on submit with the picked rating, message, topic and metadata. */
-    onSubmit?: (data: FeedbackSubmitData) => void;
-
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
+    /**
+     * Called with the filled-in form. Return a promise to keep the Send button
+     * loading until it settles; if it rejects, its message is shown in the form.
+     */
+    onSubmit?: (data: FeedbackSubmitData) => void | Promise<void>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -216,34 +180,6 @@ const DEFAULT_TOPICS: FeedbackTopic[] = [
     },
     { label: 'Storage', value: 'Storage' },
 ];
-
-/* ------------------------------------------------------------------ */
-/*  Positioning helper (Default/popover variant)                       */
-/* ------------------------------------------------------------------ */
-
-/**
- * Anchors the popover under the trigger, centered (every captured dialog
- * used `data-align="center"`), flipping above the trigger when it would
- * overflow the viewport bottom (one captured dialog used `data-side="top"`
- * for that reason). Mirrors Menu's `computePosition`, simplified to the
- * single side/align combination Feedback's popover actually uses.
- */
-function computePopoverPosition(trigger: DOMRect, popover: DOMRect): { top: number; left: number } {
-    const vw = typeof window !== 'undefined' ? window.innerWidth : 0;
-    const vh = typeof window !== 'undefined' ? window.innerHeight : 0;
-
-    let top = trigger.bottom + POPOVER_GAP;
-    if (vh > 0 && top + popover.height > vh) {
-        top = trigger.top - popover.height - POPOVER_GAP;
-    }
-
-    let left = trigger.left + trigger.width / 2 - popover.width / 2;
-    if (vw > 0) {
-        left = Math.max(POPOVER_GAP, Math.min(left, vw - popover.width - POPOVER_GAP));
-    }
-
-    return { top, left };
-}
 
 /* ------------------------------------------------------------------ */
 /*  Shared sub-renders                                                 */
@@ -350,404 +286,334 @@ function SuccessView({ fixedHeight = false }: SuccessViewProps): ReactNode {
 /* ------------------------------------------------------------------ */
 
 /**
- * Gather text feedback with an associated emotion — full Geist API:
- * Default (trigger Button + popover), `type="inline"` (embedded card),
- * `showTopics`, `prefix`/`suffix`, `metadata`, `dryRun`.
+ * Gather text feedback with an associated emotion, either in a popover behind a
+ * trigger Button or, with `type="inline"`, in a card that opens in place.
  *
- * Ground truth:
- * - Default + all popover sub-variants (showTopics, prefix, suffix,
- *   metadata): `_nextstatic/component-inspect-element/feedback-additional.html`
- *   — 10 OPENED `role="dialog"` popovers + their "Show code" JSX.
- * - Inline: `_nextstatic/component-inspect-element/feedback.html`.
- * - Styling values shared by both (emoji states, formWrapper, markdown tip,
- *   actions bar, successWrapper stagger, popover box/radius/shadow/width):
- *   `_nextstatic/chunks/b4b9d0dd5348b0c3.css`, `feedback-module__j8fpJW__*`.
- * - Popover enter/exit animation: `_nextstatic/chunks/20v_289ahbeyd.css`,
- *   `--animate-feedbackFadeIn` (.1s cubic-bezier(.16,1,.3,1), opacity+scale)
- *   / `--animate-feedbackFadeOut` (.2s same easing, forwards).
- *
- * IMPORTANT finding (contradicts the naive reading of the JSX): `label` is
- * NOT the trigger button's visible text. Every captured example passes
- * `label="vercel"` yet the button always renders the literal word
- * "Feedback" — confirmed across the plain, showTopics, metadata, prefix and
- * suffix examples. `label` has zero DOM footprint (not even a data-/aria-
- * attribute carries it), so it is almost certainly an internal
- * routing/project identifier consumed by Vercel's own submit handler, not a
- * rendering prop. Modelled here as an accepted-but-unrendered identifier.
- *
- * Structural finding: the Default/popover form is NOT simply the inline
- * card opened in a dialog — its internal layout differs. Inline shows a
- * persistent prompt+emoji header with a *collapsible* form revealed below
- * once a rating is picked. The popover instead always shows the full form
- * (topic select + textarea + markdown tip) with the emoji picker moved into
- * the footer actions bar *alongside* the Send button
- * (`justify-content: space-between`, confirmed by the CSS module's
- * `.actions` default — the inline variant's single-button `flex-end` is the
- * override, not the base rule).
- *
- * Rendered DOM — Default (popover open):
- * ```html
- * <div data-oxobz-feedback="" data-version="v1">
- *   <button aria-haspopup="dialog" aria-expanded aria-controls data-oxobz-feedback-trigger>Feedback</button>
- * </div>
- * <!-- portaled to document.body -->
- * <div role="dialog" data-state="open" data-oxobz-feedback-popover="" tabindex="-1">
- *   <form>
- *     <div class="formWrapper"> <!-- showTopics? Select first --> <Textarea/> <MarkdownTip/> </div>
- *     <div class="actions"> <EmojiPicker/> <Button type="submit">Send</Button> </div>
- *   </form>
- * </div>
- * ```
- *
- * Rendered DOM — inline (`type="inline"`, unchanged from the previous
- * revision): prompt+emoji header, collapsible form below with a
- * flex-end (single-button) actions bar.
- *
- * Known gaps / deviations (see also inline comments above):
- * - No success-state DOM was ever captured for either variant; success copy
- *   is invented (kept from the previous revision) and success-view timing
- *   comes from the CSS module only.
- * - `topics` override prop is an oxobz addition, not a verified Geist prop.
- * - The topic `<select>`'s `aria-labelledby="Product topic selection"`
- *   references no element with that id in the snapshot either — reproduced
- *   verbatim per the fidelity mandate even though it looks like an upstream
- *   accessibility bug.
- * - `dryRun` and `label` are accepted for API parity but have no runtime
- *   effect (see prop doc comments) — this design system does not bake in a
- *   network layer for either variant to gate.
- * - Popover trigger→popover gap (8px) and viewport-flip logic are modelled
- *   on Menu's popover positioning; the snapshot's exact pixel offset is
- *   page-specific noise, not a token.
+ * Ported from the production bundle (module 774592, read 24 Dec 2026) and
+ * checked against the live inline card step by step. Two deliberate
+ * differences: `onSubmit` stands in for Vercel's own request, and a card that
+ * closed itself while the browser tab was hidden can be opened again, which it
+ * cannot in production.
  */
-const Feedback = forwardRef<HTMLDivElement, FeedbackProps>(
+const Feedback = forwardRef<HTMLElement, FeedbackProps>(
     (
         {
-            label,
+            label: _label,
             type = 'default',
-            prompt = 'Was this helpful?',
+            copy = 'Was this helpful?',
             showTopics = false,
+            showEmail = false,
             upwards = false,
             fullWidth = false,
             topics = DEFAULT_TOPICS,
             prefix,
             suffix,
             metadata,
-            dryRun,
+            dryRun = false,
             onSubmit,
             className,
-            'data-version': dataVersion = 'v1',
             ...rest
         },
         ref,
     ) => {
         const isInline = type === 'inline';
 
-        const [rating, setRating] = useState<FeedbackRating | null>(null);
-        const [message, setMessage] = useState('');
-        const [topic, setTopic] = useState('');
-        const [submitted, setSubmitted] = useState(false);
-
-        // Popover open/close (Default variant only).
         const [open, setOpen] = useState(false);
-        const [mounted, setMounted] = useState(false);
-        const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+        const [rating, setRating] = useState<FeedbackRating | null>(null);
+        const [topic, setTopic] = useState('');
+        const [email, setEmail] = useState('');
+        const [message, setMessage] = useState('');
+        // The text outlives `visible` so the line can fade out with its words.
+        const [error, setError] = useState({ text: '', visible: false });
+        const [loading, setLoading] = useState(false);
+        const [submitted, setSubmitted] = useState(false);
+        const [hovered, setHovered] = useState(false);
+        const [closeOnLeave, setCloseOnLeave] = useState(false);
 
-        const triggerRef = useRef<HTMLButtonElement | null>(null);
-        const popoverRef = useRef<HTMLDivElement | null>(null);
-        const inlineRef = useRef<HTMLDivElement | null>(null);
+        const topicRef = useRef<HTMLSelectElement>(null);
+        const emailRef = useRef<HTMLInputElement>(null);
+        const messageRef = useRef<HTMLTextAreaElement>(null);
+        const id = useId();
 
-        const autoId = useId();
-        const textareaId = `feedback-textarea-${autoId}`;
-        const topicId = `feedback-topic-${autoId}`;
-        const popoverId = `feedback-popover-${autoId}`;
-
-        void label; // Accepted for API parity — see doc comment; no visible DOM footprint in production either.
-        void dryRun; // Accepted for API parity — see doc comment; no built-in network call to gate.
-
-        const handleSelectRating = (next: FeedbackRating) => {
-            setRating(next);
-        };
-
-        const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-            event.preventDefault();
-            if (!rating) return;
-            onSubmit?.({
-                rating,
-                message,
-                topic: showTopics && topic ? topic : undefined,
-                metadata,
-            });
-            setSubmitted(true);
-        };
-
-        // Mount as soon as we're asked to open; unmount only after the exit
-        // animation finishes (same shouldRender/isVisible split as Modal).
-        useEffect(() => {
-            if (isInline) return;
-            if (open) {
-                setMounted(true);
-                return undefined;
-            }
-            if (!mounted) return undefined;
-            const timer = window.setTimeout(() => setMounted(false), POPOVER_EXIT_MS);
-            return () => window.clearTimeout(timer);
-        }, [isInline, open, mounted]);
-
-        // Position the popover against the trigger once it mounts.
-        useEffect(() => {
-            if (isInline || !mounted) return;
-            const trigger = triggerRef.current;
-            const popover = popoverRef.current;
-            if (!trigger || !popover) return;
-            setCoords(computePopoverPosition(trigger.getBoundingClientRect(), popover.getBoundingClientRect()));
-        }, [isInline, mounted]);
-
-        // Focus the dialog on open (matches the snapshot's tabindex="-1").
-        useEffect(() => {
-            if (isInline || !open) return;
-            const raf = requestAnimationFrame(() => popoverRef.current?.focus());
-            return () => cancelAnimationFrame(raf);
-        }, [isInline, open]);
-
-        // Dismiss on outside pointerdown / Escape while open. Default closes the
-        // popover; inline collapses the expanded form back to the prompt (Geist's
-        // embedded widget behaviour) — but not while the post-submit success view
-        // is showing.
-        useEffect(() => {
-            const inlineOpen = isInline && rating !== null && !submitted;
-            const popoverOpen = !isInline && open;
-            if (!inlineOpen && !popoverOpen) return;
-
-            const dismiss = () => {
-                if (isInline) setRating(null);
-                else setOpen(false);
-            };
-            const onPointerDown = (event: PointerEvent) => {
-                const target = event.target as Node;
-                if (isInline) {
-                    if (inlineRef.current?.contains(target)) return;
-                } else {
-                    if (triggerRef.current?.contains(target)) return;
-                    if (popoverRef.current?.contains(target)) return;
-                }
-                dismiss();
-            };
-            const onKeyDown = (event: KeyboardEvent) => {
-                if (event.key === 'Escape') {
-                    event.stopPropagation();
-                    dismiss();
-                    if (!isInline) triggerRef.current?.focus();
-                }
-            };
-            document.addEventListener('pointerdown', onPointerDown, true);
-            document.addEventListener('keydown', onKeyDown, true);
-            return () => {
-                document.removeEventListener('pointerdown', onPointerDown, true);
-                document.removeEventListener('keydown', onKeyDown, true);
-            };
-        }, [isInline, open, rating, submitted]);
-
-        const topicSelect = showTopics ? (
-            <Select
-                aria-labelledby="Product topic selection"
-                id={topicId}
-                onChange={(event) => setTopic(event.target.value)}
-                placeholder="Select a topic..."
-                value={topic}
-            >
-                {topics.map((item) => (
-                    <option key={item.value} value={item.value}>
-                        {item.label}
-                    </option>
-                ))}
-            </Select>
-        ) : null;
-
-        const messageField = (
-            /*
-             * No `aria-describedby`, and the 100px height rides on a class,
-             * not an inline style: both verified attribute-by-attribute
-             * against the live textarea, which carries only autocapitalize,
-             * autocomplete, autocorrect, spellcheck, placeholder and id.
-             * Production writes it as `className="h-[100px]"`.
-             */
-            <Textarea
-                className={styles.messageField}
-                id={textareaId}
-                onChange={(event) => setMessage(event.target.value)}
-                placeholder="Your feedback..."
-                value={message}
-            />
+        const setRootRef = useCallback(
+            (node: HTMLElement | null) => {
+                if (typeof ref === 'function') ref(node);
+                else if (ref) ref.current = node;
+            },
+            [ref],
         );
 
-        /* ---------------------------------------------------------------- */
-        /*  Inline variant                                                    */
-        /* ---------------------------------------------------------------- */
+        // Closing forgets the emoji but keeps what was typed.
+        const close = useCallback(() => {
+            setOpen(false);
+            setRating(null);
+        }, []);
+
+        const focusFirstField = () => {
+            window.setTimeout(() => {
+                (topicRef.current ?? emailRef.current ?? messageRef.current)?.focus();
+            }, FOCUS_DELAY_MS);
+        };
+
+        const pickEmoji = (next: FeedbackRating) => {
+            if (next === rating) {
+                // The inline card closes when its picked emoji is clicked again.
+                if (isInline) close();
+                else setRating(null);
+                return;
+            }
+            setRating(next);
+            if (isInline && !open) {
+                setOpen(true);
+                focusFirstField();
+            }
+        };
+
+        const fail = (text: string) => setError({ text, visible: true });
+
+        const submit = async (event?: FormEvent) => {
+            event?.preventDefault();
+            if (dryRun) {
+                setSubmitted(true);
+                setMessage('');
+                return;
+            }
+            if (showTopics && !topic) return fail('Please select a topic');
+            if (showEmail && !email) return fail('Please enter your email');
+            if (!message) return fail('Please enter your feedback');
+            if (!rating) return fail('Please select an emoji');
+
+            setLoading(true);
+            setError((current) => ({ ...current, visible: false }));
+            try {
+                await onSubmit?.({
+                    rating,
+                    message,
+                    topic: showTopics ? topic : undefined,
+                    email: showEmail ? email : undefined,
+                    metadata,
+                });
+                setSubmitted(true);
+                setTopic('');
+                setEmail('');
+                setMessage('');
+            } catch (cause) {
+                fail(cause instanceof Error ? cause.message : 'An error occurred while submitting feedback');
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        // The thank-you panel closes itself, unless the pointer rests on it: then
+        // it waits for the pointer to leave. Any change restarts the countdown.
+        useEffect(() => {
+            if (closeOnLeave && !hovered) {
+                setCloseOnLeave(false);
+                close();
+            }
+            if (!submitted) return undefined;
+            const timer = window.setTimeout(() => {
+                if (hovered) {
+                    setCloseOnLeave(true);
+                    return;
+                }
+                close();
+                window.setTimeout(() => {
+                    setTopic('');
+                    setEmail('');
+                    setMessage('');
+                    setSubmitted(false);
+                }, RESET_DELAY_MS);
+            }, SUCCESS_MS);
+            return () => window.clearTimeout(timer);
+        }, [submitted, open, hovered, closeOnLeave, close]);
+
+        // Radix does this for the popover.
+        useEffect(() => {
+            if (!isInline || !open) return undefined;
+            const onPointerDown = (event: PointerEvent) => {
+                // Every inline card on the page counts as inside, not only this one.
+                if (event.target instanceof Element && event.target.closest('[data-feedback-inline]')) return;
+                close();
+            };
+            const onKeyDown = (event: KeyboardEvent) => {
+                if (event.key === 'Escape') close();
+            };
+            document.addEventListener('pointerdown', onPointerDown);
+            document.addEventListener('keydown', onKeyDown);
+            return () => {
+                document.removeEventListener('pointerdown', onPointerDown);
+                document.removeEventListener('keydown', onKeyDown);
+            };
+        }, [isInline, open, close]);
+
+        const emojiPicker = <EmojiPicker onSelect={pickEmoji} rating={rating} />;
+
+        // The success panel is a sibling of the form, not an alternative: both
+        // are there while the form is on its way out.
+        const panel = (
+            <>
+                <Phase
+                    className={styles.formPhase}
+                    enter="instant"
+                    exitDuration={PHASE_EXIT_MS}
+                    onKeyDown={(event: ReactKeyboardEvent) => {
+                        if (event.key === 'Enter' && event.metaKey) void submit();
+                    }}
+                    show={!submitted}
+                >
+                    <form className={styles.form} onSubmit={submit}>
+                        <div className={styles.formWrapper}>
+                            {showTopics ? (
+                                <Select
+                                    aria-labelledby="Product topic selection"
+                                    id={`${id}-topic`}
+                                    onChange={(event) => setTopic(event.target.value)}
+                                    ref={topicRef}
+                                    value={topic}
+                                >
+                                    <option disabled value="">
+                                        Select a topic...
+                                    </option>
+                                    {topics.map((item) => (
+                                        <option key={item.value} label={item.label} value={item.value}>
+                                            {item.label}
+                                        </option>
+                                    ))}
+                                </Select>
+                            ) : null}
+                            {showEmail ? (
+                                <Input
+                                    aria-labelledby="E-mail"
+                                    onChange={(event) => setEmail(event.target.value)}
+                                    placeholder="Email Address"
+                                    ref={emailRef}
+                                    type="email"
+                                    value={email}
+                                />
+                            ) : null}
+                            <Textarea
+                                className={styles.messageField}
+                                id={`${id}-message`}
+                                onChange={(event) => setMessage(event.target.value)}
+                                // Reached with Tab while the inline card is still closed.
+                                onFocus={() => setOpen(true)}
+                                placeholder="Your feedback..."
+                                ref={messageRef}
+                                value={message}
+                            />
+                            <Phase
+                                className={styles.errorPhase}
+                                exitDuration={PHASE_EXIT_MS}
+                                show={error.visible}
+                            >
+                                <div className={styles.errorInner}>
+                                    <p
+                                        className={cn('text-copy-14', styles.errorText)}
+                                        style={{ paddingTop: isInline ? undefined : 4, display: 'block' }}
+                                    >
+                                        {error.text}
+                                    </p>
+                                </div>
+                            </Phase>
+                            <MarkdownTip />
+                        </div>
+                        <div
+                            className={styles.actions}
+                            style={isInline ? { justifyContent: 'flex-end' } : undefined}
+                        >
+                            {isInline ? null : emojiPicker}
+                            <Button loading={loading} size="small" typeName="submit">
+                                Send
+                            </Button>
+                        </div>
+                    </form>
+                </Phase>
+                {submitted ? <SuccessView fixedHeight={isInline} /> : null}
+            </>
+        );
 
         if (isInline) {
-            const isOpen = rating !== null;
-            const tinggiTerbuka = inlineOpenHeight(showTopics);
+            const extraFields = Number(showTopics) + Number(showEmail);
+            const openHeight = [243, 293, 341][extraFields] ?? 341;
 
-            /*
-             * Card box, copied field-for-field from the production bundle
-             * (module 383750, chunk read 11 Sep 2026), where it is a `useMemo`
-             * feeding the card's inline `style`:
-             *
-             *   open ? (upwards ? {height: h + 2, width: 336, borderRadius: 12,
-             *                     transform: `translateY(${error ? -100 : -200}px)`}
-             *                   : {height: error ? h + 28 : h, width: 336, borderRadius: 12})
-             *        : fullWidth ? {height: 48, borderRadius: 30}
-             *                    : {height: 48, width: 274, borderRadius: 30}
-             *
-             * The two error branches are omitted because this build has no
-             * inline validation state yet; see tasks/todo.md. The card is a
-             * plain `<div>`: production animates these three values with a CSS
-             * transition on the element itself, not with a motion library.
-             */
-            const cardStyle: CSSProperties = isOpen
-                ? upwards
-                    ? {
-                          height: tinggiTerbuka + 2,
-                          width: 336,
-                          borderRadius: 12,
-                          transform: 'translateY(-200px)',
-                      }
-                    : { height: tinggiTerbuka, width: 336, borderRadius: 12 }
-                : fullWidth
-                  ? { height: 48, borderRadius: 30 }
-                  : { height: 48, width: 274, borderRadius: 30 };
+            // A CSS transition tweens these inline values (see `.card`).
+            let cardStyle: CSSProperties = { height: 48, width: fullWidth ? undefined : 274, borderRadius: 30 };
+            if (open && upwards) {
+                cardStyle = {
+                    height: openHeight + 2,
+                    width: 336,
+                    borderRadius: 12,
+                    transform: `translateY(${error.visible ? -100 : -200}px)`,
+                };
+            } else if (open) {
+                cardStyle = {
+                    height: error.visible ? openHeight + 28 : openHeight,
+                    width: 336,
+                    borderRadius: 12,
+                };
+            }
 
             return (
-                /*
-                 * The wrapper carries `data-feedback-inline` and NOTHING else:
-                 * no component marker, no data-version. Verified on the live
-                 * page, where both instances read
-                 * `class="flex justify-center[ h-12]" data-feedback-inline=""`.
-                 */
                 <div
                     {...rest}
-                    ref={ref}
+                    ref={setRootRef}
                     className={cn(styles.inlineWrapper, upwards && styles.inlineUpwards, className)}
                     data-feedback-inline=""
                 >
                     <div
                         className={cn(styles.card, fullWidth && styles.cardFullWidth)}
-                        ref={inlineRef}
                         style={cardStyle}
                     >
                         <div className={styles.prompt}>
-                            <p className={cn('text-copy-14', styles.promptText)}>{prompt}</p>
-                            <EmojiPicker onSelect={handleSelectRating} rating={rating} />
+                            <p className={cn('text-copy-14', styles.promptText)}>{copy}</p>
+                            {emojiPicker}
                         </div>
-
-                        {/*
-                         * The form keeps its natural 197px height in every
-                         * state; the card clips it with `overflow: hidden`
-                         * while the card's own height transition runs. No
-                         * collapse mechanism here — the old grid `0fr -> 1fr`
-                         * trick squashed the form to zero and needed an extra
-                         * element production does not have.
-                         *
-                         * The success panel is a sibling, not an alternative:
-                         * production renders both while the form is exiting.
-                         */}
-                        <Phase
-                            className={styles.formPhase}
-                            enter="instant"
-                            exitDuration={FORM_EXIT_MS}
-                            show={!submitted}
-                        >
-                            <form className={styles.form} onSubmit={handleSubmit}>
-                                <div className={styles.formWrapper}>
-                                    {topicSelect}
-                                    {messageField}
-                                    <MarkdownTip />
-                                </div>
-                                {/* Production writes this override inline, not as a class. */}
-                                <div
-                                    className={styles.actions}
-                                    style={{ justifyContent: 'flex-end' }}
-                                >
-                                    <Button size="small" typeName="submit">
-                                        Send
-                                    </Button>
-                                </div>
-                            </form>
-                        </Phase>
-
-                        {submitted ? <SuccessView fixedHeight /> : null}
+                        {panel}
                     </div>
                 </div>
             );
         }
 
-        /* ---------------------------------------------------------------- */
-        /*  Default variant (trigger Button + popover)                       */
-        /* ---------------------------------------------------------------- */
-
         return (
-            <div
-                {...rest}
-                ref={ref}
-                className={cn(styles.root, className)}
-                data-oxobz-feedback=""
-                data-version={dataVersion}
+            <Popover.Root
+                onOpenChange={(next) => {
+                    if (!next) {
+                        close();
+                        return;
+                    }
+                    setSubmitted(false);
+                    setError((current) => ({ ...current, visible: false }));
+                    setCloseOnLeave(false);
+                    setOpen(true);
+                    focusFirstField();
+                }}
+                open={open}
             >
-                <Button
-                    aria-controls={open ? popoverId : undefined}
-                    aria-expanded={open}
-                    aria-haspopup="dialog"
-                    data-oxobz-feedback-trigger=""
-                    data-state={open ? 'open' : 'closed'}
-                    onClick={() => setOpen((current) => !current)}
-                    prefix={prefix}
-                    ref={triggerRef}
-                    size="small"
-                    suffix={suffix}
-                    typeName="button"
+                <Popover.Trigger asChild>
+                    <Button
+                        {...rest}
+                        className={className}
+                        prefix={prefix}
+                        ref={setRootRef}
+                        size="small"
+                        suffix={suffix}
+                        variant="secondary"
+                    >
+                        Feedback
+                    </Button>
+                </Popover.Trigger>
+                {/* No portal: production renders the popover next to its trigger. */}
+                <Popover.Content
+                    className={cn(styles.popover, submitted && styles.popoverSuccess)}
+                    onMouseEnter={() => setHovered(true)}
+                    onMouseLeave={() => setHovered(false)}
+                    onMouseMove={() => setHovered(true)}
+                    sideOffset={8}
                 >
-                    Feedback
-                </Button>
-
-                {mounted &&
-                    typeof document !== 'undefined' &&
-                    createPortal(
-                        <div
-                            className={cn(styles.popover, submitted && styles.popoverSuccess)}
-                            data-oxobz-feedback-popover=""
-                            data-state={open ? 'open' : 'closed'}
-                            id={popoverId}
-                            ref={popoverRef}
-                            role="dialog"
-                            style={{
-                                top: coords.top,
-                                left: coords.left,
-                                animationDuration: open ? `${POPOVER_ENTER_MS}ms` : `${POPOVER_EXIT_MS}ms`,
-                            }}
-                            tabIndex={-1}
-                        >
-                            {submitted ? (
-                                /* Same panel as the inline card, minus the inline 75% box. */
-                                <SuccessView />
-                            ) : (
-                                <form className={styles.popoverForm} onSubmit={handleSubmit}>
-                                    <div className={styles.formWrapper}>
-                                        {topicSelect}
-                                        {messageField}
-                                        <MarkdownTip />
-                                    </div>
-                                    <div className={styles.actions}>
-                                        <EmojiPicker onSelect={handleSelectRating} rating={rating} />
-                                        <Button size="small" typeName="submit">
-                                            Send
-                                        </Button>
-                                    </div>
-                                </form>
-                            )}
-                        </div>,
-                        document.body,
-                    )}
-            </div>
+                    {panel}
+                </Popover.Content>
+            </Popover.Root>
         );
     },
 );
