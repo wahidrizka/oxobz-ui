@@ -682,6 +682,19 @@ describe('Tooltip', () => {
         expect(Tooltip.displayName).toBe('Tooltip');
     });
 
+    it('closes with an Escape that the dialog around it keeps to itself', () => {
+        render(
+            <div onKeyDown={(event) => event.stopPropagation()}>
+                <Tooltip shown={1} text="More">
+                    Here
+                </Tooltip>
+            </div>,
+        );
+        expect(screen.getByText('More')).toBeInTheDocument();
+        fireEvent.keyDown(screen.getByText('Here'), { key: 'Escape' });
+        expect(screen.queryByText('More')).not.toBeInTheDocument();
+    });
+
     it('still opens when the page has handlers of its own', () => {
         vi.useFakeTimers();
         const onPointerEnter = vi.fn();

@@ -404,12 +404,13 @@ const Tooltip = forwardRef<HTMLElement, TooltipProps>(function Tooltip({
                 window.removeEventListener('touchend', onWindowTouchEnd);
             };
         }
-        window.addEventListener('keydown', onWindowKeyDown);
+        // On the way down: a Modal around the trigger keeps Escape to itself.
+        window.addEventListener('keydown', onWindowKeyDown, true);
         window.addEventListener('touchstart', onWindowTouchStart);
         window.addEventListener('resize', onWindowResize);
         window.addEventListener('scroll', onWindowScroll, { capture: true, passive: true });
         return () => {
-            window.removeEventListener('keydown', onWindowKeyDown);
+            window.removeEventListener('keydown', onWindowKeyDown, true);
             window.removeEventListener('touchstart', onWindowTouchStart);
             window.removeEventListener('touchend', onWindowTouchEnd);
             window.removeEventListener('resize', onWindowResize);
