@@ -1,79 +1,57 @@
+import { readFileSync } from 'node:fs';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { createRef, useState } from 'react';
+import { DisabledContext } from '../../utils/disabled-context';
 import { Select } from './Select';
+
+const css = readFileSync('src/components/Select/Select.module.css', 'utf8');
+const select = () => screen.getByRole<HTMLSelectElement>('combobox');
+const frame = () => document.querySelector('[data-oxobz-select]');
+const prefix = () => document.querySelector('.prefix');
+const suffix = () => document.querySelector('.suffix');
+
+// React warns of a select with both `value` and `defaultValue`, but only the first time.
+beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation((...warning) => {
+        throw new Error(warning.join(' '));
+    });
+});
+afterEach(() => vi.restoreAllMocks());
 
 describe('Select', () => {
     // ── Rendering ──
 
-    it('renders a container div with data-oxobz-select and data-version="v1"', () => {
-        const { container } = render(
-            <Select aria-label="Fruit" placeholder="Select a fruit" />,
-        );
-        const root = container.querySelector('[data-oxobz-select]');
-        expect(root).toBeInTheDocument();
-        expect(root).toHaveAttribute('data-version', 'v1');
-        expect(root?.className).toContain('container');
-    });
-
-    it('renders the DOM structure label > container > select + suffix', () => {
-        const { container } = render(
-            <Select aria-label="Fruit" placeholder="Select a fruit" />,
-        );
+    it('renders label > container > select + suffix, with the markers of production', () => {
+        const { container } = render(<Select aria-label="Fruit" placeholder="Select a fruit" />);
         const label = container.querySelector('label');
         expect(label).toHaveAttribute('data-version', 'v1');
-        const wrapper = label?.querySelector('[data-oxobz-select]');
-        expect(wrapper).toBeInTheDocument();
-        const select = wrapper?.querySelector('select');
-        expect(select?.className).toContain('select');
-        expect(label).toHaveAttribute('for', select?.id);
-        const suffix = wrapper?.querySelector('span');
-        expect(suffix?.className).toContain('suffix');
+        expect(label).toHaveAttribute('for', select().id);
+        expect(label?.firstElementChild).toBe(frame());
+        expect(frame()).toHaveAttribute('data-version', 'v1');
+        expect(frame()?.className).toBe('container');
+        expect([...(frame()?.children ?? [])].map((e) => e.tagName)).toEqual(['SELECT', 'SPAN']);
     });
 
-    it('allows custom data-version on label, container, and error block', () => {
-        const { container } = render(
-            <Select
-                aria-label="Fruit"
-                data-version="v2"
-                error="Please select a value."
-            />,
-        );
-        expect(container.querySelector('label')).toHaveAttribute(
-            'data-version',
-            'v2',
-        );
-        expect(
-            container.querySelector('[data-oxobz-select]'),
-        ).toHaveAttribute('data-version', 'v2');
-        expect(container.querySelector('[data-oxobz-error]')).toHaveAttribute(
-            'data-version',
-            'v2',
-        );
-    });
-
-    it('renders option children', () => {
+    it('renders option children after the placeholder', () => {
         render(
             <Select aria-label="Fruit" placeholder="Select a fruit">
                 <option value="apple">Apple</option>
                 <option value="orange">Orange</option>
             </Select>,
         );
-        const options = screen.getAllByRole('option');
-        // placeholder + 2 options
-        expect(options).toHaveLength(3);
-        expect(
-            screen.getByRole('option', { name: 'Apple' }),
-        ).toBeInTheDocument();
+        expect(screen.getAllByRole('option')).toHaveLength(3);
+        expect(screen.getByRole('option', { name: 'Apple' })).toBeInTheDocument();
     });
 
-    it('renders the default chevron suffix icon', () => {
-        const { container } = render(<Select aria-label="Fruit" />);
-        const suffix = container.querySelector('span');
-        expect(suffix?.className).toContain('suffix');
-        const icon = suffix?.querySelector('svg');
-        expect(icon).toBeInTheDocument();
-        expect(icon?.className.baseVal).toContain('controlIcon');
+    it('makes an id of its own, and keeps the one it is given', () => {
+        const { rerender } = render(<Select aria-label="Fruit" />);
+        expect(select().id).toMatch(/^select-/);
+        rerender(<Select error="Required." id="my-select" label="Fruit" />);
+        expect(select().id).toBe('my-select');
+        // On Geist the label still points to the id it made itself.
+        expect(document.querySelector('label')).toHaveAttribute('for', 'my-select');
+        expect(screen.getByRole('alert').id).toBe('my-select-error');
     });
 
     // ── Placeholder ──
@@ -84,230 +62,12 @@ describe('Select', () => {
                 <option value="apple">Apple</option>
             </Select>,
         );
-        const select = screen.getByRole('combobox');
-        expect(select).toHaveValue('');
-        expect(select).toHaveDisplayValue('Select a fruit');
-        const placeholderOption = screen.getAllByRole('option')[0];
-        expect(placeholderOption).toBeDisabled();
-        expect(placeholderOption).toHaveAttribute('label', 'Select a fruit');
-        expect(placeholderOption).toHaveAttribute('value', '');
-        expect(placeholderOption.className).toContain('placeholder');
-    });
-
-    it('selects defaultValue instead of the placeholder when provided', () => {
-        render(
-            <Select
-                aria-label="Fruit"
-                defaultValue="banana"
-                placeholder="With default value"
-            >
-                <option value="apple">Apple</option>
-                <option value="banana">Banana</option>
-            </Select>,
-        );
-        expect(screen.getByRole('combobox')).toHaveValue('banana');
-    });
-
-    // ── Selection behaviour ──
-
-    it('updates value on user change (uncontrolled)', () => {
-        render(
-            <Select aria-label="Fruit" placeholder="Select a fruit">
-                <option value="apple">Apple</option>
-                <option value="orange">Orange</option>
-            </Select>,
-        );
-        const select = screen.getByRole('combobox');
-        fireEvent.change(select, { target: { value: 'orange' } });
-        expect(select).toHaveValue('orange');
-    });
-
-    it('supports controlled value + onChange', () => {
-        const onChange = vi.fn();
-        render(
-            <Select aria-label="Fruit" onChange={onChange} value="apple">
-                <option value="apple">Apple</option>
-                <option value="orange">Orange</option>
-            </Select>,
-        );
-        const select = screen.getByRole('combobox');
-        expect(select).toHaveValue('apple');
-        fireEvent.change(select, { target: { value: 'orange' } });
-        expect(onChange).toHaveBeenCalledTimes(1);
-    });
-
-    // ── Sizes ──
-
-    it('applies no size class for the default (medium) size', () => {
-        render(<Select aria-label="Default" />);
-        const select = screen.getByRole('combobox');
-        expect(select.className).not.toContain('small');
-        expect(select.className).not.toContain('large');
-    });
-
-    it('applies the small class', () => {
-        render(<Select aria-label="Small" size="small" />);
-        expect(screen.getByRole('combobox').className).toContain('small');
-    });
-
-    it('applies the large class', () => {
-        render(<Select aria-label="Large" size="large" />);
-        expect(screen.getByRole('combobox').className).toContain('large');
-    });
-
-    // ── Prefix & suffix ──
-
-    it('renders the prefix before the select', () => {
-        const { container } = render(
-            <Select
-                aria-label="Fruit"
-                prefix={<svg data-testid="prefix-icon" />}
-            />,
-        );
-        expect(screen.getByTestId('prefix-icon')).toBeInTheDocument();
-        const wrapper = container.querySelector('[data-oxobz-select]');
-        const first = wrapper?.firstElementChild;
-        expect(first?.tagName).toBe('SPAN');
-        expect(first?.className).toContain('prefix');
-        expect(first?.nextElementSibling?.tagName).toBe('SELECT');
-    });
-
-    it('replaces the default chevron when a suffix is given', () => {
-        const { container } = render(
-            <Select
-                aria-label="Fruit"
-                suffix={<svg data-testid="suffix-icon" />}
-            />,
-        );
-        expect(screen.getByTestId('suffix-icon')).toBeInTheDocument();
-        const suffix = container.querySelector(
-            '[data-oxobz-select] > span:last-child',
-        );
-        expect(suffix?.className).toContain('suffix');
-        expect(suffix?.querySelector('[data-slot="oxobz-icon"]')).toBeNull();
-    });
-
-    // ── Label ──
-
-    it('renders the label text above the control and links it via htmlFor', () => {
-        const { container } = render(<Select label="My label" />);
-        const labelText = screen.getByText('My label');
-        expect(labelText.className).toContain('labelText');
-        const label = container.querySelector('label');
-        expect(label?.firstElementChild).toBe(labelText);
-        const select = screen.getByRole('combobox');
-        expect(label).toHaveAttribute('for', select.id);
-    });
-
-    it('renders no label text div when label is not given', () => {
-        const { container } = render(<Select aria-label="Fruit" />);
-        expect(container.querySelector('label')?.firstElementChild).toBe(
-            container.querySelector('[data-oxobz-select]'),
-        );
-    });
-
-    // ── Error ──
-
-    it('renders the error message with role="alert" and wires aria attributes', () => {
-        const { container } = render(
-            <Select aria-label="Fruit" error="Please select a value." />,
-        );
-        const alert = screen.getByRole('alert');
-        expect(alert).toHaveTextContent('Please select a value.');
-        expect(alert).toHaveAttribute('data-oxobz-error');
-        expect(alert).toHaveAttribute('aria-atomic', 'true');
-        expect(alert.className).toContain('errorMessage');
-        expect(alert).toHaveStyle({ marginTop: '8px' });
-
-        const select = screen.getByRole('combobox');
-        expect(select).toHaveAttribute('aria-invalid', 'true');
-        expect(alert.id).toBe(`${select.id}-error`);
-        expect(select).toHaveAttribute('aria-describedby', alert.id);
-
-        const wrapper = container.querySelector('[data-oxobz-select]');
-        expect(wrapper?.className).toContain('error');
-    });
-
-    it('renders the error icon hidden from screen readers', () => {
-        render(<Select aria-label="Fruit" error="Please select a value." />);
-        const alert = screen.getByRole('alert');
-        const iconWrap = alert.querySelector('[aria-hidden="true"]');
-        expect(iconWrap?.className).toContain('errorIcon');
-        expect(iconWrap?.querySelector('svg')).toBeInTheDocument();
-    });
-
-    it('uses the large error style for size="large"', () => {
-        render(
-            <Select
-                aria-label="Large with error"
-                error="Please select a value."
-                size="large"
-            />,
-        );
-        expect(screen.getByRole('alert').className).toContain('errorLarge');
-    });
-
-    it('sets aria-invalid="false" and renders no alert without error', () => {
-        render(<Select aria-label="Fruit" />);
-        expect(screen.getByRole('combobox')).toHaveAttribute(
-            'aria-invalid',
-            'false',
-        );
-        expect(screen.queryByRole('alert')).toBeNull();
-    });
-
-    // ── Disabled ──
-
-    it('disables the select and marks the container', () => {
-        const { container } = render(
-            <Select aria-label="Disabled" disabled />,
-        );
-        expect(screen.getByRole('combobox')).toBeDisabled();
-        const wrapper = container.querySelector('[data-oxobz-select]');
-        expect(wrapper?.className).toContain('disabled');
-    });
-
-    // ── Attribute forwarding ──
-
-    it('respects a custom id', () => {
-        render(<Select aria-label="Fruit" id="my-select" />);
-        expect(screen.getByRole('combobox')).toHaveAttribute(
-            'id',
-            'my-select',
-        );
-    });
-
-    it('forwards native select attributes (required, name)', () => {
-        render(<Select aria-label="Fruit" name="fruit" required />);
-        const select = screen.getByRole('combobox');
-        expect(select).toBeRequired();
-        expect(select).toHaveAttribute('name', 'fruit');
-    });
-
-    // ── Custom className ──
-
-    it('appends custom className on the root label', () => {
-        const { container } = render(
-            <Select aria-label="Fruit" className="custom-select" />,
-        );
-        expect(container.querySelector('label')?.className).toContain(
-            'custom-select',
-        );
-    });
-
-    // ── Ref forwarding ──
-
-    it('forwards ref to the native select element', () => {
-        const ref = createRef<HTMLSelectElement>();
-        render(<Select aria-label="Fruit" ref={ref} />);
-        expect(ref.current).toBeInstanceOf(HTMLSelectElement);
-        expect(ref.current).toHaveAttribute('aria-label', 'Fruit');
-    });
-
-    // ── displayName ──
-
-    it('has the correct displayName', () => {
-        expect(Select.displayName).toBe('Select');
+        expect(select()).toHaveDisplayValue('Select a fruit');
+        const option = screen.getAllByRole('option')[0];
+        expect(option).toBeDisabled();
+        expect(option).toHaveAttribute('label', 'Select a fruit');
+        // On Geist its text is its value too.
+        expect(option).toHaveAttribute('value', '');
     });
 
     it('shows the placeholder while the state is empty, and picks the first option from there', () => {
@@ -318,14 +78,14 @@ describe('Select', () => {
             </Select>
         );
         const { rerender } = render(box(''));
-        expect(screen.getByRole('combobox')).toHaveDisplayValue('Pick one');
-        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'a' } });
+        expect(select()).toHaveDisplayValue('Pick one');
+        fireEvent.change(select(), { target: { value: 'a' } });
         expect(onChange).toHaveBeenCalledWith('a');
-        // 0.7.1 had the text of the placeholder for a value.
+        // On Geist the text of the placeholder is its value.
         rerender(box('Pick one'));
-        expect(screen.getByRole('combobox')).toHaveDisplayValue('Pick one');
+        expect(select()).toHaveDisplayValue('Pick one');
         rerender(box('a'));
-        expect(screen.getByRole('combobox')).toHaveDisplayValue('Alpha');
+        expect(select()).toHaveDisplayValue('Alpha');
     });
 
     it('leaves the empty value to an option of the page that has it, "All" for example', () => {
@@ -339,11 +99,10 @@ describe('Select', () => {
             );
         }
         render(<Filter />);
-        const select = screen.getByRole('combobox');
-        expect(select).toHaveDisplayValue('All');
-        fireEvent.change(select, { target: { value: 'ready' } });
-        fireEvent.change(select, { target: { value: '' } });
-        expect(select).toHaveDisplayValue('All');
+        expect(select()).toHaveDisplayValue('All');
+        fireEvent.change(select(), { target: { value: 'ready' } });
+        fireEvent.change(select(), { target: { value: '' } });
+        expect(select()).toHaveDisplayValue('All');
     });
 
     it('does not let a form go while `required` still shows the placeholder', () => {
@@ -352,8 +111,253 @@ describe('Select', () => {
                 <option value="a">Alpha</option>
             </Select>,
         );
-        expect(screen.getByRole('combobox')).toBeInvalid();
-        fireEvent.change(screen.getByRole('combobox'), { target: { value: 'a' } });
-        expect(screen.getByRole('combobox')).toBeValid();
+        expect(select()).toBeInvalid();
+        fireEvent.change(select(), { target: { value: 'a' } });
+        expect(select()).toBeValid();
+    });
+
+    it('selects defaultValue instead of the placeholder when provided', () => {
+        render(
+            <Select aria-label="Fruit" defaultValue="banana" placeholder="With default value">
+                <option value="apple">Apple</option>
+                <option value="banana">Banana</option>
+            </Select>,
+        );
+        expect(select()).toHaveValue('banana');
+    });
+
+    it('sends what it shows after a form was reset, as React 19 does after every action', () => {
+        const page = (value: string) => (
+            <form data-testid="form">
+                <Select aria-label="Region" name="region" onChange={() => {}} placeholder="Pick one" value={value}>
+                    <option value="a">Alpha</option>
+                    <option value="b">Beta</option>
+                </Select>
+            </form>
+        );
+        const { rerender } = render(page(''));
+        const form = screen.getByTestId<HTMLFormElement>('form');
+        rerender(page('b'));
+        form.reset();
+        expect(new FormData(form).get('region')).toBe('b');
+        rerender(page(''));
+        form.reset();
+        expect(select()).toHaveDisplayValue('Pick one');
+    });
+
+    it('is gray while its value is the placeholder', () => {
+        const props = { 'aria-label': 'Fruit', onChange: () => {}, placeholder: 'Select a fruit' };
+        const { rerender } = render(<Select {...props} value="Select a fruit" />);
+        expect(select().className).toContain('empty');
+        rerender(<Select {...props} value="" />);
+        expect(select().className).toContain('empty');
+        rerender(<Select {...props} value="apple" />);
+        expect(select().className).not.toContain('empty');
+    });
+
+    // ── Selection behaviour ──
+
+    it('updates value on user change (uncontrolled)', () => {
+        render(
+            <Select aria-label="Fruit" placeholder="Select a fruit">
+                <option value="apple">Apple</option>
+                <option value="orange">Orange</option>
+            </Select>,
+        );
+        fireEvent.change(select(), { target: { value: 'orange' } });
+        expect(select()).toHaveValue('orange');
+    });
+
+    it('supports controlled value + onChange, with a placeholder', () => {
+        const onChange = vi.fn();
+        render(
+            <Select aria-label="Fruit" onChange={onChange} placeholder="Select a fruit" value="apple">
+                <option value="apple">Apple</option>
+                <option value="orange">Orange</option>
+            </Select>,
+        );
+        expect(select()).toHaveValue('apple');
+        fireEvent.change(select(), { target: { value: 'orange' } });
+        expect(onChange).toHaveBeenCalledTimes(1);
+    });
+
+    // ── Sizes and types ──
+
+    it('adds a class for the small and the large size only', () => {
+        const { rerender } = render(<Select aria-label="Fruit" />);
+        expect(select().className).toBe('select');
+        rerender(<Select aria-label="Fruit" size="medium" />);
+        expect(select().className).toBe('select');
+        rerender(<Select aria-label="Fruit" size="small" />);
+        expect(select().className).toBe('select small');
+        rerender(<Select aria-label="Fruit" size="large" />);
+        expect(select().className).toBe('select large');
+    });
+
+    it('loses its outline with type="ghost", and moves to the edge with type="secondary"', () => {
+        const { rerender } = render(<Select aria-label="Fruit" type="ghost" />);
+        expect(frame()?.className).toBe('container ghost');
+        expect(select().className).toBe('select');
+        expect(select()).not.toHaveAttribute('type');
+        rerender(<Select aria-label="Fruit" type="secondary" />);
+        expect(frame()?.className).toBe('container secondary');
+        expect(select().className).toBe('select flush');
+        rerender(<Select aria-label="Fruit" error="Required." type="ghost" />);
+        expect(frame()?.className).toBe('container error');
+    });
+
+    // ── Prefix & suffix ──
+
+    it('renders the prefix before the select, with a class of the page', () => {
+        render(
+            <Select
+                aria-label="Fruit"
+                prefix={<svg data-testid="prefix-icon" />}
+                prefixContainerClassName="mine"
+            />,
+        );
+        expect(prefix()).toContainElement(screen.getByTestId('prefix-icon'));
+        expect(prefix()?.className).toBe('prefix mine');
+        expect(frame()?.firstElementChild).toBe(prefix());
+        expect(prefix()?.nextElementSibling).toBe(select());
+    });
+
+    it('ends with a chevron, with another suffix, or with nothing', () => {
+        const { rerender } = render(<Select aria-label="Fruit" />);
+        expect(suffix()?.querySelector('svg')).toHaveClass('chevron');
+        rerender(<Select aria-label="Fruit" suffix={<svg data-testid="suffix-icon" />} />);
+        expect(suffix()).toContainElement(screen.getByTestId('suffix-icon'));
+        expect(suffix()?.querySelector('.chevron')).toBeNull();
+        rerender(<Select aria-label="Fruit" suffix={null} />);
+        expect(suffix()).toBeNull();
+    });
+
+    // ── Label ──
+
+    it('puts the text of a label in front, capitalized unless bypassCasing', () => {
+        const { container, rerender } = render(<Select label="my label" />);
+        const text = screen.getByText('my label');
+        expect(container.querySelector('label')?.firstElementChild).toBe(text);
+        expect(text.className).toContain('capitalize');
+        expect(screen.getByLabelText(/my label/)).toBe(select());
+        rerender(<Select bypassCasing label="my label" />);
+        expect(screen.getByText('my label').className).not.toContain('capitalize');
+    });
+
+    it('leaves the label element out with withLabel={false}', () => {
+        const { container } = render(<Select aria-label="Fruit" error="Required." withLabel={false} />);
+        expect(container.querySelector('label')).toBeNull();
+        expect(container.firstElementChild).toBe(frame());
+        expect(container.lastElementChild).toBe(screen.getByRole('alert'));
+    });
+
+    it('gives className and width to the label, and selectClassName to the select', () => {
+        const { container, rerender } = render(
+            <Select aria-label="Fruit" className="outer" error="Required." selectClassName="inner" width={240} />,
+        );
+        const check = () => {
+            expect(container.querySelector('label')?.className).toBe('outer');
+            expect(container.querySelector('label')).toHaveStyle({ width: '240px' });
+            expect(screen.getByRole('alert')).toHaveStyle({ width: '240px' });
+            expect(select().className).toBe('select inner');
+            expect(select()).not.toHaveAttribute('width');
+        };
+        check();
+        rerender(<Select className="outer" error="Required." label="Fruit" selectClassName="inner" width={240} />);
+        check();
+    });
+
+    // ── Error ──
+
+    it('shows the error in our Error, announced with the select', () => {
+        render(<Select aria-label="Fruit" error="Please select a value." />);
+        const alert = screen.getByRole('alert');
+        expect(alert).toHaveTextContent('Please select a value.');
+        expect(alert).toHaveAttribute('data-oxobz-error');
+        expect(alert).toHaveStyle({ marginTop: '8px' });
+        expect(alert.id).toBe(`${select().id}-error`);
+        expect(select()).toHaveAttribute('aria-describedby', alert.id);
+        expect(select()).toHaveAttribute('aria-invalid', 'true');
+        expect(frame()?.className).toContain('error');
+    });
+
+    it.each([
+        [undefined, 'error small'],
+        ['small', 'error small'],
+        ['medium', 'error'],
+        ['large', 'error large'],
+    ] as const)('writes the error of size %s with the class "%s"', (size, className) => {
+        render(<Select aria-label="Fruit" error="Required." size={size} />);
+        expect(screen.getByRole('alert').className).toBe(className);
+    });
+
+    it('takes an error with a link', () => {
+        render(<Select aria-label="Fruit" error={{ message: 'Sold out.', link: '/fruit' }} />);
+        expect(screen.getByRole('alert')).toHaveTextContent('Sold out. Learn More');
+        expect(screen.getByRole('link')).toHaveAttribute('href', '/fruit');
+    });
+
+    it('keeps the description of the page, next to that of an error', () => {
+        const { rerender } = render(<Select aria-describedby="hint" aria-label="Fruit" />);
+        expect(select()).toHaveAttribute('aria-describedby', 'hint');
+        rerender(<Select aria-describedby="hint" aria-label="Fruit" error="Required." />);
+        expect(select()).toHaveAttribute('aria-describedby', `hint ${screen.getByRole('alert').id}`);
+    });
+
+    it('is valid without an error, unless the page says otherwise', () => {
+        const { rerender } = render(<Select aria-label="Fruit" error={null} />);
+        expect(select()).toHaveAttribute('aria-invalid', 'false');
+        expect(select()).not.toHaveAttribute('aria-describedby');
+        expect(screen.queryByRole('alert')).toBeNull();
+        rerender(<Select aria-invalid aria-label="Fruit" />);
+        expect(select()).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    // ── Focus and hover ──
+
+    it('has one focus ring, whether it was reached by mouse or keyboard', () => {
+        expect(css).not.toContain(':focus-visible');
+        expect(css).toMatch(/\.select:focus \{[^}]*box-shadow: var\(--ds-focus-border\)/);
+    });
+
+    it('keeps the red ring of an error on hover and focus', () => {
+        const [hover, focus, invalid] = ['.select:hover', '.select:focus', ".select[aria-invalid='true']"].map((s) =>
+            css.indexOf(`${s} {`),
+        );
+        expect(hover).toBeGreaterThan(0);
+        expect(hover).toBeLessThan(focus);
+        expect(focus).toBeLessThan(invalid);
+    });
+
+    // ── Disabled ──
+
+    it('disables the select and marks the container, also inside a disabled fieldset', () => {
+        const { rerender } = render(<Select aria-label="Disabled" disabled />);
+        expect(select()).toBeDisabled();
+        expect(frame()?.className).toBe('container disabled');
+        rerender(
+            <DisabledContext.Provider value>
+                <Select aria-label="Disabled" />
+            </DisabledContext.Provider>,
+        );
+        expect(select()).toBeDisabled();
+    });
+
+    // ── Forwarding ──
+
+    it('forwards native select attributes (required, name)', () => {
+        render(<Select aria-label="Fruit" name="fruit" required />);
+        expect(select()).toBeRequired();
+        expect(select()).toHaveAttribute('name', 'fruit');
+    });
+
+    it('forwards ref to the native select element', () => {
+        const ref = createRef<HTMLSelectElement>();
+        render(<Select aria-label="Fruit" ref={ref} />);
+        expect(ref.current).toBe(select());
+    });
+
+    it('has the correct displayName', () => {
+        expect(Select.displayName).toBe('Select');
     });
 });

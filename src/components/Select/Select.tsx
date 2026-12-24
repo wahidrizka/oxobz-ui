@@ -4,13 +4,17 @@ import {
     Children,
     forwardRef,
     isValidElement,
+    useEffect,
     useId,
     type ReactNode,
     type SelectHTMLAttributes,
 } from 'react';
-import { ChevronDown, Stop } from '@oxobz/icons';
+import { useObjectRef } from 'react-aria';
+import { ChevronDown } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
+import { Error as ErrorMessage, type ErrorContent } from '../Error';
+import { Label } from '../Label';
 import styles from './Select.module.css';
 
 /* ------------------------------------------------------------------ */
@@ -21,29 +25,53 @@ export type SelectSize = 'small' | 'medium' | 'large';
 
 export interface SelectProps
     extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size' | 'prefix'> {
-    /** Size of the control — form heights 32 / 40 / 48px */
+    /** Height of the control: 32, 36 or 40 pixels (default: 'medium') */
     size?: SelectSize;
 
     /**
-     * Placeholder rendered as a disabled first option; it is the
-     * initially selected option unless a value/defaultValue is given.
+     * A quieter look without an outline until it is hovered or focused.
+     * `secondary` also moves the text to where the page starts.
+     */
+    type?: 'secondary' | 'ghost';
+
+    /** Width of the control, its label and its error message */
+    width?: number | string;
+
+    /**
+     * Text of a disabled first option, which is selected while `value` or
+     * `defaultValue` is empty. `required` asks for another one.
      */
     placeholder?: string;
 
-    /** Decoration rendered inside the control, before the value */
+    /** Decoration before the value */
     prefix?: ReactNode;
 
-    /** Decoration rendered inside the control, replacing the chevron */
+    /** Decoration in place of the chevron; `null` leaves it out */
     suffix?: ReactNode;
 
     /** Text label rendered above the control */
     label?: string;
 
-    /** Error message rendered below the control (sets aria-invalid) */
-    error?: string;
+    /** Shows `label` as written instead of capitalizing every word. */
+    bypassCasing?: boolean;
 
-    /** data-version attribute matching Geist production output */
-    'data-version'?: string;
+    /**
+     * Wraps the control in a <label>. Pass false when it already stands in one;
+     * `className` and `label` have no place then (default: true).
+     */
+    withLabel?: boolean;
+
+    /** Error message rendered below the control, in a red outline */
+    error?: ErrorContent;
+
+    /** Class for the <label> around the control, not for the <select>. */
+    className?: string;
+
+    /** Class for the <select>. */
+    selectClassName?: string;
+
+    /** Class for the element around `prefix`. */
+    prefixContainerClassName?: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -55,96 +83,106 @@ export interface SelectProps
  *
  * Rendered DOM (Geist production structure):
  * ```html
- * <label for="select-:r1:" data-version="v1">
- *   <div>My label</div>                            <!-- label -->
+ * <!-- with label, this is our Label with the text in front -->
+ * <label for="select-:id:" data-version="v1">
  *   <div class="container" data-oxobz-select="" data-version="v1">
- *     <span class="prefix">…</span>                <!-- prefix -->
- *     <select class="select" id="select-:r1:">…</select>
- *     <span class="suffix">…</span>                <!-- suffix / chevron -->
+ *     <span class="prefix">…</span>
+ *     <select class="select" id="select-:id:" aria-invalid="false">…</select>
+ *     <span class="suffix">…</span>
  *   </div>
- *   <div class="errorMessage" role="alert" data-oxobz-error="">…</div>
+ *   <!-- with error, our Error with the id select-:id:-error -->
  * </label>
  * ```
  */
 const Select = forwardRef<HTMLSelectElement, SelectProps>(
     (
         {
+            'aria-describedby': ariaDescribedBy,
+            bypassCasing = false,
             children,
             className,
             defaultValue,
-            disabled: disabledProp,
+            disabled,
             error,
-            id: idProp,
+            id,
             label,
             placeholder,
             prefix,
-            size = 'medium',
+            prefixContainerClassName,
+            selectClassName,
+            size,
             suffix,
+            type,
             value,
-            'data-version': dataVersion = 'v1',
+            width,
+            withLabel = true,
             ...rest
         },
         ref,
     ) => {
-        const disabled = useDisabled(disabledProp);
+        const isDisabled = useDisabled(disabled);
         const autoId = useId();
-        const selectId = idProp ?? `select-${autoId}`;
-        const errorId = `${selectId}-error`;
-        const hasError = error != null && error !== '';
+        /*
+         * With an `id` production's label points to a field that does not exist.
+         * Not copied: every reference below uses this same id.
+         */
+        const selectId = id ?? `select-${autoId}`;
+        const errorId = error ? `${selectId}-error` : undefined;
 
-        // Production behaviour: with a placeholder and no explicit value,
-        // the (disabled) placeholder option is the initially selected one.
-        // It has no value of its own, as HTML wants it. On Geist its value is its text, so that
+        // The placeholder has no value, as HTML wants it. On Geist its text is its value, so that
         // `required` lets it through and a state that starts empty shows the first real option.
         // Next to an empty option of the page it is so here too, or that one could not be picked.
         const hasEmptyOption =
-            placeholder != null &&
+            Boolean(placeholder) &&
             Children.toArray(children).some(
                 (child) => isValidElement<{ value?: unknown }>(child) && child.props.value === '',
             );
         const placeholderValue = hasEmptyOption ? placeholder : '';
         const asValue = <T,>(given: T) =>
-            placeholder != null && (given ?? placeholder) === placeholder ? placeholderValue : given;
+            placeholder && (given ?? placeholder) === placeholder ? placeholderValue : given;
 
-        return (
-            <label
-                className={className}
-                data-version={dataVersion}
-                htmlFor={selectId}
-            >
-                {label != null && (
-                    <div className={styles.labelText}>{label}</div>
-                )}
+        // Like useResetValue, for the `selected` attributes: React writes them for a `defaultValue` only.
+        const selectRef = useObjectRef(ref);
+        useEffect(() => {
+            if (value === undefined || !selectRef.current) return;
+            const chosen = [value].flat().map((one) => String(asValue(one)));
+            for (const option of selectRef.current.options) option.defaultSelected = chosen.includes(option.value);
+        });
+
+        const field = (
+            <>
                 <div
                     className={cn(
                         styles.container,
-                        disabled && styles.disabled,
-                        hasError && styles.error,
+                        error ? styles.error : type && styles[type],
+                        isDisabled && styles.disabled,
                     )}
                     data-oxobz-select=""
-                    data-version={dataVersion}
+                    data-version="v1"
                 >
-                    {prefix != null && (
-                        <span className={styles.prefix}>{prefix}</span>
-                    )}
+                    {prefix ? (
+                        <span className={cn(styles.prefix, prefixContainerClassName)}>{prefix}</span>
+                    ) : null}
                     <select
+                        aria-invalid={Boolean(error)}
                         {...rest}
-                        aria-describedby={
-                            hasError ? errorId : rest['aria-describedby']
-                        }
-                        aria-invalid={hasError ? 'true' : 'false'}
+                        {...(value === undefined
+                            ? { defaultValue: asValue(defaultValue) }
+                            : { value: asValue(value) })}
+                        aria-describedby={cn(ariaDescribedBy, errorId) || undefined}
                         className={cn(
                             styles.select,
-                            size !== 'medium' && styles[size],
+                            size === 'small' && styles.small,
+                            size === 'large' && styles.large,
+                            type === 'secondary' && styles.flush,
+                            placeholder && value !== undefined && asValue(value) === placeholderValue && styles.empty,
+                            selectClassName,
                         )}
-                        disabled={disabled}
+                        disabled={isDisabled}
                         id={selectId}
-                        ref={ref}
-                        {...(value !== undefined
-                            ? { value: asValue(value) }
-                            : { defaultValue: asValue(defaultValue) })}
+                        ref={selectRef}
                     >
-                        {placeholder != null && (
+                        {placeholder ? (
                             <option
                                 className={styles.placeholder}
                                 disabled
@@ -153,34 +191,41 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(
                             >
                                 {placeholder}
                             </option>
-                        )}
+                        ) : null}
                         {children}
                     </select>
-                    <span className={styles.suffix}>
-                        {suffix ?? (
-                            <ChevronDown className={styles.controlIcon} />
-                        )}
-                    </span>
+                    {suffix === null ? null : (
+                        <span className={styles.suffix}>
+                            {suffix || <ChevronDown className={styles.chevron} />}
+                        </span>
+                    )}
                 </div>
-                {hasError && (
-                    <div
-                        aria-atomic="true"
-                        className={cn(
-                            styles.errorMessage,
-                            size === 'large' && styles.errorLarge,
-                        )}
-                        data-oxobz-error=""
-                        data-version={dataVersion}
+                {errorId && (
+                    <ErrorMessage
+                        error={error}
                         id={errorId}
-                        role="alert"
-                        style={{ marginTop: 8 }}
-                    >
-                        <div aria-hidden="true" className={styles.errorIcon}>
-                            <Stop color="red-900" />
-                        </div>
-                        <div className={styles.errorText}>{error}</div>
-                    </div>
+                        size={size ?? 'small'}
+                        style={{ width, marginTop: 8 }}
+                    />
                 )}
+            </>
+        );
+
+        if (!withLabel) return field;
+
+        return label ? (
+            <Label
+                bypassCasing={bypassCasing}
+                id={selectId}
+                style={{ width }}
+                value={label}
+                wrapperClassName={className}
+            >
+                {field}
+            </Label>
+        ) : (
+            <label className={className} data-version="v1" htmlFor={selectId} style={{ width }}>
+                {field}
             </label>
         );
     },
