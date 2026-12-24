@@ -13,6 +13,7 @@ import {
     type HTMLAttributes,
     type KeyboardEvent as ReactKeyboardEvent,
     type ReactNode,
+    type Ref,
 } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import {
@@ -47,9 +48,6 @@ const SUCCESS_MS = 4000;
 /** The fields are cleared after the closing transition, not during it. */
 const RESET_DELAY_MS = 150;
 
-/** Inline success panel box, which production writes as inline style. */
-const SUCCESS_FIXED_BOX = { height: '75%', paddingTop: 48 } as const;
-
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
 /* ------------------------------------------------------------------ */
@@ -79,16 +77,17 @@ export interface FeedbackSubmitData {
 /** Extra HTML attributes, `className` and `ref` go to the inline wrapper, or to the trigger Button. */
 export interface FeedbackProps
     extends Omit<HTMLAttributes<HTMLElement>, 'onSubmit' | 'prefix'> {
-    /**
-     * Project the feedback belongs to. Production sends it with the request and
-     * renders it nowhere, so here it only exists for API parity.
-     */
+    /** Shown nowhere and not handed to `onSubmit`: it is there for code written for Geist. */
     label?: string;
 
     /** Default renders a trigger Button + popover; 'inline' renders the embedded card. */
     type?: FeedbackType;
 
-    /** Prompt next to the emojis of the inline card. */
+    /**
+     * Prompt next to the emojis of the inline card. There is room for about 18
+     * characters: a longer one pushes emojis out of sight and needs `fullWidth`.
+     * @default 'Was this helpful?'
+     */
     copy?: ReactNode;
 
     /** Asks for a topic above the message, and makes it required. */
@@ -106,7 +105,7 @@ export interface FeedbackProps
     /** Inline variant only. Stretches the closed card to its container's width. */
     fullWidth?: boolean;
 
-    /** Replaces the built-in topic list, which is Vercel's own. An oxobz addition. */
+    /** Replaces the built-in topics, which are Vercel's own. */
     topics?: FeedbackTopic[];
 
     /** Text of the trigger button (Default variant only). */
@@ -135,17 +134,9 @@ export interface FeedbackProps
 }
 
 /* ------------------------------------------------------------------ */
-/*  Emoji config                                                       */
+/*  Emojis and topics                                                  */
 /* ------------------------------------------------------------------ */
 
-/**
- * Icon + aria-label per rating, verified path-for-path against the snapshot's
- * inline SVGs (arc vs. cubic-bezier notation only — same shapes/colors):
- *  - "Hate it"    -> FaceSad (blue-700 tear-drop rects + frown)
- *  - "Not great"  -> FaceUnhappy (plain circle, concerned brow-less frown)
- *  - "It's okay"  -> FaceHappy (plain circle, gentle smile)
- *  - "Love it!"   -> FaceSmile (amber-800 sparkle eyes + open smile)
- */
 const RATINGS: ReadonlyArray<{
     value: FeedbackRating;
     label: string;
@@ -157,35 +148,20 @@ const RATINGS: ReadonlyArray<{
     { value: 'love', label: 'Love it!', Icon: FaceSmile },
 ];
 
-/**
- * Built-in topic list — verified verbatim from the `showTopics` snapshot's
- * opened dialog (`<select id="product-area">`), including the exact label
- * text and the placeholder "Select a topic...". This is Vercel's own
- * dashboard-area taxonomy; override with the `topics` prop for anything
- * that isn't a Vercel feedback widget.
- */
+/** Production's own list: the areas of Vercel's dashboard. */
 const DEFAULT_TOPICS: FeedbackTopic[] = [
-    { label: 'AI', value: 'AI' },
-    { label: 'Accounts and Access Controls', value: 'Accounts and Access Controls' },
-    { label: 'Billing', value: 'Billing' },
-    { label: 'CDN (Firewall, Caching)', value: 'CDN (Firewall, Caching)' },
-    {
-        label: 'CI/CD (Builds, Deployments, Environment Variables)',
-        value: 'CI/CD (Builds, Deployments, Environment Variables)',
-    },
-    {
-        label: 'Dashboard Interface (Navigation, UI Issues)',
-        value: 'Dashboard Interface (Navigation, UI Issues)',
-    },
-    { label: 'Domains', value: 'Domains' },
-    { label: 'Frameworks', value: 'Frameworks' },
-    { label: 'Marketplace and Integrations', value: 'Marketplace and Integrations' },
-    {
-        label: 'Observability (Observability, Logs, Monitoring)',
-        value: 'Observability (Observability, Logs, Monitoring)',
-    },
-    { label: 'Storage', value: 'Storage' },
-];
+    'AI',
+    'Accounts and Access Controls',
+    'Billing',
+    'CDN (Firewall, Caching)',
+    'CI/CD (Builds, Deployments, Environment Variables)',
+    'Dashboard Interface (Navigation, UI Issues)',
+    'Domains',
+    'Frameworks',
+    'Marketplace and Integrations',
+    'Observability (Observability, Logs, Monitoring)',
+    'Storage',
+].map((name) => ({ label: name, value: name }));
 
 /* ------------------------------------------------------------------ */
 /*  Shared sub-renders                                                 */
@@ -196,7 +172,6 @@ interface EmojiPickerProps {
     onSelect: (rating: FeedbackRating) => void;
 }
 
-/** The 4 role="radio" emoji buttons — identical markup in both variants. */
 function EmojiPicker({ rating, onSelect }: EmojiPickerProps): ReactNode {
     return (
         <span className={styles.emojisWrapper}>
@@ -217,21 +192,7 @@ function EmojiPicker({ rating, onSelect }: EmojiPickerProps): ReactNode {
     );
 }
 
-/**
- * "▤ supported." markdown hint — identical markup in both variants.
- *
- * The mark is a RAW inline `<svg>`, not the `AcronymMarkdown` icon component.
- * Read straight off the production bundle (chunk `2lqodt92x3oso.js`,
- * 30 Aug 2026): production hand-writes this one glyph with `fill="none"` on
- * the `<svg>`, an explicit `xmlns`, no `data-slot`, no inline `color`, and
- * the path filled with the `--ds-gray-700` token instead of `currentColor`.
- * Going through the icon package emits four attributes production does not
- * have, so this single glyph is the documented exception to the
- * "icons always come from @oxobz/icons" rule.
- *
- * The hint carries NO `id`: production's textarea has no `aria-describedby`
- * pointing at it (verified attribute-by-attribute on the live page).
- */
+/** Not the icon of the icon package: production draws this mark by hand, in a gray of its own. */
 function MarkdownTip(): ReactNode {
     return (
         <div className={cn('text-label-12', styles.markdownTip)}>
@@ -248,37 +209,14 @@ function MarkdownTip(): ReactNode {
     );
 }
 
-interface SuccessViewProps {
-    /**
-     * Inline variant only: production pins the success panel to 75% of the
-     * card and pads the top by 48px so it clears the prompt row. The popover
-     * renders the identical markup WITHOUT this inline style.
-     */
-    fixedHeight?: boolean;
-}
-
-/**
- * Post-submit view, read verbatim from the production bundle (chunk
- * `2lqodt92x3oso.js`, 30 Aug 2026). Both the inline card and the popover
- * render the exact same three children and the exact same two sentences:
- *
- *   <div class="flex flex-col justify-center items-center gap-2 h-full">
- *     <IconCheckCircleFill color="green-900" size={32}
- *       class="checkmark opacity-0 translate-y-1 animate-feedbackAppear"/>
- *     <p class="... animate-feedbackAppear animation-delay-200">Your feedback has been received!</p>
- *     <p class="... animate-feedbackAppear animation-delay-400">Thank you for your help.</p>
- *   </div>
- *
- * The previous copy here ("Thanks for the feedback!" / "We'll use it to
- * improve the experience.") was invented when no success state had been
- * captured. It is now replaced by the real strings.
- */
-function SuccessView({ fixedHeight = false }: SuccessViewProps): ReactNode {
+/** The thanks, once the form is sent. */
+function SuccessView({ isInline }: { isInline: boolean }): ReactNode {
     return (
         <div
             className={styles.successWrapper}
             role="status"
-            style={fixedHeight ? SUCCESS_FIXED_BOX : undefined}
+            // In the card it has to clear the row with the prompt.
+            style={isInline ? { height: '75%', paddingTop: 48 } : undefined}
         >
             <CheckCircleFill className={styles.successAppear} color="green-900" size={32} />
             <p className={cn('text-copy-14', styles.successAppear, styles.successDelay200)}>
@@ -301,18 +239,17 @@ function SuccessView({ fixedHeight = false }: SuccessViewProps): ReactNode {
  *
  * It sends nothing by itself: `onSubmit` gets what was written.
  *
- * Ported from the production bundle (module 774592, read 24 Dec 2026) and
- * checked against the live inline card step by step. Two deliberate
- * differences: `onSubmit` stands in for Vercel's own request, and a card that
- * closed itself while the browser tab was hidden can be opened again, which it
- * cannot in production.
+ * Follows production's own code (module 774592, read 24 Dec 2026), except that
+ * `onSubmit` stands in for Vercel's own request, that screen readers hear what
+ * the fields are and what happens, that it sends once and only itself, and that a
+ * card that closed while the browser tab was hidden can be opened again.
  */
 const Feedback = forwardRef<HTMLElement, FeedbackProps>(
     (
         {
             label: _label,
             type = 'default',
-            copy = 'Was this helpful?',
+            copy,
             showTopics = false,
             showEmail = false,
             upwards = false,
@@ -349,15 +286,6 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
         const messageRef = useRef<HTMLTextAreaElement>(null);
         const id = useId();
 
-        const setRootRef = useCallback(
-            (node: HTMLElement | null) => {
-                // What it returns is a cleanup in React 19, and React wants to see it.
-                if (typeof ref === 'function') return ref(node);
-                if (ref) ref.current = node;
-            },
-            [ref],
-        );
-
         // Closing forgets the emoji but keeps what was typed.
         const close = useCallback(() => {
             setOpen(false);
@@ -388,6 +316,9 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
 
         const submit = async (event?: FormEvent) => {
             event?.preventDefault();
+            event?.stopPropagation();
+            // Meta+Enter does not wait for the Send button.
+            if (loading) return;
             if (dryRun) {
                 setSubmitted(true);
                 setMessage('');
@@ -462,6 +393,10 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
             };
         }, [isInline, open, close]);
 
+        const submitOnMetaEnter = (event: ReactKeyboardEvent) => {
+            if (event.key === 'Enter' && event.metaKey) void submit();
+        };
+
         const emojiPicker = <EmojiPicker onSelect={pickEmoji} rating={rating} />;
 
         // The success panel is a sibling of the form, not an alternative: both
@@ -472,15 +407,17 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                     className={styles.formPhase}
                     enter="instant"
                     exitDuration={PHASE_EXIT_MS}
-                    onKeyDown={(event: ReactKeyboardEvent) => {
-                        if (event.key === 'Enter' && event.metaKey) void submit();
-                    }}
+                    onKeyDown={isInline ? submitOnMetaEnter : undefined}
                     show={!submitted}
                 >
-                    <form className={styles.form} onSubmit={submit}>
+                    {/* On the way down: in a form of the page, a browser stops this event before it
+                        bubbles to React. On Geist the page loads again there. */}
+                    <form className={styles.form} onSubmitCapture={submit}>
                         <div className={styles.formWrapper}>
                             {showTopics ? (
                                 <Select
+                                    // Production writes a name for this field and the next one in
+                                    // aria-labelledby. That takes an id, so there they have none.
                                     aria-label="Topic"
                                     id={`${id}-topic`}
                                     onChange={(event) => setTopic(event.target.value)}
@@ -545,7 +482,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                         </div>
                     </form>
                 </Phase>
-                {submitted ? <SuccessView fixedHeight={isInline} /> : null}
+                {submitted ? <SuccessView isInline={isInline} /> : null}
             </>
         );
 
@@ -573,7 +510,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
             return (
                 <div
                     {...rest}
-                    ref={setRootRef}
+                    ref={ref as Ref<HTMLDivElement>}
                     className={cn(styles.inlineWrapper, upwards && styles.inlineUpwards, className)}
                     data-feedback-inline=""
                 >
@@ -582,7 +519,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                         style={cardStyle}
                     >
                         <div className={styles.prompt}>
-                            <p className={cn('text-copy-14', styles.promptText)}>{copy}</p>
+                            <p className={cn('text-copy-14', styles.promptText)}>{copy || 'Was this helpful?'}</p>
                             {emojiPicker}
                         </div>
                         {panel}
@@ -611,7 +548,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                         {...rest}
                         className={className}
                         prefix={prefix}
-                        ref={setRootRef}
+                        ref={ref as Ref<HTMLButtonElement>}
                         size="small"
                         suffix={suffix}
                         typeName="button"
@@ -624,6 +561,7 @@ const Feedback = forwardRef<HTMLElement, FeedbackProps>(
                 <Popover.Content
                     aria-label="Feedback"
                     className={cn(styles.popover, submitted && styles.popoverSuccess)}
+                    onKeyDown={submitOnMetaEnter}
                     onMouseEnter={() => setHovered(true)}
                     onMouseLeave={() => setHovered(false)}
                     onMouseMove={() => setHovered(true)}

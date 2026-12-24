@@ -1,44 +1,21 @@
 /**
- * Feedback — CSS Module (inline card and popover)
- *
- * Production source: the utility classes in Geist's own Feedback module,
- * flattened, plus computed styles of the live inline card, both read
- * 24 Dec 2026. The popover fades with `animate-feedbackFadeIn` (.1s) and
- * `animate-feedbackFadeOut` (.2s).
+ * Feedback. Rules read off the utilities of module 774592 of Geist's live bundle
+ * and what they compile to there (24 Dec 2026).
  */
 
-/* ---- Root wrapper (production: `flex justify-center`) ----
- * Flattened from the live class list. There is NO `align-items` here: the
- * opened card clears a height-locked wrapper through its own
- * `transform: translateY(-200px)`, not through bottom alignment. Measured
- * `align-items: normal` on both live instances, 30 Aug 2026.
- */
+/* ---- The card in the page ---- */
+
 .inlineWrapper {
     display: flex;
     justify-content: center;
 }
 
-/* Production's `h-12` on the wrapper, paired with the `upwards` prop. */
+/* The card grows out of it: see the transform in the component. */
 .inlineUpwards {
     height: 48px;
 }
 
-/* ---- Card ----
- * Flattened from the live class list (11 Sep 2026):
- *   bg-background-100 shadow-(--ds-shadow-border-small) w-fit overflow-hidden
- *   transition-[height,width,border-radius,transform,background-color]
- *   duration-150 ease-out
- *
- * The transition is what opens and closes the card: production writes height,
- * width, border-radius and transform as inline style
- * (`style="height:48px;width:274px;border-radius:30px"` while closed) and lets
- * these four properties tween. It used to drive them with framer-motion and no
- * longer does, so the old `transition-colors` line here animated the wrong
- * properties entirely.
- *
- * NO width, height or border-radius here — all three are inline.
- * NO display either — production's card computes to `display: block`.
- */
+/* Its height, width, corners and place are inline: the transition opens and closes it. */
 .card {
     width: fit-content;
     overflow: hidden;
@@ -50,12 +27,10 @@
     transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 }
 
-/* Production's `w-full`, paired with the `fullWidth` prop. */
 .cardFullWidth {
     width: 100%;
 }
 
-/* ---- Prompt row (feedback-module __trigger) ---- */
 .prompt {
     display: flex;
     align-items: center;
@@ -66,21 +41,11 @@
 
 .promptText {
     color: var(--ds-gray-900);
-    /* Production's `whitespace-nowrap`: the prompt never wraps, so the card's
-       fixed 274px closed width always holds it on one line. */
     white-space: nowrap;
 }
 
-/* ---- Form phase wrapper ----
- * Flattened from production's shared exit-transition class:
- *   transition-[opacity,translate] duration-200
- *   data-[phase=exiting]:-translate-y-1 data-[phase=exiting]:opacity-0
- *
- * Written by `<Phase>` (src/utils/phase.tsx). The form stays mounted while it
- * exits so this transition can run; `-translate-y-1` is Tailwind's 0.25rem, and
- * it rides on the `translate` property rather than `transform` — which is what
- * the transition names, and what keeps it clear of the card's own transform.
- */
+/* ---- The form, which leaves while the thanks appear: see utils/phase.tsx ---- */
+
 .formPhase {
     transition-property: opacity, translate;
     transition-duration: 0.2s;
@@ -92,9 +57,8 @@
     opacity: 0;
 }
 
-/* ---- Emoji picker (feedback-module __emojisWrapper / __emoji) ----
- * Shared verbatim by the inline prompt header AND the popover footer.
- */
+/* ---- Emojis ---- */
+
 .emojisWrapper {
     display: flex;
     align-items: center;
@@ -110,37 +74,19 @@
     justify-content: center;
     padding: 0;
     color: var(--ds-gray-900);
-    background: transparent;
-    /*
-     * Gayanya `none` seperti produksi, tapi WARNANYA tetap disetel gray-200.
-     * Tanpa baris warna itu nilainya ikut `currentColor` dan terbaca sebagai
-     * abu tulisan. Tidak terlihat di layar karena lebarnya 0.
-     */
+    background-color: transparent;
+    /* It has no width. The color is production's all the same: the transition starts from it. */
     border: none;
     border-color: var(--ds-gray-200);
     border-radius: 50%;
     cursor: pointer;
-    /*
-     * Lengkung waktunya cubic-bezier(.4,0,.2,1) (easing bawaan Tailwind),
-     * bukan `ease` bawaan CSS. Diukur 18 Agu 2026 di halaman live.
-     *
-     * Ditulis sebagai longhand, BUKAN shorthand berdaftar. Produksi menulis
-     * `transition-[background,border-color] duration-200`, jadi durasinya
-     * satu nilai untuk dua properti. Bentuk shorthand membuat setiap
-     * longhand terbaca dua nilai (`0.2s, 0.2s`) dan tidak akan pernah cocok.
-     */
+    /* Tailwind's default easing, which is not CSS's `ease`. */
     transition-property: background, border-color;
     transition-duration: 0.2s;
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .emoji svg path {
-    /*
-     * 0.15s, not 0.2s. `duration-200` on the button styles the BUTTON; the
-     * `[&_svg_path]:transition-[fill]` variant keeps Tailwind's own default
-     * duration. Production narrowed it from `transition-all` to the fill
-     * alone (re-measured on the live page, 24 Dec 2026).
-     */
     transition: fill 0.15s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -169,21 +115,16 @@
     box-shadow: var(--ds-focus-ring);
 }
 
-/* ---- Form element (production: `class="h-full"` on the <form>) ----
- * The old `.collapse` / `.collapseInner` pair is gone. Production never
- * collapses the form: it stays at its natural 197px and the card clips it
- * with `overflow: hidden` while the card's own height transition runs.
- */
+/* ---- Fields, error and the hint about markdown ---- */
+
 .form {
     height: 100%;
 }
 
-/* Production writes this as `className="h-[100px]"` on the textarea. */
 .messageField {
     height: 100px;
 }
 
-/* ---- Fields: topic, email, message, error line, markdown hint ---- */
 .formWrapper {
     display: flex;
     flex-direction: column;
@@ -191,10 +132,8 @@
     padding: 8px;
 }
 
-/* ---- Error line ----
- * Opens and closes by tweening its only grid row. Together with the gap above
- * it, its 20px line adds the 28px the open card grows by.
- */
+/* Opens and closes by its only row. With the gap above it, it takes the 28px that the
+   open card grows by. */
 .errorPhase {
     display: grid;
     grid-template-rows: 1fr;
@@ -224,7 +163,6 @@
     color: var(--ds-red-900);
 }
 
-/* ---- Markdown hint (feedback-module __markdown-tip / __markdown-mark) ---- */
 .markdownTip {
     display: flex;
     align-items: center;
@@ -234,37 +172,17 @@
     color: var(--ds-gray-900);
 }
 
-/* The markdown mark is a raw inline <svg> now (see MarkdownTip in the TSX):
- * production hand-writes it instead of going through its icon component, so
- * it needs no class of its own. */
-
-/* ---- Actions bar (feedback-module __actions) ----
- * Base rule is `justify-content: space-between` — confirmed by the popover
- * capture, which packs the emoji picker (left) + Send button (right) in
- * this exact row. The inline variant's Send-only footer overrides it with an
- * INLINE `justify-content: flex-end`, exactly as production does, so there
- * is no `.actionsEnd` class any more.
- */
 .actions {
     display: flex;
     justify-content: space-between;
     padding: var(--oxobz-gap-half);
     background: var(--ds-background-100);
-    /*
-     * Production: `bg-background-100 border-t border-gray-400` (measured
-     * 10 Nov 2026; it used the accents-1 / accents-2 tokens before).
-     * `border-gray-400` colours ALL FOUR sides and only the top one gets a
-     * width, so the colour is set on the shorthand and the width on the top.
-     */
     border: 0 solid var(--ds-gray-400);
     border-top-width: 1px;
 }
 
-/* ---- Success (production: `flex flex-col justify-center items-center
- *      gap-2 h-full`, children `opacity-0 translate-y-1
- *      animate-feedbackAppear` + `animation-delay-200` / `-400`) ----
- * No padding and no text-align: the live class list has neither.
- */
+/* ---- Thanks ---- */
+
 .successWrapper {
     display: flex;
     flex-direction: column;
@@ -302,9 +220,7 @@
     }
 }
 
-/* ------------------------------------------------------------------ */
-/*  Default variant — popover                                          */
-/* ------------------------------------------------------------------ */
+/* ---- The popover ---- */
 
 .popover {
     z-index: 101;

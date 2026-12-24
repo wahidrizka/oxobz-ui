@@ -71,6 +71,11 @@ describe('Feedback', () => {
             expect(screen.queryByText('Was this helpful?')).not.toBeInTheDocument();
         });
 
+        it('keeps its prompt when `copy` is empty', () => {
+            render(<Feedback type="inline" copy="" />);
+            expect(screen.getByText('Was this helpful?')).toBeInTheDocument();
+        });
+
         it('renders 4 radio-role emoji buttons with the production aria-labels', () => {
             render(<Feedback type="inline" />);
             const radios = screen.getAllByRole('radio');
@@ -255,19 +260,17 @@ describe('Feedback', () => {
             await screen.findByText('Your feedback has been received!');
         });
 
-        it('keeps Send loading while the promise is pending and shows its error', async () => {
+        it('keeps Send loading while the promise is pending, sends once and shows its error', async () => {
             let reject: (reason: Error) => void = () => undefined;
-            render(
-                <Feedback
-                    type="inline"
-                    onSubmit={() => new Promise<void>((_, fail) => { reject = fail; })}
-                />,
-            );
+            const onSubmit = vi.fn(() => new Promise<void>((_, fail) => { reject = fail; }));
+            render(<Feedback type="inline" onSubmit={onSubmit} />);
             fireEvent.click(emoji('Love it!'));
             write('Loved it');
             send();
             const button = screen.getByRole('button', { name: /Send/ });
             await waitFor(() => expect(button).toBeDisabled());
+            fireEvent.keyDown(message(), { key: 'Enter', metaKey: true });
+            expect(onSubmit).toHaveBeenCalledOnce();
             await act(async () => reject(new Error('No connection')));
             expect(screen.getByText('No connection')).toBeInTheDocument();
             expect(button).toBeEnabled();
@@ -318,6 +321,22 @@ describe('Feedback', () => {
             expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
         });
 
+        it('names the topic and the email field for screen readers', () => {
+            render(<Feedback type="inline" showEmail showTopics />);
+            expect(screen.getByRole('combobox', { name: 'Topic' })).toBeInTheDocument();
+            expect(screen.getByRole('textbox', { name: 'Email Address' })).toBeInTheDocument();
+        });
+
+        it('reads out what is missing, and the thanks', async () => {
+            render(<Feedback type="inline" />);
+            fireEvent.click(emoji('Love it!'));
+            send();
+            expect(screen.getByRole('alert')).toHaveTextContent('Please enter your feedback');
+            write('Loved it');
+            send();
+            expect(await screen.findByRole('status')).toHaveTextContent('Your feedback has been received!');
+        });
+
         it('a custom topics list overrides the built-in default', () => {
             render(
                 <Feedback
@@ -365,8 +384,7 @@ describe('Feedback', () => {
             render(<Feedback label="vercel" />);
             fireEvent.click(screen.getByRole('button', { name: 'Feedback' }));
 
-            const dialog = screen.getByRole('dialog');
-            expect(dialog).toBeInTheDocument();
+            const dialog = screen.getByRole('dialog', { name: 'Feedback' });
             expect(dialog).toHaveAttribute('data-state', 'open');
             expect(within(dialog).getByPlaceholderText('Your feedback...')).toBeInTheDocument();
             expect(within(dialog).getAllByRole('radio')).toHaveLength(4);
@@ -443,6 +461,42 @@ describe('Feedback', () => {
             fireEvent.click(emoji('Love it!'));
             expect(emoji('Love it!')).toHaveAttribute('aria-checked', 'false');
             expect(screen.getByRole('dialog')).toHaveAttribute('data-state', 'open');
+        });
+
+        it('submits with Meta+Enter while the focus is on the popover itself', () => {
+            render(<Feedback />);
+            fireEvent.click(screen.getByRole('button', { name: 'Feedback' }));
+            fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter', metaKey: true });
+            expect(screen.getByText('Please enter your feedback')).toBeInTheDocument();
+        });
+
+        it('submits once with Meta+Enter in a field of the popover', async () => {
+            const onSubmit = vi.fn();
+            render(<Feedback onSubmit={onSubmit} />);
+            fireEvent.click(screen.getByRole('button', { name: 'Feedback' }));
+            fireEvent.click(emoji('Love it!'));
+            write('Loved it');
+            fireEvent.keyDown(message(), { key: 'Enter', metaKey: true });
+            await screen.findByText('Your feedback has been received!');
+            expect(onSubmit).toHaveBeenCalledOnce();
+        });
+
+        it('sends itself, not a form of the page around it', async () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined); // React on a form in a form
+            const onPageSubmit = vi.fn();
+            const { container } = render(
+                <form onSubmit={onPageSubmit}>
+                    <Feedback dryRun />
+                </form>,
+            );
+            // What a browser does between two forms.
+            container.firstElementChild!.addEventListener('submit', (event) => event.stopPropagation());
+            fireEvent.click(screen.getByRole('button', { name: 'Feedback' }));
+            const isGoingOn = fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
+            expect(isGoingOn).toBe(false);
+            expect(screen.getByRole('status')).toBeInTheDocument();
+            expect(onPageSubmit).not.toHaveBeenCalled();
+            vi.restoreAllMocks();
         });
 
         it('waits for the pointer to leave before the thank-you panel closes', () => {
