@@ -1,0 +1,27 @@
+# Publishes to npm when a version tag is pushed: `npm version minor`, then
+# `git push --follow-tags`. npm trusts this file by name (`npm trust list`), so
+# there is no token to keep, and renaming it breaks publishing.
+name: Publish
+
+on:
+    push:
+        tags: ['v*']
+
+permissions:
+    contents: read
+    id-token: write
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  registry-url: https://registry.npmjs.org
+                  package-manager-cache: false
+            - run: npm ci
+            - run: npm test
+            - run: npm run build
+            - run: npm publish --access public
