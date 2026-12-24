@@ -21,9 +21,8 @@ import styles from './Button.module.css';
 // ---- Types ----
 
 /**
- * Varian visual. `unstyled` ada di produksi juga (Geist menerima
- * `type="unstyled"`): tombol tanpa kelas bawaan sama sekali, tanpa tinggi
- * bawaan, dipakai untuk tombol ikon seperti panah bulan pada Calendar.
+ * How the button looks. `unstyled` has no class and no height of its own, for
+ * icon buttons such as the arrows of the Calendar's months.
  */
 export type ButtonVariant = 'default' | 'secondary' | 'tertiary' | 'error' | 'warning' | 'unstyled';
 export type ButtonSize = 'tiny' | 'small' | 'medium' | 'large';
@@ -185,7 +184,11 @@ export interface ButtonProps
     extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'prefix'>,
         ButtonLook {}
 
-/** Button, geistcn generation (rebuilt 19 Jul 2026 from button-jul2026.html). */
+/**
+ * Starts an action, such as sending a form. The HTML `type` goes into `typeName`.
+ *
+ * Geistcn generation (rebuilt 19 Jul 2026 from button-jul2026.html).
+ */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ({ typeName = 'submit', disabled, onClick, ...props }, ref) => {
         const { look, rest } = splitLook(props);
@@ -256,7 +259,7 @@ export const ButtonLink = forwardRef<HTMLElement, ButtonLinkProps>(
         const { look, rest } = splitLook({
             ...props,
             onClick: isDisabled ? undefined : props.onClick,
-            children: icon && leaves ? <>{children}<ExternalSmall /></> : children,
+            children: icon && leaves ? <>{children}<ExternalSmall className={styles.linkIcon} /></> : children,
         });
         return (
             <a

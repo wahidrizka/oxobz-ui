@@ -451,6 +451,13 @@
     --themed-border: var(--button-custom-border-active, var(--button-custom-border-hover)) !important;
 }
 
+/* On the line of the text. Tailwind's reset makes every svg a block, which on
+   Geist drops this arrow below it. */
+.linkIcon {
+    display: inline;
+    vertical-align: baseline;
+}
+
 /*
  * variant="unstyled": production gives it no class at all, only the caller's.
  * This takes away what the browser itself puts on a button, nothing more.
