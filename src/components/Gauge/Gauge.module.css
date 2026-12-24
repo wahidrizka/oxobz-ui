@@ -1,18 +1,8 @@
 /**
- * Gauge — CSS Module
- *
- * Production sources:
- * - _nextstatic/chunks/b4b9d0dd5348b0c3.css
- *   Module: gauge-module__U3a4pa — .circle, .content, .animate .arc,
- *   .animate .arcSecondary, .indeterminate (circle / .arc / .arcSecondary).
- * - _nextstatic/component-inspect-element/gauge.html
- *   Snapshot geistcn/Tailwind: root data-geist-progress-circle + the SVG
- *   <circle> geometry (cx/cy/r/stroke-width, stroke-dashoffset, round caps).
- *   Dynamic values (--circle-size, --circumference, --percent-to-px,
- *   --gap-percent, --offset-factor, --stroke-percent) are set inline.
- *
- * The arcs only receive their geometry through `.animate` (always applied),
- * matching the chunk. Colors reference --ds-* tokens verbatim.
+ * Gauge. Rules read off the utilities of function `fJ` in module 57215 of
+ * Geist's live bundle and what they compile to there (24 Dec 2026). The
+ * numbers (--circumference, --gap-percent, --stroke-percent...) come from the
+ * component as inline style.
  */
 
 .circle {
@@ -20,8 +10,8 @@
     --transition-step: 0.2s;
     --delay: 0s;
     --percent-to-deg: 3.6deg;
-    display: flex;
     position: relative;
+    display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
@@ -32,9 +22,10 @@
     overflow: visible;
 }
 
+/* The value, the children, or the icon of an indeterminate gauge. */
 .content {
-    display: flex;
     position: absolute;
+    display: flex;
 }
 
 .value {
@@ -42,37 +33,23 @@
 }
 
 .animate .arc {
-    stroke-dasharray: calc(var(--stroke-percent) * var(--percent-to-px))
-        var(--circumference);
+    stroke-dasharray: calc(var(--stroke-percent) * var(--percent-to-px)) var(--circumference);
+    /* No property is named in the first part, so it stands for all of them. */
     transition:
         var(--transition-length) ease var(--delay),
         stroke var(--transition-length) ease var(--delay);
-    transform: rotate(
-        calc(-90deg + var(--gap-percent) * var(--offset-factor) * var(--percent-to-deg))
-    );
+    transform: rotate(calc(-90deg + var(--gap-percent) * var(--offset-factor) * var(--percent-to-deg)));
     transform-origin: calc(var(--circle-size) / 2) calc(var(--circle-size) / 2);
-    /*
-     * transition-property dibiarkan dari shorthand di atas = `all, stroke`
-     * (segmen pertama tanpa nama properti -> `all`). Terukur di halaman Colors
-     * live: circle arc = `all, stroke`. Baris `transition-property:
-     * stroke-dasharray, transform` yang dulu ada di sini menimpanya jadi beda
-     * dari produksi, jadi dicabut.
-     */
 }
 
 .animate .arcSecondary {
     --offset-factor-secondary: calc(1 - var(--offset-factor));
-    stroke-dasharray: calc(var(--stroke-percent) * var(--percent-to-px))
-        var(--circumference);
+    stroke-dasharray: calc(var(--stroke-percent) * var(--percent-to-px)) var(--circumference);
+    transition: all var(--transition-length) ease var(--delay);
     transform: rotate(
-            calc(
-                360deg - 90deg -
-                    (var(--gap-percent) * var(--percent-to-deg) *
-                        var(--offset-factor-secondary))
-            )
+            calc(360deg - 90deg - (var(--gap-percent) * var(--percent-to-deg) * var(--offset-factor-secondary)))
         )
         scaleY(-1);
-    transition: all var(--transition-length) ease var(--delay);
     transform-origin: calc(var(--circle-size) / 2) calc(var(--circle-size) / 2);
 }
 
@@ -82,11 +59,6 @@
 
 .indeterminate .arcSecondary {
     opacity: 0 !important;
-    --stroke-percent: 0 !important;
-}
-
-.indeterminate .arc {
-    --stroke-percent: 100 !important;
 }
 
 @media (forced-colors: active) {

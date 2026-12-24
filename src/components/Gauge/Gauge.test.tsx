@@ -70,11 +70,19 @@ describe('Gauge', () => {
         expect(root).toHaveAttribute('aria-valuenow', '72');
     });
 
-    it('clamps the value into 0–100 for aria-valuenow', () => {
-        const { container: over } = render(<Gauge value={150} />);
-        expect(getRoot(over)).toHaveAttribute('aria-valuenow', '100');
-        const { container: under } = render(<Gauge value={-20} />);
-        expect(getRoot(under)).toHaveAttribute('aria-valuenow', '0');
+    it('says how far over 100 a value is, on a full ring', () => {
+        const { container } = render(<Gauge showValue value={150} />);
+        const { primary, secondary } = getCircles(container);
+        expect(getRoot(container)).toHaveAttribute('aria-valuenow', '150');
+        expect(screen.getByText('150')).toBeInTheDocument();
+        expect(primary.style.getPropertyValue('--stroke-percent')).toBe('100');
+        expect(secondary.style.opacity).toBe('0');
+    });
+
+    it('lets attributes from outside win', () => {
+        const { container } = render(<Gauge aria-valuenow={12} role="meter" value={50} />);
+        expect(getRoot(container)).toHaveAttribute('role', 'meter');
+        expect(getRoot(container)).toHaveAttribute('aria-valuenow', '12');
     });
 
     it('forwards aria-labelledby for the accessible name', () => {
@@ -176,6 +184,25 @@ describe('Gauge', () => {
         expect(secondary.style.opacity).toBe('0');
     });
 
+    it('keeps the gap open until the value is 100', () => {
+        const { container } = render(<Gauge size="medium" value={98} />);
+        expect(getCircles(container).primary.style.getPropertyValue('--stroke-percent')).toBe('95');
+    });
+
+    it('still draws a dot of the background where there is just no room left for more', () => {
+        const { container } = render(<Gauge size="medium" value={90} />);
+        const { secondary } = getCircles(container);
+        expect(secondary.style.getPropertyValue('--stroke-percent')).toBe('0');
+        expect(secondary.style.opacity).toBe('1');
+    });
+
+    it('draws full rings with `placeholder`', () => {
+        const { container } = render(<Gauge placeholder value={30} />);
+        const root = getRoot(container);
+        expect(root.className).not.toContain('animate');
+        expect(root).not.toHaveAttribute('placeholder');
+    });
+
     // ── Arc priority ──
 
     it('keeps offset-factor 0 for the default (primary) priority', () => {
@@ -197,6 +224,11 @@ describe('Gauge', () => {
         expect(secondary.style.getPropertyValue('--stroke-percent')).toBe('45');
     });
 
+    it('shows a value too small for its half of the gap as a dot', () => {
+        const { container } = render(<Gauge arcPriority="equal" value={3} />);
+        expect(getCircles(container).primary.style.opacity).toBe('1');
+    });
+
     // ── Colors ──
 
     it('applies the default red/amber/green threshold scale', () => {
@@ -215,6 +247,24 @@ describe('Gauge', () => {
             'stroke',
             'var(--ds-green-700)',
         );
+    });
+
+    it('turns amber at 33 and green at 66', () => {
+        const at = (value: number) => getCircles(render(<Gauge value={value} />).container).primary;
+        expect(at(32.9)).toHaveAttribute('stroke', 'var(--ds-red-800)');
+        expect(at(33)).toHaveAttribute('stroke', 'var(--ds-amber-700)');
+        expect(at(65.9)).toHaveAttribute('stroke', 'var(--ds-amber-700)');
+        expect(at(66)).toHaveAttribute('stroke', 'var(--ds-green-700)');
+    });
+
+    it('has the color of text below the lowest threshold', () => {
+        const { container } = render(<Gauge colors={{ '10': 'red' }} value={5} />);
+        expect(getCircles(container).primary).toHaveAttribute('stroke', 'var(--oxobz-foreground)');
+    });
+
+    it('finds the highest threshold among fractions too', () => {
+        const { container } = render(<Gauge colors={{ '0': 'red', '50': 'green', '12.5': 'orange' }} value={60} />);
+        expect(getCircles(container).primary).toHaveAttribute('stroke', 'green');
     });
 
     it('defaults the secondary arc to gray-alpha-400', () => {
@@ -316,7 +366,39 @@ describe('Gauge', () => {
         expect(content?.querySelector('p')).toBeNull();
     });
 
+    it('shows the value when the children turn out to be nothing', () => {
+        render(
+            <Gauge showValue value={50}>
+                {false}
+            </Gauge>,
+        );
+        expect(screen.getByText('50')).toBeInTheDocument();
+    });
+
     // ── Indeterminate ──
+
+    it.each([
+        ['tiny', '10'],
+        ['small', '16'],
+        ['medium', '32'],
+        ['large', '64'],
+    ] as const)('has an icon in the middle of a %s indeterminate gauge, also at 0', (size, px) => {
+        const { container } = render(<Gauge indeterminate size={size} value={0} />);
+        const icon = container.querySelector('[data-slot="oxobz-icon"]');
+        expect(icon).toHaveAttribute('width', px);
+        expect(icon).toHaveStyle({ color: 'var(--ds-gray-900)' });
+    });
+
+    it('shows the icon alone, not across the value or the children', () => {
+        const { container } = render(
+            <Gauge indeterminate showValue value={25}>
+                <b>x</b>
+            </Gauge>,
+        );
+        expect(getRoot(container)).toHaveTextContent('');
+        expect(container.querySelector('b')).toBeNull();
+        expect(container.querySelectorAll('[data-slot="oxobz-icon"]')).toHaveLength(1);
+    });
 
     it('adds the indeterminate class and drops aria-valuenow', () => {
         const { container } = render(<Gauge indeterminate value={25} />);
@@ -331,6 +413,7 @@ describe('Gauge', () => {
     it('is determinate by default (no indeterminate class)', () => {
         const { container } = render(<Gauge value={25} />);
         expect(getRoot(container).className).not.toContain('indeterminate');
+        expect(container.querySelector('[data-slot="oxobz-icon"]')).toBeNull();
     });
 
     // ── className / ref / props ──
