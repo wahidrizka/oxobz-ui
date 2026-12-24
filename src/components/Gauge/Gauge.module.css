@@ -88,3 +88,18 @@
 .indeterminate .arc {
     --stroke-percent: 100 !important;
 }
+
+@media (forced-colors: active) {
+    .arcSecondary {
+        stroke: GrayText;
+        stroke-width: 5;
+    }
+
+    .arc {
+        stroke: CanvasText;
+    }
+
+    .indeterminate circle {
+        stroke: GrayText !important;
+    }
+}

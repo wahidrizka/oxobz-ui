@@ -31,7 +31,8 @@
 }
 
 /* ---- Icon cross-fade (current geistcn generation, live SSR 2026-07-21:
-   both layers stay mounted with `transition-all duration-200 ease-in-out`
+   both layers stay mounted with `transition-[opacity,scale] duration-200
+   ease-in-out`
    and toggle `opacity-0 scale-50` / `opacity-100 scale-100`; the old
    classic copy-button-module__8qN89q used 150ms keyframes — replaced). ---- */
 .icon {
@@ -40,7 +41,9 @@
        `block`. Production leans on its own preflight `svg { display: block }`
        to keep the icon off the text baseline, and so does the docs site
        (measured: our icons already compute to `display: block` there). */
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition-property: opacity, scale;
+    transition-duration: 0.2s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .iconShown {

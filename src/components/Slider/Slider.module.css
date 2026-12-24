@@ -125,3 +125,27 @@
     flex-direction: column;
     display: flex;
 }
+
+@media (forced-colors: active) {
+    .track {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .range {
+        background-color: CanvasText;
+    }
+
+    .root[aria-disabled='true'] .range {
+        background-color: GrayText;
+    }
+
+    .thumb {
+        border: 1px solid CanvasText;
+        background-color: Canvas;
+    }
+
+    .root[aria-disabled='true'] .thumb {
+        border-color: GrayText;
+    }
+}

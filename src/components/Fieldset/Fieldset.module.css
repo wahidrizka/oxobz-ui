@@ -200,3 +200,19 @@
     cursor: not-allowed;
     user-select: none;
 }
+
+/* The type is told apart by the border pattern, not by its colour. */
+@media (forced-colors: active) {
+    .fieldset:not(.typeError, .typeWarning) {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .typeError {
+        border-style: dashed;
+    }
+
+    .typeWarning {
+        border-style: dotted;
+    }
+}

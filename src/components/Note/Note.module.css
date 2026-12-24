@@ -313,3 +313,10 @@
     font-weight: 600;
     white-space: nowrap;
 }
+
+@media (forced-colors: active) {
+    .note a:not([data-oxobz-button]):focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
+}

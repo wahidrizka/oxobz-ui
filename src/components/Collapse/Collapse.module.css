@@ -86,8 +86,8 @@
     will-change: height;
     font-size: 16px;
     line-height: 26px;
-    /* July capture: transition-all duration-200 ease-in-out. */
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    /* live: transition-[height] duration-200 ease-in-out */
+    transition: height 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     overflow-y: hidden;
 }
 
@@ -127,3 +127,10 @@
 /* The July capture caps only the inner scroll area at 60vh (see
    .collapseContent > div) with no viewport-height media query — the stale
    `@media (max-height:780px){65vh}` from the old chunk is dropped. */
+
+@media (forced-colors: active) {
+    .button:focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
+}

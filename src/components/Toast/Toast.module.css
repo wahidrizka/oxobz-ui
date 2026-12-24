@@ -303,3 +303,10 @@
 .cancel-warning:first-of-type {
     color: var(--ds-gray-1000) !important;
 }
+
+@media (forced-colors: active) {
+    .toastContainer {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+}

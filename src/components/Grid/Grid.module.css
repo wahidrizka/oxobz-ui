@@ -736,3 +736,19 @@
     90% { opacity: 1; }
     to { opacity: 0; }
 }
+
+@media (forced-colors: active) {
+    .gridSystem,
+    :global(.dark-theme) .gridSystem {
+        --light-dashed-png: none;
+        --dark-dashed-png: none;
+    }
+
+    .systemDashed::before {
+        border-style: dashed;
+    }
+
+    .systemDashed [data-grid] {
+        border-bottom-style: dashed;
+    }
+}

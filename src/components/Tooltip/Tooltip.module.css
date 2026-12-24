@@ -289,3 +289,14 @@
         pointer-events: all;
     }
 }
+
+@media (forced-colors: active) {
+    .tooltip {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .arrowPath {
+        fill: CanvasText;
+    }
+}

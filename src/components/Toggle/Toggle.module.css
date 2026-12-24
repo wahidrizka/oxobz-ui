@@ -192,3 +192,28 @@
 :global(.dark-theme) .thumbIcon {
     color: var(--thumb-fg-color-override, var(--ds-background-100));
 }
+
+@media (forced-colors: active) {
+    .track {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+
+    .input:disabled + .track {
+        outline-color: GrayText;
+    }
+
+    .input:focus-visible + .track {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
+
+    .thumb {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
+
+    .thumb.disabled {
+        outline-color: GrayText;
+    }
+}

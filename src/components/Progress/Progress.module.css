@@ -132,3 +132,32 @@
     height: 100%;
     background: var(--ds-background-100);
 }
+
+@media (forced-colors: active) {
+    .progress {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+        appearance: none;
+        background-color: Canvas;
+    }
+
+    .progress::-webkit-progress-bar {
+        background-color: Canvas !important;
+    }
+
+    .progress::-webkit-progress-value {
+        background-color: CanvasText !important;
+    }
+
+    .progress::-moz-progress-bar {
+        background-color: CanvasText !important;
+    }
+
+    .stopTickLine {
+        background-color: CanvasText;
+    }
+
+    .stopTickLineBg {
+        background-color: Canvas;
+    }
+}

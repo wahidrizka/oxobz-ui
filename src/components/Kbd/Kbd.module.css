@@ -80,3 +80,10 @@
     font-size: 0.75rem;
     line-height: 1.7em;
 }
+
+@media (forced-colors: active) {
+    .kbd {
+        outline: 1px solid CanvasText;
+        outline-offset: 0;
+    }
+}

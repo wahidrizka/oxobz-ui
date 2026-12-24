@@ -179,3 +179,19 @@
     font-weight: 400;
     color: var(--ds-gray-900);
 }
+
+@media (forced-colors: active) {
+    /* These two halves have a real border, so only focus draws an outline. */
+    .wrapper .primary:not([data-focus]),
+    .wrapper .toggle:not([data-focus]) {
+        outline: none;
+    }
+
+    .toggle::before {
+        background: ButtonText !important;
+    }
+
+    .toggle[disabled]::before {
+        opacity: 1;
+    }
+}
