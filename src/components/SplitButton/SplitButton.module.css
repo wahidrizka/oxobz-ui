@@ -1,190 +1,122 @@
 /**
- * SplitButton — CSS Module
- *
- * Sources:
- * - Closed state: _nextstatic/component-inspect-element/split-button.html
- *   (geistcn Tailwind snapshot; literal utility classes translated to
- *   concrete CSS).
- * - Open dropdown: _nextstatic/component-inspect-element/split-button-open.html
- *   (15 open-menu snapshots — every alignment / size / variant / icon
- *   pattern checked, not just the first one).
- * - Popover tokens (--ds-popover-padding / -row-padding / -row-height /
- *   -row-radius): _nextstatic/chunks/20v_289ahbeyd.css and
- *   _nextstatic/chunks/3qv8jvk0udmxc.css (geistcn Tailwind v4 utilities —
- *   both chunks agree). Added to oxobz-ui/src/tokens/spacing.css.
- * - Opening and fading out: in Menu.module.css, the same on both pages.
- *
- * The two buttons and the popover already get their variant / size / hover /
- * focus / motion styling from Button.module.css and Menu.module.css — this
- * module adds only the "joined pair" seam chrome specific to SplitButton,
- * plus the pieces of the OPEN menu that are genuinely split-button-specific:
- * the horizontal re-alignment offset and the item's two-line layout.
- *
- * Verified per-instance in the snapshot (default vs secondary variant, every
- * size, the icon-only example, and the icon-label example all agree):
- *   - both buttons get `box-shadow: none` + `border: 1px solid var(--ds-gray-400)`
- *     regardless of variant (overriding Button's own secondary box-shadow-border).
- *   - primary: rounded-r-none, border-right: 0.
- *   - toggle: rounded-l-none, border-left: 0, plus a 1px divider pseudo-element.
- *   - divider color is a real production quirk, reproduced as-is:
- *     the `default` variant paints the seam with a static color
- *     (`#404040` light / `#cdcdcd` dark) — the `--divider-color` custom
- *     property is declared on the wrapper but left UNUSED for this variant —
- *     while the `secondary` variant actually consumes it, resolving to
- *     `var(--ds-gray-300)`.
- *
- * Open menu (split-button-open.html, all 15 instances):
- *   - Popover panel padding is corrected from Menu's built-in 8px fallback
- *     to the real, now-resolved `--ds-popover-padding` token (6px) — Menu
- *     itself could not resolve this token from the older chunk set it was
- *     built against (see Menu.module.css's header) and used 8px as a
- *     documented stand-in; the newer geistcn chunks resolve it exactly.
- *   - `bottom-start` (default) gets a corrective `translate` shift — see the
- *     `--split-button-menu-offset` explanation in SplitButton.tsx. Gated at
- *     `md:` (601px and up in Geist). Below that, the popover becomes a
- *     full-width bottom sheet — already handled generically by Menu's own
- *     `@media (max-width: 600px)` rule (every Menu instance, SplitButton's
- *     included), so it is intentionally not duplicated here.
- *   - `bottom-end` needs no correction and gets no offset class at all,
- *     matching production exactly (see SplitButton.tsx).
- *   - Each row is a title/description stack (`flex flex-col gap-y-1`)
- *     containing a title row (`flex items-center gap-x-2`: optional icon +
- *     title, as siblings) and the description below it. The `<li>` itself
- *     renders with a production inline-style override
- *     (`height: fit-content; padding: 8px;`) that takes precedence over the
- *     default `--ds-popover-row-*` tokens for this two-line layout —
- *     reproduced as literals in `.menuItem` to match exactly. Icon sizing is
- *     the shared Menu default (18px via `--oxobz-icon-size`, confirmed by
- *     `--geist-icon-size: 18px` in every captured instance) — no per-item
- *     override.
+ * SplitButton. Rules read off module 687382 of Geist's live bundle (24 Dec 2026),
+ * each with the utilities production writes beside it.
  */
 
-/* ---- Wrapper (joins the two buttons; --divider-color is consumed only by
-   the secondary-variant seam, see .toggleSecondary below) ---- */
-.wrapper {
-    display: flex !important;
+/* relative flex */
+.split {
     position: relative;
+    display: flex;
 }
 
-/* ---- Shared seam chrome ---- */
+/* !border-gray-400 relative z-[1] !border-1 !shadow-none */
 .primary,
 .toggle {
     position: relative;
     z-index: 1;
     border: 1px solid var(--ds-gray-400) !important;
-}
-
-/* Not the focus ring, which is a shadow as well. */
-.primary:not([data-focus]),
-.toggle:not([data-focus]) {
     box-shadow: none !important;
 }
 
-.primary:focus-visible,
-.toggle:focus-visible {
+/* data-[focus]:z-[2] data-[focus]:!shadow-[var(--ds-focus-ring)] */
+.primary[data-focus],
+.toggle[data-focus] {
     z-index: 2;
+    box-shadow: var(--ds-focus-ring) !important;
 }
 
-/* ---- Primary: seam on the right ---- */
+/* !rounded-r-none !border-r-0 */
 .primary {
+    border-right-width: 0 !important;
     border-top-right-radius: 0 !important;
     border-bottom-right-radius: 0 !important;
-    border-right: 0 !important;
 }
 
-/* ---- Toggle: seam on the left, plus the divider hairline ---- */
+/* !rounded-l-none !border-l-0 */
 .toggle {
+    border-left-width: 0 !important;
     border-top-left-radius: 0 !important;
     border-bottom-left-radius: 0 !important;
-    border-left: 0 !important;
 }
 
+/* [&>span]:px-0.5!, for the small size */
+.small > span {
+    padding-inline: 0.125rem !important;
+}
+
+/* before:top-0 before:absolute before:left-[-1px] before:h-full before:w-[1px] */
 .toggle::before {
     content: '';
     position: absolute;
     top: 0;
     left: -1px;
-    height: 100%;
     width: 1px;
-    background: #404040;
+    height: 100%;
+    background-color: #404040;
 }
 
 :global(.dark-theme) .toggle::before {
-    background: #cdcdcd;
+    background-color: #cdcdcd;
 }
 
-.toggle[disabled]::before {
+.secondary::before,
+:global(.dark-theme) .secondary::before {
+    background-color: var(--divider-color);
+}
+
+.toggle:disabled::before {
     opacity: 0.1;
 }
 
-/* Secondary variant: the divider is the themed gray-300 token instead of the
-   static default-variant color above. */
-.toggleSecondary::before,
-:global(.dark-theme) .toggleSecondary::before {
-    background: var(--ds-gray-300);
-}
-
-/* ---- Dropdown panel (split-button-open.html — every instance) ---- */
 .menu {
-    padding: var(--ds-popover-padding);
+    z-index: 10;
 }
 
-/* `bottom-start` re-alignment: shift the menu left by the primary button's
-   measured width (--split-button-menu-offset, set in SplitButton.tsx) so it
-   visually spans the whole joined pair instead of just the narrow toggle
-   trigger. Matches production's `md:` gate exactly (omitted below it — see
-   Menu.module.css's own mobile bottom-sheet handling). */
+/* md:translate-x-[var(--split-button-menu-offset)]: from the edge of the toggle to that of the whole button */
 @media (min-width: 601px) {
-    .menuOffsetStart {
+    .alignStart {
         translate: var(--split-button-menu-offset) 0;
     }
 }
 
-/* ---- Dropdown item (split-button-open.html — every instance agrees) ---- */
-.menuItem {
-    height: fit-content;
-    padding: 8px;
-}
+/* ---- Item ---- */
 
-/* Title/description stack (`flex flex-col gap-y-1`, gap-y-1 = 4px). */
-.itemContent {
+/* gap-y-1 flex flex-col */
+.item {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    row-gap: 0.25rem;
 }
 
-/* Icon + title row (`flex items-center gap-x-2`, gap-x-2 = 8px). */
-.itemTitleRow {
+/* gap-x-2 flex items-center */
+.row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    column-gap: 0.5rem;
 }
 
-.itemTitle {
+.title {
     font-size: 14px;
     line-height: 20px;
     font-weight: 500;
 }
 
-.itemDescription {
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 400;
+.description {
     color: var(--ds-gray-900);
 }
 
 @media (forced-colors: active) {
     /* These two halves have a real border, so only focus draws an outline. */
-    .wrapper .primary:not([data-focus]),
-    .wrapper .toggle:not([data-focus]) {
-        outline: none;
+    .primary:not([data-focus]),
+    .toggle:not([data-focus]) {
+        outline-style: none !important;
     }
 
     .toggle::before {
-        background: ButtonText !important;
+        background-color: ButtonText !important;
     }
 
-    .toggle[disabled]::before {
+    .toggle:disabled::before {
         opacity: 1;
     }
 }

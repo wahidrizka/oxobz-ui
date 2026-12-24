@@ -1,315 +1,173 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
-import { createRef } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createRef, type ComponentProps } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ButtonLink } from '../Button';
 import { SplitButton, SplitButtonMenuItem } from './SplitButton';
 
-/** A default, fully-populated SplitButton used across several tests. */
-function renderSplitButton(
-    props: {
-        onSave?: () => void;
-        onRedeploy?: () => void;
-        variant?: 'default' | 'secondary';
-        size?: 'small' | 'medium' | 'large';
-        disabled?: boolean;
-        menuAlignment?: 'bottom-start' | 'bottom-end';
-        className?: string;
-    } = {},
-) {
-    return render(
+function renderSplitButton(props: Partial<ComponentProps<typeof SplitButton>> = {}) {
+    const onRedeploy = vi.fn();
+    const result = render(
         <SplitButton
-            buttonProps={{
-                onClick: props.onSave,
-                variant: props.variant,
-                size: props.size,
-                disabled: props.disabled,
-            }}
-            className={props.className}
-            menuAlignment={props.menuAlignment}
             menuButtonLabel="Select save method"
             menuItems={
                 <>
-                    <SplitButtonMenuItem
-                        description="Save changes"
-                        menuItemProps={{ onClick: props.onSave }}
-                        title="Save"
-                    />
+                    <SplitButtonMenuItem description="Save changes" title="Save" />
                     <SplitButtonMenuItem
                         description="Save changes and create a new production deployment"
-                        menuItemProps={{ onClick: props.onRedeploy }}
+                        menuItemProps={{ onClick: onRedeploy }}
                         title="Save + Redeploy"
                     />
                 </>
             }
-            menuProps={{ width: 264 }}
+            {...props}
         >
             Save
         </SplitButton>,
     );
+    return { ...result, onRedeploy };
 }
 
-/** Opens the dropdown via the toggle trigger. */
-function openMenu(label: string | RegExp = 'Select save method') {
-    fireEvent.click(screen.getByRole('button', { name: label }));
-}
+const toggle = () => screen.getByRole('button', { name: 'Select save method' });
+const primary = () => screen.getByRole('button', { name: 'Save' });
+const openMenu = () => fireEvent.click(toggle());
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
 
 describe('SplitButton', () => {
-    // ── Rendering ──
-
-    it('renders a root wrapper with data-oxobz-split-button and data-version="v1"', () => {
+    it('puts a button and the toggle of a menu next to each other', () => {
         const { container } = renderSplitButton();
-        const root = container.querySelector('[data-oxobz-split-button]');
-        expect(root).toBeInTheDocument();
-        expect(root?.tagName).toBe('DIV');
-        expect(root).toHaveAttribute('data-version', 'v1');
-    });
-
-    it('renders the primary button with its label', () => {
-        renderSplitButton();
-        expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
-    });
-
-    it('renders the dropdown toggle with the menuButtonLabel as its aria-label', () => {
-        renderSplitButton();
-        const toggle = screen.getByRole('button', { name: 'Select save method' });
-        expect(toggle).toBeInTheDocument();
-        expect(toggle).toHaveAttribute('aria-haspopup', 'true');
-        expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    });
-
-    // ── Primary button interaction ──
-
-    it('calls buttonProps.onClick when the primary button is clicked', () => {
-        const onSave = vi.fn();
-        renderSplitButton({ onSave });
-        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-        expect(onSave).toHaveBeenCalledTimes(1);
-    });
-
-    // ── Dropdown open / close ──
-
-    it('is closed by default (no menu in the document)', () => {
-        renderSplitButton();
+        expect(container.firstElementChild?.children).toHaveLength(2);
+        expect(primary().className).toContain('primary');
+        expect(toggle().className).toContain('toggle');
+        expect(toggle()).toHaveAttribute('aria-haspopup', 'true');
+        expect(toggle()).toHaveAttribute('aria-expanded', 'false');
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
 
-    it('opens the dropdown on toggle click and renders the menu items', () => {
-        renderSplitButton();
-        openMenu();
-        expect(screen.getByRole('menu')).toBeInTheDocument();
-        expect(screen.getByText('Save + Redeploy')).toBeInTheDocument();
-        expect(screen.getByText('Save changes and create a new production deployment')).toBeInTheDocument();
+    it('calls the onClick of the main button', () => {
+        const onClick = vi.fn();
+        renderSplitButton({ buttonProps: { onClick } });
+        fireEvent.click(primary());
+        expect(onClick).toHaveBeenCalledOnce();
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
 
-    it('sets aria-expanded / data-is-open and wires aria-controls to the menu id when open', () => {
-        renderSplitButton();
-        const toggle = screen.getByRole('button', { name: 'Select save method' });
+    it('opens the menu with the toggle, and ties the two together', () => {
+        renderSplitButton({ menuProps: { width: 264, className: 'mine' } });
         openMenu();
         const menu = screen.getByRole('menu');
-        expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        expect(toggle).toHaveAttribute('data-is-open', 'true');
-        expect(toggle.getAttribute('aria-controls')).toBe(menu.id);
-        expect(menu.getAttribute('aria-labelledby')).toBe(toggle.id);
+        expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+        expect(toggle().getAttribute('aria-controls')).toBe(menu.id);
+        expect(menu.getAttribute('aria-labelledby')).toBe(toggle().id);
+        expect(menu).toHaveStyle({ width: '264px' });
+        expect(menu.className).toContain('mine');
+        expect(screen.getAllByRole('menuitem')).toHaveLength(2);
     });
 
-    it('closes the dropdown on Escape and returns focus to the toggle', async () => {
-        renderSplitButton();
-        const toggle = screen.getByRole('button', { name: 'Select save method' });
-        openMenu();
-        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-        await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-        expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    });
-
-    it('closes the dropdown after activating a menu item and calls its onClick', () => {
-        const onRedeploy = vi.fn();
-        renderSplitButton({ onRedeploy });
+    it('closes after an item was used', async () => {
+        const { onRedeploy } = renderSplitButton();
         openMenu();
         fireEvent.click(screen.getByText('Save + Redeploy'));
-        expect(onRedeploy).toHaveBeenCalledTimes(1);
-        // The composed Menu defers its unmount to play the exit fade — see
-        // Menu.test.tsx's "Exit animation" tests for the full lifecycle.
-        expect(screen.getByRole('menu')).toHaveAttribute('data-state', 'closed');
-    });
-
-    it('defers the dropdown unmount on close, inherited from the composed Menu', async () => {
-        renderSplitButton();
-        openMenu();
-        expect(screen.getByRole('menu')).toHaveAttribute('data-state', 'open');
-        openMenu();
-        expect(screen.getByRole('menu')).toHaveAttribute('data-state', 'closed');
+        expect(onRedeploy).toHaveBeenCalledOnce();
+        expect(toggle()).toHaveAttribute('aria-expanded', 'false');
         await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     });
 
-    it('does not activate or close on a disabled menu item', () => {
-        const onRedeploy = vi.fn();
-        render(
-            <SplitButton
-                menuButtonLabel="Select save method"
-                menuItems={
-                    <SplitButtonMenuItem
-                        description="Save changes and create a new production deployment"
-                        menuItemProps={{ disabled: true, onClick: onRedeploy }}
-                        title="Save + Redeploy"
-                    />
-                }
-            >
+    it('closes on Escape and gives the focus back to the toggle', async () => {
+        renderSplitButton();
+        openMenu();
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+        await waitFor(() => expect(toggle()).toHaveFocus());
+        expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    // ── Look ──
+
+    it('gives both buttons the size and the variant', () => {
+        renderSplitButton({ buttonProps: { size: 'large', variant: 'secondary' } });
+        for (const button of [primary(), toggle()]) {
+            expect(button.className).toContain('large');
+            expect(button.className).toContain('secondary');
+        }
+    });
+
+    it('colors the line between the buttons after the variant', () => {
+        const { container, rerender } = render(<SplitButton menuButtonLabel="More">Save</SplitButton>);
+        const root = container.firstElementChild as HTMLElement;
+        expect(root.style.getPropertyValue('--divider-color')).toBe('var(--ds-gray-alpha-900)');
+        rerender(
+            <SplitButton buttonProps={{ variant: 'secondary' }} menuButtonLabel="More">
                 Save
             </SplitButton>,
         );
+        expect(root.style.getPropertyValue('--divider-color')).toBe('var(--ds-gray-300)');
+    });
+
+    it('disables both buttons, with disabled or through buttonProps', () => {
+        const { unmount } = renderSplitButton({ disabled: true });
+        expect(primary()).toBeDisabled();
+        expect(toggle()).toBeDisabled();
+        unmount();
+        renderSplitButton({ buttonProps: { disabled: true } });
+        expect(primary()).toBeDisabled();
+        expect(toggle()).toBeDisabled();
+    });
+
+    // ── Main button as a link ──
+
+    it('turns the main button into a link with ButtonLink', () => {
+        renderSplitButton({ Component: ButtonLink, buttonProps: { href: '/new', tab: true } });
+        const link = screen.getByRole('link', { name: 'Save' });
+        expect(link).toHaveAttribute('href', '/new');
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link.className).toContain('primary');
         openMenu();
-        const item = screen.getByRole('menuitem');
-        expect(item).toHaveAttribute('aria-disabled', 'true');
-        fireEvent.click(item);
-        expect(onRedeploy).not.toHaveBeenCalled();
         expect(screen.getByRole('menu')).toBeInTheDocument();
     });
 
-    // ── Variant / size / disabled propagation ──
+    // ── The place of the menu ──
 
-    it.each(['default', 'secondary'] as const)('applies the %s variant to both buttons', (variant) => {
-        const { container } = renderSplitButton({ variant });
-        const buttons = container.querySelectorAll('button');
-        expect(buttons).toHaveLength(2);
-        buttons.forEach((button) => {
-            if (variant === 'secondary') {
-                expect(button.className).toContain('secondary');
-            }
-        });
-    });
-
-    it.each(['small', 'medium', 'large'] as const)('applies the %s size to both buttons', (size) => {
-        const { container } = renderSplitButton({ size });
-        const buttons = container.querySelectorAll('button');
-        expect(buttons).toHaveLength(2);
-        if (size !== 'medium') {
-            buttons.forEach((button) => expect(button.className).toContain(size));
-        }
-    });
-
-    it('disables both the primary and toggle buttons', () => {
-        renderSplitButton({ disabled: true });
-        expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
-        expect(screen.getByRole('button', { name: 'Select save method' })).toBeDisabled();
-    });
-
-    // ── menuAlignment ──
-
-    it('defaults menuAlignment to bottom-start', () => {
-        renderSplitButton();
-        openMenu();
-        const popover = screen.getByRole('menu').parentElement;
-        expect(popover).toHaveAttribute('data-popper-placement', 'bottom-start');
-    });
-
-    it('forwards a custom menuAlignment', () => {
-        renderSplitButton({ menuAlignment: 'bottom-end' });
-        openMenu();
-        const popover = screen.getByRole('menu').parentElement;
-        expect(popover).toHaveAttribute('data-popper-placement', 'bottom-end');
-    });
-
-    it('applies the menu offset class and custom property for bottom-start (default)', () => {
+    it('moves the menu back by the width of the main button', () => {
+        vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 72, 36));
         renderSplitButton();
         openMenu();
         const menu = screen.getByRole('menu');
-        expect(menu.className).toContain('menuOffsetStart');
-        // jsdom never lays elements out, so the measured primary-button width
-        // is always 0 — this locks in the *mechanism* (the CSS variable is
-        // wired from the measured width), not a real pixel value.
-        expect(menu.style.getPropertyValue('--split-button-menu-offset')).toBe('0px');
+        expect(menu.className).toContain('alignStart');
+        expect(menu.style.getPropertyValue('--split-button-menu-offset')).toBe('-72px');
+        expect(menu.parentElement?.getAttribute('data-popper-placement')).toMatch(/-start$/);
     });
 
-    it('omits the menu offset class for bottom-end', () => {
+    it('renders where there is no ResizeObserver, as in a test of the page', () => {
+        vi.stubGlobal('ResizeObserver', undefined);
+        renderSplitButton();
+        expect(primary()).toBeInTheDocument();
+        vi.unstubAllGlobals();
+    });
+
+    it('lines the menu up with the toggle for bottom-end', () => {
         renderSplitButton({ menuAlignment: 'bottom-end' });
         openMenu();
         const menu = screen.getByRole('menu');
-        expect(menu.className).not.toContain('menuOffsetStart');
+        expect(menu.className).not.toContain('alignStart');
+        expect(menu.style.getPropertyValue('--split-button-menu-offset')).toBe('0');
+        expect(menu.parentElement?.getAttribute('data-popper-placement')).toMatch(/-end$/);
     });
 
-    // ── Dropdown anchoring ──
-    // The popover renders in a portal on document.body (Menu.tsx), decoupled
-    // from the DOM tree, so "anchored to the wrapper" is proven two ways:
-    // (1) the root wrapper itself carries the position:relative anchor class
-    // MenuContainer defines, and (2) the popover's computed top/left actually
-    // land against the toggle trigger's rect for both alignments — this is
-    // also a regression test for the Menu positioning bug (see Menu.test.tsx)
-    // where the popover could get stuck pinned to the viewport's top-left
-    // corner on first open.
+    // ── className / ref ──
 
-    it('renders the root wrapper carrying the Menu position:relative anchor class', () => {
-        const { container } = renderSplitButton();
-        const root = container.querySelector('[data-oxobz-split-button]');
-        // MenuContainer's own `.container` class (position: relative) and
-        // SplitButton's `.wrapper` class (position: relative; display: flex)
-        // are both applied to the same root element — it is the anchor.
-        expect(root?.className).toContain('container');
-        expect(root?.className).toContain('wrapper');
-    });
-
-    describe('popover coordinates', () => {
-        const TOGGLE_RECT = { top: 100, left: 300, right: 340, bottom: 140, width: 40, height: 40 };
-        const MENU_RECT = { top: 0, left: 0, right: 264, bottom: 200, width: 264, height: 200 };
-
-        function mockRects() {
-            return vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-                this: Element,
-            ) {
-                const base = this.tagName === 'UL' ? MENU_RECT : TOGGLE_RECT;
-                return { ...base, x: base.left, y: base.top, toJSON: () => base } as DOMRect;
-            });
-        }
-
-        it('anchors the popover to the toggle trigger for bottom-start (align start)', () => {
-            const spy = mockRects();
-            try {
-                renderSplitButton();
-                openMenu();
-                const wrapper = screen.getByRole('menu').parentElement as HTMLElement;
-                expect(wrapper.style.left).toBe(`${TOGGLE_RECT.left}px`);
-                // trigger.bottom + the 8px popover gap.
-                expect(wrapper.style.top).toBe(`${TOGGLE_RECT.bottom + 8}px`);
-            } finally {
-                spy.mockRestore();
-            }
-        });
-
-        it('anchors the popover to the toggle trigger for bottom-end (align end)', () => {
-            const spy = mockRects();
-            try {
-                renderSplitButton({ menuAlignment: 'bottom-end' });
-                openMenu();
-                const wrapper = screen.getByRole('menu').parentElement as HTMLElement;
-                expect(wrapper.style.left).toBe(`${TOGGLE_RECT.right - MENU_RECT.width}px`);
-                expect(wrapper.style.top).toBe(`${TOGGLE_RECT.bottom + 8}px`);
-            } finally {
-                spy.mockRestore();
-            }
-        });
-    });
-
-    // ── Custom className ──
-
-    it('appends a custom className after the module class', () => {
-        const { container } = renderSplitButton({ className: 'custom-split' });
-        const root = container.querySelector('[data-oxobz-split-button]');
-        expect(root?.className).toContain('custom-split');
-        expect(root?.className.endsWith('custom-split')).toBe(true);
-    });
-
-    // ── Ref forwarding ──
-
-    it('forwards ref to the root wrapper', () => {
+    it('takes a className, a style and a ref', () => {
         const ref = createRef<HTMLDivElement>();
-        render(
-            <SplitButton ref={ref} menuButtonLabel="Select save method">
+        const { container } = render(
+            <SplitButton ref={ref} className="mine" menuButtonLabel="More" style={{ margin: 4 }}>
                 Save
             </SplitButton>,
         );
-        expect(ref.current).toBeInstanceOf(HTMLDivElement);
-        expect(ref.current).toHaveAttribute('data-oxobz-split-button');
+        expect(ref.current).toBe(container.firstElementChild);
+        expect(ref.current?.className).toMatch(/ mine$/);
+        expect(ref.current).toHaveStyle({ margin: '4px' });
     });
-
-    // ── displayName ──
 
     it('has the correct displayName', () => {
         expect(SplitButton.displayName).toBe('SplitButton');
@@ -317,63 +175,47 @@ describe('SplitButton', () => {
 });
 
 describe('SplitButtonMenuItem', () => {
-    it('renders the title and description text', () => {
-        render(
-            <SplitButton
-                menuButtonLabel="Select save method"
-                menuItems={<SplitButtonMenuItem description="Save changes" title="Save" />}
-            >
-                Save
-            </SplitButton>,
-        );
-        fireEvent.click(screen.getByRole('button', { name: 'Select save method' }));
+    it('shows an icon, a title and a line that explains it', () => {
+        renderSplitButton({
+            menuItems: (
+                <SplitButtonMenuItem
+                    description="Save changes"
+                    descriptionClassName="mine"
+                    icon={<svg data-testid="icon" />}
+                    title="Save"
+                />
+            ),
+        });
+        openMenu();
         const item = screen.getByRole('menuitem');
-        expect(item).toHaveTextContent('Save');
-        expect(screen.getByText('Save changes')).toBeInTheDocument();
+        expect(item).toHaveStyle({ height: 'fit-content', padding: '8px' });
+        expect(screen.getByTestId('icon').parentElement).toHaveTextContent(/^Save$/);
+        expect(screen.getByText('Save changes').className).toContain('mine');
     });
 
-    it('renders without a description when omitted', () => {
-        render(
-            <SplitButton menuButtonLabel="Select save method" menuItems={<SplitButtonMenuItem title="Save" />}>
-                Save
-            </SplitButton>,
-        );
-        fireEvent.click(screen.getByRole('button', { name: 'Select save method' }));
-        const item = screen.getByRole('menuitem');
-        expect(item.querySelectorAll('span').length).toBeGreaterThan(0);
-        expect(item.textContent).toBe('Save');
+    it('leaves out the line without a description', () => {
+        renderSplitButton({ menuItems: <SplitButtonMenuItem title="Save" /> });
+        openMenu();
+        expect(screen.getByRole('menuitem').textContent).toBe('Save');
+        expect(screen.getByRole('menuitem').querySelector('.description')).toBeNull();
     });
 
-    it('renders an optional icon inline with the title row (not as a leading block)', () => {
-        render(
-            <SplitButton
-                menuButtonLabel="Select save method"
-                menuItems={<SplitButtonMenuItem icon={<svg data-testid="item-icon" />} title="Save" />}
-            >
-                Save
-            </SplitButton>,
-        );
-        fireEvent.click(screen.getByRole('button', { name: 'Select save method' }));
-        const icon = screen.getByTestId('item-icon');
-        const item = screen.getByRole('menuitem');
-        expect(item).toContainElement(icon);
-        // The icon's row-level parent must also hold the title text directly
-        // (icon + title are siblings in the title row), per split-button-open.html.
-        expect(icon.parentElement).toHaveTextContent('Save');
+    it('does nothing while it is disabled', () => {
+        const onClick = vi.fn();
+        renderSplitButton({
+            menuItems: <SplitButtonMenuItem menuItemProps={{ disabled: true, onClick }} title="Save" />,
+        });
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem'));
+        expect(onClick).not.toHaveBeenCalled();
+        expect(toggle()).toHaveAttribute('aria-expanded', 'true');
     });
 
     it('forwards ref to the underlying menu item', () => {
         const ref = createRef<HTMLLIElement>();
-        render(
-            <SplitButton
-                menuButtonLabel="Select save method"
-                menuItems={<SplitButtonMenuItem ref={ref} title="Save" />}
-            >
-                Save
-            </SplitButton>,
-        );
-        fireEvent.click(screen.getByRole('button', { name: 'Select save method' }));
-        expect(ref.current).toBeInstanceOf(HTMLLIElement);
+        renderSplitButton({ menuItems: <SplitButtonMenuItem ref={ref} title="Save" /> });
+        openMenu();
+        expect(ref.current).toBe(screen.getByRole('menuitem'));
     });
 
     it('has the correct displayName', () => {
