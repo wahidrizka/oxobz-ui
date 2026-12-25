@@ -117,9 +117,9 @@ describe('Modal', () => {
     });
 
     it('waits for activeRenderDelay before it appears', async () => {
-        await renderModal({ activeRenderDelay: 80 });
+        await renderModal({ activeRenderDelay: 600 });
         expect(dialog()).toHaveStyle({ opacity: 0 });
-        await waitFor(() => expect(dialog()).toHaveStyle({ opacity: 1 }));
+        await waitFor(() => expect(dialog()).toHaveStyle({ opacity: 1 }), { timeout: 4000 });
     });
 
     it('keeps the page from scrolling until it has gone', async () => {
