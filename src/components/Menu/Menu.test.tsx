@@ -635,7 +635,8 @@ describe('Menu', () => {
             vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(150);
             vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1000);
             vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(600);
-            vi.stubGlobal('visualViewport', { offsetLeft: 0, offsetTop: 0, width: 1000, height: 600 });
+            const view = { offsetLeft: 0, offsetTop: 0, width: 1000, height: 600 };
+            vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), view));
         });
 
         it('hangs 10px below the start of the trigger', () => {
@@ -670,12 +671,34 @@ describe('Menu', () => {
             expect(place(300, 250, position)).toEqual([position, transform]);
         });
 
-        it('follows the trigger while the page scrolls', () => {
+        it('hangs from its trigger in an element with a transform as well', () => {
+            const box = document.body.appendChild(document.createElement('div'));
+            box.style.cssText = 'position: static; transform: translate(100px, 50px)';
+            vi.spyOn(box, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 800, 500));
+            // jsdom knows no offsetParent.
+            vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(box);
+            vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect').mockReturnValue(
+                new DOMRect(300, 200, 100, 40),
+            );
+            render(
+                <MenuContainer>
+                    <MenuButton>Actions</MenuButton>
+                    <Menu containerRef={{ current: box }}>
+                        <MenuItem>One</MenuItem>
+                    </Menu>
+                </MenuContainer>,
+            );
+            click();
+            expect(popper().style.transform).toBe('translate(200px, 200px)');
+            box.remove();
+        });
+
+        it('follows the trigger while the page scrolls', async () => {
             place(300, 200);
             vi.spyOn(HTMLButtonElement.prototype, 'getBoundingClientRect').mockReturnValue(
                 new DOMRect(300, -80, 100, 40),
             );
-            fireEvent.scroll(window);
+            await act(async () => fireEvent.scroll(window));
             expect(popper().style.transform).toBe('translate(300px, -30px)');
             expect(popper()).toHaveAttribute('data-popper-reference-hidden', 'true');
         });

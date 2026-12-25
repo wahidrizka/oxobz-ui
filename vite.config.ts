@@ -139,6 +139,7 @@ export default defineConfig({
                 'chrono-node',
                 'luxon',
                 'match-sorter',
+                '@popperjs/core',
             ],
             output: {
                 preserveModules: true,
