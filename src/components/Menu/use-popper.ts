@@ -1,4 +1,4 @@
-import { createPopper, detectOverflow, type Modifier, type Placement } from '@popperjs/core';
+import { createPopper, detectOverflow, type Modifier } from '@popperjs/core';
 import { useState, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { useLayoutEffect } from '../../utils/use-layout-effect';
@@ -8,12 +8,14 @@ import { useLayoutEffect } from '../../utils/use-layout-effect';
  * whose package asks for React 18 at most. This does the same with Popper, and one thing more.
  */
 
+type Side = 'top' | 'bottom' | 'left' | 'right';
+
 /** The side of the trigger the menu opens on, and the edge of the trigger it lines up with. */
-export type MenuPosition = Exclude<Placement, `auto${string}`>;
+export type MenuPosition = Side | `${Side}-${'start' | 'end'}`;
 
 interface Spot {
     /** Where the menu ended up, for `data-popper-placement`. */
-    placement?: Placement;
+    placement?: string;
     style: CSSProperties;
     /** The trigger has been scrolled out of sight. */
     isTriggerHidden: boolean;
