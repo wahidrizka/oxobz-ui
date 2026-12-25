@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createRef } from 'react';
+import { renderToString } from 'react-dom/server';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { ThemeProvider } from '../../ThemeProvider';
 import { DisabledContext } from '../../utils/disabled-context';
@@ -109,6 +110,26 @@ describe('ThemeSwitcher', () => {
     it('checks "system" when the provider defaultTheme is system', () => {
         renderSwitcher({}, 'system');
         expect(screen.getByRole('radio', { name: 'system' })).toBeChecked();
+    });
+
+    it.each([
+        ['the default', null, 'system'],
+        ['what was chosen before', 'light', 'light'],
+    ])('checks %s on a page from a server, which Geist does not', (_, stored, name) => {
+        if (stored) localStorage.setItem('oxobz-ui-theme', stored);
+        const page = (
+            <ThemeProvider>
+                <ThemeSwitcher />
+            </ThemeProvider>
+        );
+        const container = document.body.appendChild(document.createElement('div'));
+        vi.stubGlobal('window', undefined);
+        container.innerHTML = renderToString(page);
+        vi.unstubAllGlobals();
+        mockMatchMedia(false);
+        expect(container.querySelector(':checked')).toBeNull();
+        render(page, { container, hydrate: true });
+        expect(screen.getByRole('radio', { name })).toBeChecked();
     });
 
     // ── Interaction (writes to ThemeProvider) ──

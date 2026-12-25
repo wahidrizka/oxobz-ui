@@ -11,6 +11,7 @@ import {
 } from '@oxobz/icons';
 import { cn } from '../../utils/cn';
 import { useDisabled } from '../../utils/disabled-context';
+import { useHydrating } from '../../utils/use-hydrating';
 import { useTheme, type Theme } from '../../ThemeProvider';
 import styles from './ThemeSwitcher.module.css';
 
@@ -39,7 +40,10 @@ const OPTIONS: ReadonlyArray<{ value: Theme; Icon: typeof Sun; SmallIcon: typeof
  */
 const ThemeSwitcher = forwardRef<HTMLFieldSetElement, ThemeSwitcherProps>(
     ({ small, disabled: disabledProp, onThemeSwitch, className, ...rest }, ref) => {
-        const { theme, setTheme, forcedTheme } = useTheme();
+        const { theme: chosen, setTheme, forcedTheme } = useTheme();
+        // A server does not know the choice, and React leaves the radios of its page as they are: on Geist
+        // none is checked then. So the first render has none either, and the next one checks it.
+        const theme = useHydrating() ? undefined : chosen;
         const id = useId();
         // On Geist a disabled Fieldset leaves it on.
         const disabled = useDisabled() || disabledProp || Boolean(forcedTheme);
