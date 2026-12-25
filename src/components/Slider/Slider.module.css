@@ -20,12 +20,19 @@
     direction: ltr;
 }
 
+/* On Geist it gives way to the track: 11px are left of it at 375px, and the number is out of sight. */
 .input {
+    flex-shrink: 0;
     width: 48px;
 }
 
 .root {
     min-width: 216px;
+}
+
+.root.besideInput {
+    width: 216px;
+    min-width: 0;
 }
 
 .root.fullWidth {

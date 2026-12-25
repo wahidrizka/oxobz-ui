@@ -124,6 +124,7 @@ the others keep theirs.
 - After a form is reset, as React 19 does after every action, a controlled `Select`
   and the `ThemeSwitcher` show and send what they had, as the others do since 0.8.0.
 - The boxes of a `Slider` take fractions and negative numbers. 9.5 came out as 95.
+  And they keep their width on a phone, where the number was out of sight.
 - A `Calendar` that starts on a `presetIndex` shows the name of the period that was
   picked after it.
 - A click on a `Radio`, a `Switch` or a `ChoiceboxGroup` in a box that scrolls no

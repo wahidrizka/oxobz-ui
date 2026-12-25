@@ -176,7 +176,12 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
                         largeStep={(rest.step ?? 1) * 10}
                         {...rest}
                         aria-label={name}
-                        className={cn(styles.root, fullWidth && styles.fullWidth, className)}
+                        className={cn(
+                            styles.root,
+                            hasInput && styles.besideInput,
+                            fullWidth && styles.fullWidth,
+                            className,
+                        )}
                         disabled={isDisabled}
                         max={max}
                         min={min}

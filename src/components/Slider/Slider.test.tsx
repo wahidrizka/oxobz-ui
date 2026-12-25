@@ -259,6 +259,23 @@ describe('Slider', () => {
         expect(boxes()[0].parentElement?.className).toContain('small');
     });
 
+    it('keeps the width of its boxes where there is little room, or the number is out of sight as on Geist', () => {
+        const sheet = document.head.appendChild(document.createElement('style'));
+        sheet.textContent = readFileSync('src/components/Slider/Slider.module.css', 'utf8');
+        const { rerender } = render(<Slider showEndInput showStartInput value={[50, 75]} />);
+        const widths = () => {
+            const { minWidth, width } = getComputedStyle(slot('slider') as HTMLElement);
+            return { minWidth, width };
+        };
+        for (const box of boxes()) expect(getComputedStyle(box.closest('.input') as Element).flexShrink).toBe('0');
+        expect(widths()).toEqual({ minWidth: '0px', width: '216px' });
+        rerender(<Slider fullWidth showEndInput value={[50]} />);
+        expect(widths()).toEqual({ minWidth: '0px', width: '100%' });
+        rerender(<Slider value={[50]} />);
+        expect(widths().minWidth).toBe('216px');
+        sheet.remove();
+    });
+
     it('changes one value from its box, as typed', () => {
         const onValueChange = vi.fn();
         const onValueCommitted = vi.fn();
