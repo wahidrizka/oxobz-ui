@@ -84,7 +84,7 @@ export function FocusTrap({ dialogRef, isActive, initialFocusRef, children }: Fo
             preventScroll: true,
             tabbableOptions: getChecks(),
             initialFocus: () => {
-                // Nothing to do when it is on top again. In production the first field gets the focus for a moment.
+                // On top again: what was over it gives the focus back itself.
                 if (hasStarted) return false;
                 hasStarted = true;
                 const wanted = initialFocusRef?.current;
@@ -103,25 +103,33 @@ export function FocusTrap({ dialogRef, isActive, initialFocusRef, children }: Fo
         });
         trap.activate();
 
-        // On the window, to be there before the trap.
+        /** Whether the trap is in charge. It rests while the focus is in something that lies over the dialog. */
+        const isInCharge = (focused: Element | null) => {
+            const isResting = isUnderModal(dialogRef) || isOverModal(focused, dialog);
+            if (isResting) trap.pause();
+            else trap.unpause();
+            return !isResting;
+        };
+        // Both on the window, to be there before the trap.
         const onFocusIn = (event: FocusEvent) => {
             const target = event.target;
-            if (!(target instanceof HTMLElement)) return;
-            if (isUnderModal(dialogRef) || isOverModal(target, dialog)) {
-                trap.pause();
-            } else if (area.contains(target)) {
+            if (!(target instanceof HTMLElement) || !isInCharge(target)) return;
+            if (area.contains(target)) {
                 last = target;
-                trap.unpause();
-            } else {
-                event.stopImmediatePropagation();
-                // The trap would select the text of a field as well, and the next letter replaces it.
-                (last.isConnected ? last : area).focus({ preventScroll: true });
+                return;
             }
+            event.stopImmediatePropagation();
+            // The trap would select the text of a field as well, and the next letter replaces it.
+            (last.isConnected ? last : area).focus({ preventScroll: true });
         };
+        // What lay over the dialog may have gone with the focus, and nothing tells.
+        const onKeyDown = () => isInCharge(document.activeElement);
         window.addEventListener('focusin', onFocusIn, true);
+        window.addEventListener('keydown', onKeyDown, true);
         return () => {
             isOpen.current = false;
             window.removeEventListener('focusin', onFocusIn, true);
+            window.removeEventListener('keydown', onKeyDown, true);
             trap.deactivate();
         };
         // The refs keep their meaning from opening to closing.

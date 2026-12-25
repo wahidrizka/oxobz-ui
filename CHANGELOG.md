@@ -142,9 +142,9 @@ the others keep theirs.
 - `ContextCardTrigger` and `RelativeTimeCard` are `<div>`s: in a `<p>`, pass
   `render={<span />}`. A `RelativeTimeCard` that holds only text opens for the keyboard
   with `tabIndex={0}`.
-- `Combobox`, `Menu` and `Modal` weigh more than before: about 63, 50 and 47 kB with
+- `Combobox`, `Menu` and `Modal` weigh more than before: about 63, 56 and 51 kB with
   everything they use, gzipped, instead of 4, 14 and 13. `CodeBlock` went from 71 to
-  104 kB, and `FilterParamsBar` has 97.
+  110 kB, and `FilterParamsBar` has 97.
 - After a text in a `Combobox` is erased, its options stand in the order of their values
   until the list closes, as on Geist.
 - A `CommandMenu` lies over a `Modal` now, and a `Drawer` still lies below one. Let the

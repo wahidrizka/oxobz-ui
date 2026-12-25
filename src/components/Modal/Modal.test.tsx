@@ -439,6 +439,16 @@ describe('Modal', () => {
         expect(screen.getByTestId('guard')).toHaveFocus();
     });
 
+    it('keeps the Tab key in after something over it has gone with the focus', async () => {
+        await renderModal({ children: <input /> });
+        const { unmount } = render(<ul aria-label="List" role="listbox" tabIndex={-1} />);
+        act(() => screen.getByLabelText('List').focus());
+        unmount();
+        expect(document.body).toHaveFocus();
+        fireEvent.keyDown(document.body, { key: 'Tab' });
+        expect(screen.getByRole('textbox')).toHaveFocus();
+    });
+
     it('leaves the focus to a list that lies over it, but not to a Sheet around it', async () => {
         const { container } = render(
             <div aria-label="Sheet" role="dialog" tabIndex={-1}>
