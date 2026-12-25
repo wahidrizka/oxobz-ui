@@ -140,6 +140,8 @@ export default defineConfig({
                 'luxon',
                 'match-sorter',
                 '@popperjs/core',
+                'focus-trap',
+                'tabbable',
             ],
             output: {
                 preserveModules: true,

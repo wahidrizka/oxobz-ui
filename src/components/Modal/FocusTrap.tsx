@@ -1,53 +1,20 @@
 'use client';
 
+import { createFocusTrap } from 'focus-trap';
 import { useRef, type ReactNode, type RefObject } from 'react';
+import { isFocusable, tabbable, type CheckOptions } from 'tabbable';
 import { openerOf } from '../../utils/opener';
 import { useLayoutEffect } from '../../utils/use-layout-effect';
 import { isOpenModal, isOverModal, isUnderModal } from './layers';
 import styles from './Modal.module.css';
 
-/*
- * What production's Modal gets out of focus-trap and tabbable (module 43074), written out for
- * this one use instead of two more dependencies.
- */
+/** In a test with jsdom nothing has a size, and every element would count as hidden. */
+const getChecks = (): CheckOptions => ({
+    displayCheck: document.documentElement.getClientRects().length > 0 ? 'full' : 'none',
+});
 
-const FOCUSABLE = [
-    'input',
-    'select',
-    'textarea',
-    'button',
-    'a[href]',
-    '[tabindex]',
-    'audio[controls]',
-    'video[controls]',
-    '[contenteditable]:not([contenteditable="false"])',
-    'summary:first-of-type',
-].join(', ');
-
-const isFocusable = (element: Element | null | undefined): element is HTMLElement =>
-    element instanceof HTMLElement &&
-    element.matches(FOCUSABLE) &&
-    !element.matches(':disabled, [inert], [inert] *, [type="hidden"]') &&
-    (element.checkVisibility?.({ visibilityProperty: true }) ?? element.isConnected);
-
-const isRadio = (element: Element): element is HTMLInputElement =>
-    element instanceof HTMLInputElement && element.type === 'radio' && element.name !== '';
-
-/** Where the Tab key stops. */
-function getStops(trap: HTMLElement): HTMLElement[] {
-    const elements = Array.from(trap.querySelectorAll(FOCUSABLE)).filter(isFocusable);
-    return elements.filter(
-        (element) =>
-            (element.tabIndex >= 0 || !element.hasAttribute('tabindex')) &&
-            // Of radio buttons that belong together only the checked one is a stop.
-            (!isRadio(element) ||
-                element.checked ||
-                !elements.some(
-                    (other) =>
-                        isRadio(other) && other.checked && other.name === element.name && other.form === element.form,
-                )),
-    );
-}
+const canFocus = (element: Element | null | undefined): element is HTMLElement =>
+    element instanceof HTMLElement && isFocusable(element, getChecks());
 
 /* ---- The way back ---- */
 
@@ -67,7 +34,7 @@ function findOpener(dialog: Element | null): HTMLElement | null {
         const opener = openers.get(from);
         const modal = opener?.closest('[data-oxobz-modal]') ?? null;
         const isGoing = modal !== null && openers.has(modal) && !isOpenModal(modal);
-        if (isFocusable(opener) && !isGoing) return opener;
+        if (canFocus(opener) && !isGoing) return opener;
         from = modal;
     }
     return null;
@@ -93,81 +60,75 @@ export interface FocusTrapProps {
     children: ReactNode;
 }
 
-/** Keeps the focus in the dialog, and gives it back to the element that opened it. */
+/**
+ * Keeps the focus in the dialog, and gives it back to the element that opened it. The trap is the one of
+ * production's Modal (module 43074), which knows nothing of what lies over the dialog.
+ */
 export function FocusTrap({ dialogRef, isActive, initialFocusRef, children }: FocusTrapProps) {
-    const trapRef = useRef<HTMLDivElement>(null);
-    const wayBack = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const areaRef = useRef<HTMLDivElement>(null);
+    const isOpen = useRef(false);
 
     useLayoutEffect(() => {
-        const trap = trapRef.current;
+        const area = areaRef.current;
         const dialog = dialogRef.current;
-        if (!trap || !dialog || !isActive) return undefined;
-        // Strict Mode closes the trap once right after it was opened.
-        clearTimeout(wayBack.current);
-        let last: HTMLElement = trap;
+        if (!area || !dialog || !isActive) return undefined;
+        isOpen.current = true;
+        const isAction = (element: Element) => element.hasAttribute('data-oxobz-modal-action');
+        let hasStarted = false;
+        let last: HTMLElement = area;
 
-        const focus = (element: HTMLElement) => {
-            last = element;
-            element.focus({ preventScroll: true });
-            if (element instanceof HTMLInputElement) element.select();
-        };
+        const trap = createFocusTrap(area, {
+            allowOutsideClick: true,
+            escapeDeactivates: false,
+            fallbackFocus: area,
+            preventScroll: true,
+            tabbableOptions: getChecks(),
+            initialFocus: () => {
+                // Nothing to do when it is on top again. In production the first field gets the focus for a moment.
+                if (hasStarted) return false;
+                hasStarted = true;
+                const wanted = initialFocusRef?.current;
+                const active = document.activeElement;
+                const first = tabbable(area, getChecks()).find((stop) => !isAction(stop));
+                last = first instanceof HTMLElement ? first : area;
+                // The area itself has it when something else, such as the button of a menu, asked for it meanwhile.
+                if (canFocus(active) && area.contains(active) && active !== area && !isAction(active)) last = active;
+                if (canFocus(wanted)) last = wanted;
+                // Tells a Combobox that nobody has asked for its list yet.
+                last.dataset.dialog = 'true';
+                return last;
+            },
+            // Strict Mode closes the trap once right after it was opened.
+            setReturnFocus: () => !isOpen.current && (findWayBack(dialog, area) ?? false),
+        });
+        trap.activate();
 
-        // Only after the click that opened the dialog, which still moves the focus itself.
-        const timer = setTimeout(() => {
-            const wanted = initialFocusRef?.current;
-            const active = document.activeElement;
-            const isAction = (element: Element) => element.hasAttribute('data-oxobz-modal-action');
-            let start = getStops(trap).find((stop) => !isAction(stop)) ?? trap;
-            // The trap itself has it when something else, such as the button of a menu, asked for it meanwhile.
-            if (isFocusable(active) && trap.contains(active) && active !== trap && !isAction(active)) start = active;
-            if (isFocusable(wanted)) start = wanted;
-            // Tells a Combobox that nobody has asked for its list yet.
-            start.dataset.dialog = 'true';
-            focus(start);
-        }, 0);
-
+        // On the window, to be there before the trap.
         const onFocusIn = (event: FocusEvent) => {
             const target = event.target;
-            if (!(target instanceof HTMLElement) || isUnderModal(dialogRef)) return;
-            if (trap.contains(target)) {
+            if (!(target instanceof HTMLElement)) return;
+            if (isUnderModal(dialogRef) || isOverModal(target, dialog)) {
+                trap.pause();
+            } else if (area.contains(target)) {
                 last = target;
-            } else if (!isOverModal(target, dialog)) {
+                trap.unpause();
+            } else {
                 event.stopImmediatePropagation();
-                // Production selects the text of a field as well, and the next letter replaces it.
-                (last.isConnected ? last : trap).focus({ preventScroll: true });
+                // The trap would select the text of a field as well, and the next letter replaces it.
+                (last.isConnected ? last : area).focus({ preventScroll: true });
             }
         };
-
-        const onKeyDown = (event: KeyboardEvent) => {
-            const active = document.activeElement;
-            if (event.key !== 'Tab' || !active || isUnderModal(dialogRef)) return;
-            const isInside = trap.contains(active);
-            if (!isInside && isOverModal(active, dialog)) return;
-            const stops = getStops(trap);
-            const direction = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
-            // From the trap itself Chrome would first stop at a body that scrolls.
-            const isUnderway = isInside && active !== trap;
-            if (isUnderway && stops.some((stop) => active.compareDocumentPosition(stop) & direction)) return;
-            event.preventDefault();
-            focus((event.shiftKey ? stops[stops.length - 1] : stops[0]) ?? trap);
-        };
-
-        document.addEventListener('focusin', onFocusIn, true);
-        document.addEventListener('keydown', onKeyDown, true);
+        window.addEventListener('focusin', onFocusIn, true);
         return () => {
-            clearTimeout(timer);
-            document.removeEventListener('focusin', onFocusIn, true);
-            document.removeEventListener('keydown', onKeyDown, true);
-            wayBack.current = setTimeout(() => {
-                const opener = findWayBack(dialog, trap);
-                if (opener) focus(opener);
-            }, 0);
+            isOpen.current = false;
+            window.removeEventListener('focusin', onFocusIn, true);
+            trap.deactivate();
         };
         // The refs keep their meaning from opening to closing.
     }, [isActive]);
 
     return (
-        <div ref={trapRef} className={styles.trap} tabIndex={-1}>
+        <div ref={areaRef} className={styles.trap} tabIndex={-1}>
             {children}
         </div>
     );

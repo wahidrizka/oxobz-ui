@@ -79,9 +79,11 @@
         "@react-aria/live-announcer": "^3.5.1",
         "chrono-node": "2.6.2",
         "cmdk": "^1.1.1",
+        "focus-trap": "7.1.0",
         "luxon": "^3.7.2",
         "match-sorter": "6.3.1",
         "prism-react-renderer": "^2.4.1",
-        "react-aria": "^3.50.0"
+        "react-aria": "^3.50.0",
+        "tabbable": "^6.5.3"
     }
 }
